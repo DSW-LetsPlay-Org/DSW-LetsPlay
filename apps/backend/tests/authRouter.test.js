@@ -486,4 +486,22 @@ describe("authRepository", () => {
         assert.equal(created[1].args.data.id_user, account.id_user);
         assert.equal(created[1].args.data.token_hash, "token-hash");
     });
+
+    it("should update user password hash in the repository", async () => {
+        let updated = null;
+        const prisma = {
+            user: {
+                async update(args) {
+                    updated = args;
+                    return args;
+                }
+            }
+        };
+
+        const repository = createAuthRepository(prisma);
+        await repository.updatePassword("user-123", "new-hash");
+
+        assert.equal(updated.where.id_user, "user-123");
+        assert.equal(updated.data.password_hash, "new-hash");
+    });
 });
