@@ -128,13 +128,21 @@ function createAuthRepository(prisma) {
         await prisma.activeSessions.deleteMany({ where: { token_hash: tokenHash } });
     }
 
+    async function updatePassword(userId, passwordHash) {
+        await prisma.user.update({
+            where: { id_user: userId },
+            data: { password_hash: passwordHash }
+        });
+    }
+
     return {
         findAccountByLogin,
         findConflictingAccount,
         createAccountWithSession,
         createSession,
         findActiveSessionUser,
-        deleteSession
+        deleteSession,
+        updatePassword
     };
 }
 

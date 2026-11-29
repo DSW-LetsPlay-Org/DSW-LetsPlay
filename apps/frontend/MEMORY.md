@@ -6,7 +6,7 @@ Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 - Follows públicos: commit `bcc8e43`. Privacidad y bloqueos (2026-11-27, sin commit): `AccountPrivacySection` en ProfileForm, solicitudes entrantes, toggler privado/público; `UserProfile` con bloquear/desbloquear junto a Follow. LFG, listas, perfil, posts y comentarios consultan estados remotos sin localStorage.
 - Los autores de tarjetas de convocatoria LFG abren perfil con el mismo botón de accesibilidad que los compañeros compatibles.
 - `npm run lint`, `npm run build` y paridad i18n limpios (518 claves por idioma).
-- Auth (fase 2, 2026-11-28): `LoginForm`, `RegisterForm` y `AuthBrand` llaman a `/api/auth/*` con cookie de sesión. La sesión se consulta al arrancar (`fetchCurrentUser`). Recuperación de contraseña retirada hasta el flujo por correo.
+- Auth (fase 2, 2026-11-28): `LoginForm`, `RegisterForm` y `AuthBrand` llaman a `/api/auth/*` con cookie de sesión. La sesión se consulta al arrancar (`fetchCurrentUser`). Recuperación de contraseña restaurada con `RecoveryForm`, enlace en `LoginForm`, i18n y soporte en `authService`.
 - Preferencias por cuenta: `welcomeSurveyService` usa `/api/me/gamer-preferences`. `WelcomeSurvey` sirve para bienvenida (`mode="onboarding"`) y edición (`mode="edit"`), y `components/GamerPreferencesSection` la abre desde `ProfileForm`.
 - Errores de la encuesta: `loadWelcomeSurvey` lanza error con `status`. 401 cierra sesión; otros fallos muestran reintento.
 - `App.jsx` (merge resuelto 2026-11-27): sin sesión → auth. Con sesión sin encuesta → `WelcomeSurvey`. Con encuesta completa → shell con `ExploreGames` por defecto. `/admin` también exige sesión y encuesta. Logout en el header del shell y del admin.

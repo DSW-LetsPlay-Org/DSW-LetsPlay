@@ -97,3 +97,28 @@ export async function logout() {
   }
   return true;
 }
+
+/**
+ * Resets a user's password using email, verification code, and new password.
+ * Requests the backend API if available, with graceful error handling.
+ *
+ * @param {string} email - Account email.
+ * @param {string} code - Verification code.
+ * @param {string} newPassword - New password to set.
+ * @returns {Promise<{ success: boolean, errorKey?: string }>} Result of password reset.
+ */
+export async function recoverPassword(email, code, newPassword) {
+  try {
+    const { status, payload } = await requestAuth("/recover-password", {
+      method: "POST",
+      body: { email, code, newPassword },
+    });
+    if (status === 200) {
+      return { success: true };
+    }
+    return { success: false, errorKey: payload?.errorKey || "userNotFound" };
+  } catch (error) {
+    console.error("authService.recoverPassword", error);
+    return { success: false, errorKey: SERVICE_UNAVAILABLE_KEY };
+  }
+}
