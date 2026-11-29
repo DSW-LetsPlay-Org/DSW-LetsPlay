@@ -166,6 +166,34 @@ function createAuthRouter(authRepository, options = {}) {
         }
     });
 
+    router.post("/recover-password", async (req, res, next) => {
+        try {
+            const { email, code, newPassword } = req.body || {};
+            if (!email || typeof email !== "string" || !email.trim()) {
+                res.status(400).json({ errorKey: "emailRequired" });
+                return;
+            }
+            if (!code || typeof code !== "string" || !code.trim()) {
+                res.status(400).json({ errorKey: "codeRequired" });
+                return;
+            }
+            if (!newPassword || typeof newPassword !== "string" || newPassword.length < 8) {
+                res.status(400).json({ errorKey: "passwordTooShort" });
+                return;
+            }
+            const account = await authRepository.findAccountByLogin(email.trim());
+            if (account === null) {
+                res.status(404).json({ errorKey: "userNotFound" });
+                return;
+            }
+            const passwordHash = await hashPassword(newPassword);
+            await authRepository.updatePassword(account.id_user, passwordHash);
+            res.status(200).json({ success: true });
+        } catch (error) {
+            next(error);
+        }
+    });
+
     return router;
 }
 

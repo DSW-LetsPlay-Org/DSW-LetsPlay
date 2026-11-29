@@ -9,6 +9,7 @@ import Messages from "./pages/Messages.jsx";
 import ModerationPanel from "./pages/ModerationPanel.jsx";
 import LoginForm from "./components/LoginForm.jsx";
 import RegisterForm from "./components/RegisterForm.jsx";
+import RecoveryForm from "./components/RecoveryForm.jsx";
 import { fetchCurrentUser, logout } from "./services/authService.js";
 import ProfileForm from "./ProfileForm.jsx";
 import WelcomeSurvey from "./WelcomeSurvey.jsx";
@@ -332,6 +333,12 @@ function App() {
                         translate={translate}
                         onNavigate={setAuthView}
                         onLoginSuccess={handleLoginSuccess}
+                    />
+                )}
+                {authView === "recovery" && (
+                    <RecoveryForm
+                        translate={translate}
+                        onNavigate={setAuthView}
                     />
                 )}
             </div>
