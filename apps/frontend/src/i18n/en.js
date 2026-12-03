@@ -348,6 +348,7 @@ const en = {
   profile: {
     title: "Your profile",
     intro: "Tell us who you are so others can find you. Every marked field is required.",
+    loading: "Loading your profile...",
     gamerPreferences: {
       title: "Gaming preferences",
       description: "Your genres, platforms and schedule help us find teammates and recommend games.",
@@ -356,7 +357,8 @@ const en = {
       loadError: "We could not load your preferences. Check your connection and try again.",
     },
     form: {
-      title: "Profile information",
+      title: "Create profile",
+      editTitle: "Edit profile information",
       description: "This information will be visible to the rest of the community.",
     },
     fields: {
@@ -383,12 +385,17 @@ const en = {
     actions: {
       save: "Save changes",
       saving: "Saving...",
+      cancel: "Cancel",
+      retry: "Retry",
     },
     errors: {
+      load: "We could not load your profile. Check your connection and try again.",
       visibleNameRequired: "Write your visible name.",
       visibleNameTooLong: "The visible name cannot exceed {count} characters.",
+      bioTooLong: "The personal description cannot exceed {count} characters.",
       videogamesMin: "Select at least {count} videogame.",
       videogamesMax: "You can choose up to {count} videogames.",
+      noVideogames: "There are no videogames available in the catalog right now.",
       save: "We could not save your profile. Check your connection and try again.",
     },
     videogames: {
