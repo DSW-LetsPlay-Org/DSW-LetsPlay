@@ -6,7 +6,9 @@ const ACCOUNT_SELECT = {
     username: true,
     email: true,
     birth_date: true,
-    gender: true
+    gender: true,
+    display_name: true,
+    profile_photo_url: true
 };
 
 const LOGIN_ACCOUNT_SELECT = {

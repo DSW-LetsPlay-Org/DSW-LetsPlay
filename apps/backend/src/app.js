@@ -11,6 +11,7 @@ const { createFollowsRouter } = require("./routes/followsRouter");
 const { createBlocksRouter } = require("./routes/blocksRouter");
 const { createPrivacyRouter } = require("./routes/privacyRouter");
 const { createMessagesRouter } = require("./routes/messagesRouter");
+const { createProfileRouter } = require("./routes/profileRouter");
 const { createRequireModerator, createOriginGuard } = require("./auth/authMiddleware");
 
 const DEFAULT_ALLOWED_ORIGIN = "http://localhost:5173";
@@ -43,6 +44,7 @@ function resolveRepositories(dependencies) {
             followsRepository: dependencies.followsRepository,
             blocksRepository: dependencies.blocksRepository,
             messagesRepository: dependencies.messagesRepository,
+            profileRepository: dependencies.profileRepository,
             messageHub: dependencies.messageHub,
             requireModerator: dependencies.requireModerator,
             uploadDir: dependencies.uploadDir
@@ -59,6 +61,7 @@ function resolveRepositories(dependencies) {
         followsRepository: undefined,
         blocksRepository: undefined,
         messagesRepository: undefined,
+        profileRepository: undefined,
         messageHub: undefined,
         requireModerator: undefined,
         uploadDir: undefined
@@ -83,6 +86,7 @@ function createApp(dependencies) {
         followsRepository,
         blocksRepository,
         messagesRepository,
+        profileRepository,
         messageHub,
         requireModerator,
         uploadDir
@@ -149,6 +153,13 @@ function createApp(dependencies) {
                 "/api/messages",
                 originGuard,
                 createMessagesRouter(authRepository, messagesRepository, messageHub)
+            );
+        }
+        if (profileRepository) {
+            app.use(
+                "/api/me/profile",
+                originGuard,
+                createProfileRouter(authRepository, profileRepository)
             );
         }
     }
