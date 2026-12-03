@@ -1,4 +1,7 @@
 import { createEmptyProfile } from "../data/profileFormData.js";
+import { uploadPostImage } from "./videogameService.js";
+
+export const uploadProfileAvatar = uploadPostImage;
 
 /**
  * Loads the signed-in user's profile from the backend API.

@@ -368,6 +368,13 @@ const es = {
       videogames: "Biblioteca personal de videojuegos",
       videogamesHint: "Elige entre 1 y {count} videojuegos aprobados; representan tus favoritos o juegos de interés.",
     },
+    avatar: {
+      upload: "Subir foto",
+      uploading: "Subiendo...",
+      remove: "Quitar foto",
+      hint: "PNG, JPG, WEBP o GIF (máx. 5 MB).",
+      orUrl: "O pega una URL de imagen",
+    },
     placeholders: {
       visibleName: "Cómo quieres que te vean (máximo 100 caracteres)",
       bio: "Cuéntale a la comunidad qué te gusta jugar (opcional)",
@@ -396,6 +403,9 @@ const es = {
       videogamesMin: "Selecciona al menos {count} videojuego.",
       videogamesMax: "Puedes elegir como máximo {count} videojuegos.",
       noVideogames: "No hay videojuegos disponibles en el catálogo por ahora.",
+      avatarType: "Solo se permiten imágenes PNG, JPG, WEBP o GIF.",
+      avatarSize: "La imagen debe pesar 5 MB o menos.",
+      avatarUpload: "No pudimos subir la foto de perfil. Inténtalo de nuevo.",
       save: "No fue posible guardar tu perfil. Revisa tu conexión e inténtalo de nuevo.",
     },
     videogames: {

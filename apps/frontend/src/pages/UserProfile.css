@@ -50,12 +50,20 @@
     margin-top: -48px;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
     border: 4px solid var(--lp-surface);
     border-radius: 50%;
     background: var(--lp-primary-tint);
     color: var(--lp-primary);
     font-family: var(--lp-font-display);
     font-size: 30px;
+}
+
+.user-profile-avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
 }
 
 .user-profile-actions {

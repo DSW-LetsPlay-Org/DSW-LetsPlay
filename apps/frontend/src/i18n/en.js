@@ -368,6 +368,13 @@ const en = {
       videogames: "Personal videogame library",
       videogamesHint: "Pick between 1 and {count} approved videogames; they represent your favorites or games of interest.",
     },
+    avatar: {
+      upload: "Upload photo",
+      uploading: "Uploading...",
+      remove: "Remove photo",
+      hint: "PNG, JPG, WEBP, or GIF (max 5 MB).",
+      orUrl: "Or paste an image URL",
+    },
     placeholders: {
       visibleName: "How you want to be seen (up to 100 characters)",
       bio: "Tell the community what you like to play (optional)",
@@ -396,6 +403,9 @@ const en = {
       videogamesMin: "Select at least {count} videogame.",
       videogamesMax: "You can choose up to {count} videogames.",
       noVideogames: "There are no videogames available in the catalog right now.",
+      avatarType: "Only PNG, JPG, WEBP, or GIF images are allowed.",
+      avatarSize: "Image file size must be 5 MB or less.",
+      avatarUpload: "We could not upload your profile picture. Please try again.",
       save: "We could not save your profile. Check your connection and try again.",
     },
     videogames: {
