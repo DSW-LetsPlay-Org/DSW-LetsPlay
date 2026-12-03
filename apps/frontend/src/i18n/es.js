@@ -348,6 +348,7 @@ const es = {
   profile: {
     title: "Tu perfil",
     intro: "Cuéntanos quién eres para que los demás te encuentren. Todos los campos marcados son necesarios.",
+    loading: "Cargando tu perfil...",
     gamerPreferences: {
       title: "Preferencias de juego",
       description: "Tus géneros, plataformas y horarios sirven para encontrar compañeros y recomendarte juegos.",
@@ -356,7 +357,8 @@ const es = {
       loadError: "No pudimos cargar tus preferencias. Revisa tu conexión e inténtalo de nuevo.",
     },
     form: {
-      title: "Información de perfil",
+      title: "Crear perfil",
+      editTitle: "Editar información de perfil",
       description: "Estos datos serán visibles para el resto de la comunidad.",
     },
     fields: {
@@ -383,12 +385,17 @@ const es = {
     actions: {
       save: "Guardar cambios",
       saving: "Guardando...",
+      cancel: "Cancelar",
+      retry: "Reintentar",
     },
     errors: {
+      load: "No pudimos cargar tu perfil. Revisa tu conexión e inténtalo de nuevo.",
       visibleNameRequired: "Escribe tu nombre visible.",
       visibleNameTooLong: "El nombre visible no puede superar {count} caracteres.",
+      bioTooLong: "La descripción personal no puede superar {count} caracteres.",
       videogamesMin: "Selecciona al menos {count} videojuego.",
       videogamesMax: "Puedes elegir como máximo {count} videojuegos.",
+      noVideogames: "No hay videojuegos disponibles en el catálogo por ahora.",
       save: "No fue posible guardar tu perfil. Revisa tu conexión e inténtalo de nuevo.",
     },
     videogames: {
