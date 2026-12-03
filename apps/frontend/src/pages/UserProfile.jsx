@@ -51,6 +51,7 @@ function UserProfile({
     const [showUnfollowConfirm, setShowUnfollowConfirm] = useState(false);
     const [showBlockConfirm, setShowBlockConfirm] = useState(false);
     const [openList, setOpenList] = useState(null);
+    const [failedAvatarUrl, setFailedAvatarUrl] = useState("");
 
     useEffect(() => {
         let isActive = true;
@@ -202,8 +203,17 @@ function UserProfile({
             <article className="user-profile-card">
                 <div className="user-profile-cover" aria-hidden="true" />
                 <div className="user-profile-heading">
-                    <div className="user-profile-avatar" aria-hidden="true">
-                        {getProfileInitials(displayName)}
+                    <div className="user-profile-avatar">
+                        {profile.profile_photo_url && failedAvatarUrl !== profile.profile_photo_url ? (
+                            <img
+                                src={profile.profile_photo_url}
+                                alt={displayName}
+                                className="user-profile-avatar-img"
+                                onError={() => setFailedAvatarUrl(profile.profile_photo_url)}
+                            />
+                        ) : (
+                            <span aria-hidden="true">{getProfileInitials(displayName)}</span>
+                        )}
                     </div>
                     <div className="user-profile-actions">
                         {!isSelf && (

@@ -80,6 +80,53 @@
     display: block;
 }
 
+.profile-avatar-editor {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.profile-avatar-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    border: 2px solid var(--lp-border);
+    overflow: hidden;
+    background: var(--lp-primary-tint);
+    color: var(--lp-primary);
+    font-family: var(--lp-font-display);
+    font-size: 24px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.profile-avatar-controls {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.profile-avatar-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.profile-avatar-file-input {
+    display: none;
+}
+
+.profile-avatar-hint {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--lp-text-secondary);
+}
+
 .profile-overview-body {
     padding: 16px 24px 24px;
 }

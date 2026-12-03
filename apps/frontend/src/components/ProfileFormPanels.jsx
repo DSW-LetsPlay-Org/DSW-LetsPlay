@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import SelectableChip from "./SelectableChip.jsx";
 import { getProfileInitials } from "../services/followService.js";
 
@@ -86,6 +87,112 @@ export function VideogameGrid({ videogames, selectedVideogames, onToggle }) {
                     onToggle={onToggle}
                 />
             ))}
+        </div>
+    );
+}
+
+/**
+ * Avatar uploader and live circular preview with optional URL input.
+ *
+ * @param {Object} props - Component props.
+ * @param {string} props.avatarUrl - Current avatar URL.
+ * @param {string} props.displayName - Display name or username used for fallback initials.
+ * @param {boolean} props.isUploading - Whether an upload is currently in flight.
+ * @param {string|null} props.uploadError - Upload error message, if any.
+ * @param {(key: string) => string} props.translate - Translation helper.
+ * @param {(file: File) => void} props.onSelectFile - Called when the user selects an image file.
+ * @param {(value: string) => void} props.onUrlChange - Called when the URL input changes.
+ * @param {() => void} props.onRemove - Clears the current avatar URL.
+ * @returns {JSX.Element} The rendered avatar field.
+ */
+export function ProfileAvatarField({
+    avatarUrl,
+    displayName,
+    isUploading,
+    uploadError,
+    translate,
+    onSelectFile,
+    onUrlChange,
+    onRemove,
+}) {
+    const fileInputRef = useRef(null);
+    const [failedUrl, setFailedUrl] = useState("");
+    const initials = getProfileInitials(displayName || "LP");
+    const showImage = Boolean(avatarUrl) && failedUrl !== avatarUrl;
+
+    const handleFileChange = (event) => {
+        const file = event.target.files?.[0];
+        event.target.value = "";
+        if (file) {
+            setFailedUrl("");
+            onSelectFile(file);
+        }
+    };
+
+    return (
+        <div className="profile-field">
+            <label className="profile-label" htmlFor="profile-avatar-url">
+                {translate("profile.fields.avatarUrl")}
+            </label>
+            <div className="profile-avatar-editor">
+                <div className="profile-avatar-preview">
+                    {showImage ? (
+                        <img
+                            src={avatarUrl}
+                            alt={displayName || translate("profile.fields.avatarUrl")}
+                            className="profile-avatar-img"
+                            onError={() => setFailedUrl(avatarUrl)}
+                        />
+                    ) : (
+                        <span className="profile-avatar-initials">{initials}</span>
+                    )}
+                </div>
+                <div className="profile-avatar-controls">
+                    <div className="profile-avatar-buttons">
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif"
+                            className="profile-avatar-file-input"
+                            onChange={handleFileChange}
+                        />
+                        <button
+                            type="button"
+                            className="profile-button profile-button--secondary"
+                            disabled={isUploading}
+                            onClick={() => fileInputRef.current?.click()}
+                        >
+                            {isUploading
+                                ? translate("profile.avatar.uploading")
+                                : translate("profile.avatar.upload")}
+                        </button>
+                        {avatarUrl && (
+                            <button
+                                type="button"
+                                className="profile-button profile-button--secondary"
+                                disabled={isUploading}
+                                onClick={onRemove}
+                            >
+                                {translate("profile.avatar.remove")}
+                            </button>
+                        )}
+                    </div>
+                    <p className="profile-avatar-hint">{translate("profile.avatar.hint")}</p>
+                    <input
+                        id="profile-avatar-url"
+                        className="profile-input"
+                        type="text"
+                        value={avatarUrl}
+                        placeholder={translate("profile.placeholders.avatarUrl")}
+                        aria-label={translate("profile.avatar.orUrl")}
+                        onChange={(event) => {
+                            setFailedUrl("");
+                            onUrlChange(event.target.value);
+                        }}
+                    />
+                </div>
+            </div>
+            {uploadError !== null && <p className="profile-error" role="alert">{uploadError}</p>}
         </div>
     );
 }

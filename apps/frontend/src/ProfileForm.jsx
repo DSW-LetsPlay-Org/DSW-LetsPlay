@@ -6,10 +6,15 @@ import {
     MAX_BIO_LENGTH,
     createEmptyProfile,
 } from "./data/profileFormData.js";
-import { loadProfile, saveProfile, mergeStoredProfile } from "./services/profileService.js";
+import { loadProfile, saveProfile, mergeStoredProfile, uploadProfileAvatar } from "./services/profileService.js";
 import { fetchVideogames } from "./services/videogameService.js";
 import { useTranslation } from "./hooks/useTranslation.js";
-import { ProfileField, VideogameGrid, ConfirmedProfilePanel } from "./components/ProfileFormPanels.jsx";
+import {
+    ProfileField,
+    ProfileAvatarField,
+    VideogameGrid,
+    ConfirmedProfilePanel,
+} from "./components/ProfileFormPanels.jsx";
 import GamerPreferencesSection from "./components/GamerPreferencesSection.jsx";
 import FollowListModal from "./components/FollowListModal.jsx";
 import AccountPrivacySection from "./components/AccountPrivacySection.jsx";
@@ -65,6 +70,8 @@ function ProfileForm({ language, currentUserId, onOpenUserProfile, onSessionExpi
     const [formError, setFormError] = useState(null);
     const [saveError, setSaveError] = useState(null);
     const [isSaving, setIsSaving] = useState(false);
+    const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+    const [avatarUploadError, setAvatarUploadError] = useState(null);
     const [isEditing, setIsEditing] = useState(false);
     const [connections, setConnections] = useState({ followers: 0, following: 0 });
     const [openConnectionList, setOpenConnectionList] = useState(null);
@@ -171,6 +178,30 @@ function ProfileForm({ language, currentUserId, onOpenUserProfile, onSessionExpi
         setIsEditing(false);
         setFormError(null);
         setSaveError(null);
+        setAvatarUploadError(null);
+    };
+
+    const handleAvatarFileSelect = async (file) => {
+        setIsUploadingAvatar(true);
+        setAvatarUploadError(null);
+        try {
+            const uploadedUrl = await uploadProfileAvatar(file);
+            setProfile((prev) => ({ ...prev, avatarUrl: uploadedUrl }));
+        } catch (error) {
+            if (error.status === UNAUTHORIZED_STATUS) {
+                onSessionExpired?.();
+                return;
+            }
+            if (error.code === "INVALID_IMAGE_TYPE") {
+                setAvatarUploadError(translate("profile.errors.avatarType"));
+            } else if (error.code === "IMAGE_TOO_LARGE") {
+                setAvatarUploadError(translate("profile.errors.avatarSize"));
+            } else {
+                setAvatarUploadError(translate("profile.errors.avatarUpload"));
+            }
+        } finally {
+            setIsUploadingAvatar(false);
+        }
     };
 
     if (isLoading) {
@@ -241,13 +272,21 @@ function ProfileForm({ language, currentUserId, onOpenUserProfile, onSessionExpi
                         isMultiline
                         onChange={(value) => handleFieldChange("bio", value)}
                     />
-                    <ProfileField
-                        id="profile-avatar-url"
-                        label={translate("profile.fields.avatarUrl")}
-                        placeholder={translate("profile.placeholders.avatarUrl")}
-                        value={profile.avatarUrl}
-                        error={null}
-                        onChange={(value) => handleFieldChange("avatarUrl", value)}
+                    <ProfileAvatarField
+                        avatarUrl={profile.avatarUrl}
+                        displayName={profile.visibleName || profile.username}
+                        isUploading={isUploadingAvatar}
+                        uploadError={avatarUploadError}
+                        translate={translate}
+                        onSelectFile={handleAvatarFileSelect}
+                        onUrlChange={(value) => {
+                            setAvatarUploadError(null);
+                            handleFieldChange("avatarUrl", value);
+                        }}
+                        onRemove={() => {
+                            setAvatarUploadError(null);
+                            handleFieldChange("avatarUrl", "");
+                        }}
                     />
                     <fieldset className="profile-videogames">
                         <legend className="profile-label">{translate("profile.fields.videogames")}</legend>
@@ -281,7 +320,7 @@ function ProfileForm({ language, currentUserId, onOpenUserProfile, onSessionExpi
                             type="button"
                             className="profile-button profile-button--primary"
                             onClick={handleSave}
-                            disabled={isSaving}
+                            disabled={isSaving || isUploadingAvatar}
                         >
                             {isSaving ? translate("profile.actions.saving") : translate("profile.actions.save")}
                         </button>
