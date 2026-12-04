@@ -718,6 +718,7 @@ const es = {
     blockedTitle: "Cuentas bloqueadas",
     noBlockedUsers: "No tienes cuentas bloqueadas.",
     unblock: "Desbloquear",
+    loadMore: "Cargar más",
     errors: {
       load: "No pudimos cargar la privacidad de tu cuenta.",
       action: "No se pudo completar la acción. Inténtalo de nuevo.",

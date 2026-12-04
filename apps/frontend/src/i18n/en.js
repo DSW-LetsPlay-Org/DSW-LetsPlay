@@ -206,8 +206,8 @@ const en = {
   auth: {
     brand: "Let's Play",
     login: {
-      title: "Iniciar sesión",
-      subtitle: "Ingresa a tu cuenta para publicar, unirte a comunidades y buscar equipo.",
+      title: "Sign in",
+      subtitle: "Sign in to your account to post, join communities, and find teammates.",
       identifier: "Email or username *",
       identifierPlaceholder: "your_username or email@example.com",
       password: "Password *",
@@ -718,6 +718,7 @@ const en = {
     blockedTitle: "Blocked accounts",
     noBlockedUsers: "You have no blocked accounts.",
     unblock: "Unblock",
+    loadMore: "Load more",
     errors: {
       load: "We could not load your account privacy.",
       action: "We could not complete the action. Try again.",
