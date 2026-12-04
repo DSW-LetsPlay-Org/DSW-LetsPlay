@@ -56,10 +56,11 @@ function getProfileError(profile, translate) {
  * @param {string} props.language - The current application language code.
  * @param {string} props.currentUserId - The signed-in account uuid.
  * @param {(userId: string) => void} props.onOpenUserProfile - Opens another account's profile.
+ * @param {(profile: Object) => void} [props.onProfileUpdated] - Called after the profile is saved.
  * @param {() => void} [props.onSessionExpired] - Called when the server reports that the session has expired.
  * @returns {JSX.Element} The rendered profile form.
  */
-function ProfileForm({ language, currentUserId, onOpenUserProfile, onSessionExpired }) {
+function ProfileForm({ language, currentUserId, onOpenUserProfile, onProfileUpdated, onSessionExpired }) {
     const translate = useTranslation(language);
     const [profile, setProfile] = useState(createEmptyProfile);
     const [savedProfile, setSavedProfile] = useState(null);
@@ -155,6 +156,7 @@ function ProfileForm({ language, currentUserId, onOpenUserProfile, onSessionExpi
             setSavedProfile(updatedProfile);
             setProfile(mergeStoredProfile(updatedProfile));
             setIsEditing(false);
+            onProfileUpdated?.(updatedProfile);
         } catch (error) {
             if (error.status === UNAUTHORIZED_STATUS) {
                 onSessionExpired?.();
@@ -279,10 +281,6 @@ function ProfileForm({ language, currentUserId, onOpenUserProfile, onSessionExpi
                         uploadError={avatarUploadError}
                         translate={translate}
                         onSelectFile={handleAvatarFileSelect}
-                        onUrlChange={(value) => {
-                            setAvatarUploadError(null);
-                            handleFieldChange("avatarUrl", value);
-                        }}
                         onRemove={() => {
                             setAvatarUploadError(null);
                             handleFieldChange("avatarUrl", "");

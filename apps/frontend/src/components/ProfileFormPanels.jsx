@@ -101,7 +101,6 @@ export function VideogameGrid({ videogames, selectedVideogames, onToggle }) {
  * @param {string|null} props.uploadError - Upload error message, if any.
  * @param {(key: string) => string} props.translate - Translation helper.
  * @param {(file: File) => void} props.onSelectFile - Called when the user selects an image file.
- * @param {(value: string) => void} props.onUrlChange - Called when the URL input changes.
  * @param {() => void} props.onRemove - Clears the current avatar URL.
  * @returns {JSX.Element} The rendered avatar field.
  */
@@ -112,7 +111,6 @@ export function ProfileAvatarField({
     uploadError,
     translate,
     onSelectFile,
-    onUrlChange,
     onRemove,
 }) {
     const fileInputRef = useRef(null);
@@ -131,9 +129,9 @@ export function ProfileAvatarField({
 
     return (
         <div className="profile-field">
-            <label className="profile-label" htmlFor="profile-avatar-url">
+            <span className="profile-label">
                 {translate("profile.fields.avatarUrl")}
-            </label>
+            </span>
             <div className="profile-avatar-editor">
                 <div className="profile-avatar-preview">
                     {showImage ? (
@@ -178,18 +176,6 @@ export function ProfileAvatarField({
                         )}
                     </div>
                     <p className="profile-avatar-hint">{translate("profile.avatar.hint")}</p>
-                    <input
-                        id="profile-avatar-url"
-                        className="profile-input"
-                        type="text"
-                        value={avatarUrl}
-                        placeholder={translate("profile.placeholders.avatarUrl")}
-                        aria-label={translate("profile.avatar.orUrl")}
-                        onChange={(event) => {
-                            setFailedUrl("");
-                            onUrlChange(event.target.value);
-                        }}
-                    />
                 </div>
             </div>
             {uploadError !== null && <p className="profile-error" role="alert">{uploadError}</p>}
