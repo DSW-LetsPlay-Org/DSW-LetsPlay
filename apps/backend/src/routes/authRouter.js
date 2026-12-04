@@ -35,7 +35,9 @@ function toSessionUser(row) {
         username: row.username,
         email: row.email,
         birthDate: row.birth_date,
-        gender: row.gender
+        gender: row.gender,
+        displayName: row.display_name || "",
+        avatarUrl: row.profile_photo_url || ""
     };
 }
 
