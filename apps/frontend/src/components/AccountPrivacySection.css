@@ -26,8 +26,54 @@
     font-size: 15px;
 }
 
+.privacy-account-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.privacy-account-header h3 {
+    margin: 0;
+}
+
+.privacy-status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border: 1px solid var(--lp-border);
+    border-radius: 999px;
+    font-family: var(--lp-font-display);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.privacy-status-badge--public {
+    background: var(--lp-pill-bg);
+    color: var(--lp-pill-text);
+}
+
+.privacy-status-badge--private {
+    border-color: var(--lp-primary);
+    background: var(--lp-primary-tint);
+    color: var(--lp-text-primary);
+}
+
 .privacy-settings-section p {
     margin: 0 0 12px;
+    color: var(--lp-text-secondary);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.privacy-consequences-list {
+    margin: 0 0 14px;
+    padding: 0 0 0 18px;
+    display: grid;
+    gap: 6px;
     color: var(--lp-text-secondary);
     font-size: 13px;
     line-height: 1.45;
@@ -45,6 +91,10 @@
     font-weight: 700;
 }
 
+.privacy-action:hover:not(:disabled) {
+    background: var(--lp-primary-hover);
+}
+
 .privacy-action:disabled {
     cursor: wait;
     opacity: 0.6;
@@ -53,6 +103,16 @@
 .privacy-action--secondary {
     background: var(--lp-surface);
     color: var(--lp-primary);
+}
+
+.privacy-action--secondary:hover:not(:disabled) {
+    background: var(--lp-primary-tint);
+}
+
+.privacy-action:focus-visible,
+.privacy-account-identity:focus-visible {
+    outline: 2px solid var(--lp-primary);
+    outline-offset: 2px;
 }
 
 .privacy-account-list {
@@ -91,14 +151,23 @@
 
 .privacy-account-avatar {
     display: grid;
+    flex-shrink: 0;
     width: 38px;
     height: 38px;
+    overflow: hidden;
     place-items: center;
     border-radius: 50%;
     background: var(--lp-primary-tint);
     color: var(--lp-primary);
     font-family: var(--lp-font-display);
     font-weight: 700;
+}
+
+.privacy-account-avatar-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
 .privacy-account-actions {
@@ -116,6 +185,54 @@
     font-size: 12px;
 }
 
+.privacy-notice-panel {
+    margin-top: 12px;
+    padding: 14px;
+    border: 1px solid var(--lp-border);
+    border-radius: 12px;
+    background: var(--lp-input-bg);
+}
+
+.privacy-notice-panel[hidden] {
+    display: none;
+}
+
+.privacy-notice-list {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+}
+
+.privacy-notice-item {
+    display: grid;
+    gap: 4px;
+}
+
+.privacy-notice-item dt {
+    color: var(--lp-text-primary);
+    font-family: var(--lp-font-display);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.privacy-notice-item dd {
+    margin: 0;
+    color: var(--lp-text-secondary);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.privacy-status {
+    margin: 0;
+    padding: 10px 14px;
+    border: 1px solid var(--lp-border);
+    border-radius: 12px;
+    background: var(--lp-pill-bg);
+    color: var(--lp-pill-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+
 .privacy-state,
 .privacy-error {
     color: var(--lp-text-secondary);
@@ -123,6 +240,13 @@
 
 .privacy-error {
     margin: 0;
+    padding: 10px 14px;
+    border: 1px solid var(--lp-primary);
+    border-radius: 12px;
+    background: var(--lp-primary-tint);
+    color: var(--lp-primary-hover);
+    font-size: 13px;
+    font-weight: 600;
 }
 
 @media (max-width: 560px) {
