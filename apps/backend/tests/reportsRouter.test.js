@@ -268,6 +268,79 @@ describe("reportsRouter", () => {
         });
     });
 
+    it("should strip leading AUTO-MOD prefixes when creating a manual report", async () => {
+        const capturedDescriptions = [];
+        const repository = createMockReportRepository({
+            async createReport(payload) {
+                capturedDescriptions.push(payload.description);
+                return {
+                    id_report: SAMPLE_REPORT_ID,
+                    description: payload.description
+                };
+            }
+        });
+
+        await withServer(repository, async (baseUrl) => {
+            const inputs = [
+                "[AUTO-MOD] Spoofed automated report",
+                "  [auto-mod]   [AUTO-MOD]   Actual user report  "
+            ];
+
+            for (const description of inputs) {
+                const response = await fetch(`${baseUrl}/api/reports`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        reporterId: SAMPLE_REPORTER_ID,
+                        contentType: "POST",
+                        reportedContentId: SAMPLE_CONTENT_ID,
+                        reason: "SPAM",
+                        description
+                    })
+                });
+                assert.equal(response.status, 201);
+            }
+        });
+
+        assert.deepEqual(capturedDescriptions, [
+            "Spoofed automated report",
+            "Actual user report"
+        ]);
+    });
+
+    it("should return 400 when description is empty after stripping AUTO-MOD prefix", async () => {
+        const repository = createMockReportRepository({
+            async createReport() {
+                assert.fail("createReport must not run when description is only AUTO-MOD prefix");
+            }
+        });
+
+        await withServer(repository, async (baseUrl) => {
+            const invalidInputs = [
+                "[AUTO-MOD]",
+                "   [auto-mod]   [AUTO-MOD]   "
+            ];
+
+            for (const description of invalidInputs) {
+                const response = await fetch(`${baseUrl}/api/reports`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        reporterId: SAMPLE_REPORTER_ID,
+                        contentType: "POST",
+                        reportedContentId: SAMPLE_CONTENT_ID,
+                        reason: "SPAM",
+                        description
+                    })
+                });
+                const body = await response.json();
+
+                assert.equal(response.status, 400);
+                assert.deepEqual(body, { error: "Report description is required" });
+            }
+        });
+    });
+
     it("GET /api/reports returns 400 for invalid status query param", async () => {
         await withServer(createMockReportRepository(), async (baseUrl) => {
             const response = await fetch(`${baseUrl}/api/reports?status=INVALID`);

@@ -261,6 +261,7 @@ const es = {
         passwordMismatch: "Las contraseñas no coinciden.",
         userExists: "El nombre de usuario o correo ya está registrado.",
         invalidRegistration: "Revisa los datos del formulario e inténtalo de nuevo.",
+        inappropriateContent: "El contenido ingresado incumple las normas de la comunidad.",
         serviceUnavailable: "No pudimos crear tu cuenta. Revisa tu conexión e inténtalo de nuevo.",
       },
     },
@@ -573,6 +574,8 @@ const es = {
   moderation: {
     title: "Panel de revisión de reportes",
     subtitle: "Supervisa y actualiza el estado de los reportes enviados por la comunidad (Moderador / Administrador).",
+    inappropriateContentError: "Tu contenido incumple las normas de la comunidad y no pudo publicarse.",
+    autoDetectedBadge: "Detección automática",
     tabsLabel: "Vistas del panel de moderación",
     tabs: {
       pending: "Reportes pendientes",

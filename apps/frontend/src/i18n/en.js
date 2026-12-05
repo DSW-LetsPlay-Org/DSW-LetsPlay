@@ -261,6 +261,7 @@ const en = {
         passwordMismatch: "Passwords do not match.",
         userExists: "Username or email is already taken.",
         invalidRegistration: "Check the form details and try again.",
+        inappropriateContent: "The submitted content violates community guidelines.",
         serviceUnavailable: "We could not create your account. Check your connection and try again.",
       },
     },
@@ -573,6 +574,8 @@ const en = {
   moderation: {
     title: "Report review panel",
     subtitle: "Monitor and update the status of reports submitted by the community (Moderator / Administrator).",
+    inappropriateContentError: "Your content violates community guidelines and could not be published.",
+    autoDetectedBadge: "Auto-detected",
     tabsLabel: "Moderation panel views",
     tabs: {
       pending: "Pending reports",

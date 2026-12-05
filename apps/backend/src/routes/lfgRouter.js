@@ -1,5 +1,12 @@
 const express = require("express");
 const { createRequireSession } = require("../auth/authMiddleware");
+const {
+    MODERATION_ACTIONS,
+    INAPPROPRIATE_CONTENT_ERROR_KEY,
+    INAPPROPRIATE_CONTENT_MESSAGE,
+    analyzeContent,
+    createAutoReportHelper
+} = require("../moderation/contentModerator");
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VALID_PLAY_STYLES = new Set(["CASUAL", "COMPETITIVE", "COOPERATIVE", "INDIFFERENT"]);
@@ -18,10 +25,13 @@ const TIME_SCHEDULE_REGEX = /^(?:[01]\d|2[0-3]):[0-5]\d(?:\s*-\s*(?:[01]\d|2[0-3
  *   findOpenLfgPosts: Function,
  *   createLfgPost: Function
  * }} lfgRepository - LFG repository instance.
+ * @param {object} [authRepository] - Optional auth repository for session checks.
+ * @param {{ createReport?: Function }} [reportRepository] - Optional report repository.
  * @returns {import("express").Router} Configured Express router.
  */
-function createLfgRouter(lfgRepository, authRepository) {
+function createLfgRouter(lfgRepository, authRepository, reportRepository) {
     const router = express.Router();
+    const autoReport = createAutoReportHelper(reportRepository);
     const requireSession = authRepository ? createRequireSession(authRepository) : null;
 
     const findPlayers = async (req, res, next) => {
@@ -155,6 +165,15 @@ function createLfgRouter(lfgRepository, authRepository) {
             return;
         }
 
+        const analysis = analyzeContent(trimmedDescription);
+        if (analysis.action === MODERATION_ACTIONS.BLOCK) {
+            res.status(400).json({
+                error: INAPPROPRIATE_CONTENT_MESSAGE,
+                errorKey: INAPPROPRIATE_CONTENT_ERROR_KEY
+            });
+            return;
+        }
+
         const post = await lfgRepository.createLfgPost({
             userId: userId ?? undefined,
             videogameId,
@@ -168,6 +187,16 @@ function createLfgRouter(lfgRepository, authRepository) {
         if (!post) {
             res.status(404).json({ error: "Videogame not found" });
             return;
+        }
+
+        if (analysis.action === MODERATION_ACTIONS.FLAG) {
+            await autoReport.recordFlaggedContent({
+                reporterId: post.id_user || userId || undefined,
+                contentType: "POST",
+                reportedContentId: post.id_lfg,
+                analysis,
+                contextLabel: "LFG post"
+            });
         }
 
         res.status(201).json({ post });

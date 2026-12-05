@@ -2,10 +2,18 @@ const express = require("express");
 const { createRequireSession } = require("../auth/authMiddleware");
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const AUTO_MOD_PREFIX_REGEX = /^(?:\[AUTO-MOD\]\s*)+/i;
 const VALID_CONTENT_TYPES = ["POST", "COMMENT", "USER", "COMMUNITY"];
 const VALID_REASONS = ["TOXICITY", "INAPPROPRIATE", "SPAM", "SPOILER", "PIRACY", "OTHER"];
 const VALID_REPORT_STATUSES = ["PENDING", "IN_REVIEW", "ATTENDED", "CLOSED"];
 const VALID_REVIEW_STATUSES = ["IN_REVIEW", "ATTENDED", "CLOSED"];
+
+function sanitizeReportDescription(description) {
+    if (typeof description !== "string") {
+        return "";
+    }
+    return description.trim().replace(AUTO_MOD_PREFIX_REGEX, "").trim();
+}
 
 function isValidOptionalUuid(value) {
     return value === undefined
@@ -92,11 +100,12 @@ function createReportsRouter(reportRepository, requireModerator, authRepository)
                 description
             } = req.body || {};
 
+            const sanitizedDescription = sanitizeReportDescription(description);
             const bodyError = validateCreateReportBody({
                 contentType,
                 reportedContentId,
                 reason,
-                description
+                description: sanitizedDescription
             });
             if (bodyError) {
                 res.status(400).json({ error: bodyError });
@@ -125,7 +134,7 @@ function createReportsRouter(reportRepository, requireModerator, authRepository)
                 contentType,
                 reportedContentId,
                 reason,
-                description: description.trim()
+                description: sanitizedDescription
             });
 
             if (!report) {

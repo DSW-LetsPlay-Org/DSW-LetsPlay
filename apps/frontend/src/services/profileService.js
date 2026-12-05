@@ -48,15 +48,16 @@ export async function saveProfile(profile) {
     });
 
     if (!response.ok) {
-        let serverMessage = "";
+        let payload = null;
         try {
-            const payload = await response.json();
-            serverMessage = typeof payload.error === "string" ? payload.error : "";
+            payload = await response.json();
         } catch {
             // Non-JSON error body; fall back to status error.
         }
+        const serverMessage = typeof payload?.error === "string" ? payload.error : "";
         const error = new Error(serverMessage || `Failed to save profile (${response.status})`);
         error.status = response.status;
+        error.errorKey = typeof payload?.errorKey === "string" ? payload.errorKey : "";
         throw error;
     }
 
