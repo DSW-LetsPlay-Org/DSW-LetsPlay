@@ -2,6 +2,8 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const { createApp } = require("../src/app");
 const { DEMO_USER_ID, createReportRepository } = require("../src/repositories/reportRepository");
+const { canModerate } = require("../src/auth/moderationPolicy");
+const { hashSessionToken } = require("../src/auth/sessionToken");
 
 const SAMPLE_CONTENT_ID = "33333333-3333-4333-8333-333333333333";
 const SAMPLE_REPORTER_ID = "22222222-2222-4222-8222-222222222222";
@@ -32,6 +34,26 @@ function createMockVideogameRepository() {
 
 const SAMPLE_REPORT_ID = "44444444-4444-4444-8444-444444444444";
 const SAMPLE_REVIEWER_ID = "55555555-5555-4555-8555-555555555555";
+const SAMPLE_SESSION_USER_ID = "66666666-6666-4666-8666-666666666666";
+
+async function withModeratorUsernames(value, callback) {
+    const previous = process.env.MODERATOR_USERNAMES;
+    if (value === undefined) {
+        delete process.env.MODERATOR_USERNAMES;
+    } else {
+        process.env.MODERATOR_USERNAMES = value;
+    }
+
+    try {
+        await callback();
+    } finally {
+        if (previous === undefined) {
+            delete process.env.MODERATOR_USERNAMES;
+        } else {
+            process.env.MODERATOR_USERNAMES = previous;
+        }
+    }
+}
 
 function createMockReportRepository(overrides = {}) {
     return {
@@ -457,6 +479,231 @@ describe("reportsRouter", () => {
             });
         });
     });
+
+    it(
+        "should use session id_user and ignore body.reporterId when authRepository has a session",
+        async () => {
+        const expectedReport = {
+            id_report: SAMPLE_REPORT_ID,
+            id_reporter: SAMPLE_SESSION_USER_ID,
+            content_type: "USER",
+            id_reported_content: SAMPLE_CONTENT_ID,
+            reason: "TOXICITY",
+            description: "Harassment in chat",
+            status: "PENDING"
+        };
+        const rawToken = "valid-session-token";
+        let capturedTokenHash = null;
+        let capturedPayload = null;
+
+        const authRepository = {
+            async findActiveSessionUser(tokenHash) {
+                capturedTokenHash = tokenHash;
+                return { id_user: SAMPLE_SESSION_USER_ID, username: "reporter_user" };
+            }
+        };
+        const repository = createMockReportRepository({
+            async createReport(payload) {
+                capturedPayload = payload;
+                return expectedReport;
+            }
+        });
+
+        await withServer(repository, async (baseUrl) => {
+            const response = await fetch(`${baseUrl}/api/reports`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Cookie: `letsplay_session=${rawToken}`
+                },
+                body: JSON.stringify({
+                    reporterId: SAMPLE_REPORTER_ID,
+                    contentType: "USER",
+                    reportedContentId: SAMPLE_CONTENT_ID,
+                    reason: "TOXICITY",
+                    description: "Harassment in chat"
+                })
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 201);
+            assert.deepEqual(body, { report: expectedReport });
+            assert.equal(capturedTokenHash, hashSessionToken(rawToken));
+            assert.equal(capturedPayload.reporterId, SAMPLE_SESSION_USER_ID);
+        }, { authRepository });
+    });
+
+    it(
+        "should return 400 when a user attempts to report themselves via session or body",
+        async () => {
+        const authRepository = {
+            async findActiveSessionUser() {
+                return { id_user: SAMPLE_SESSION_USER_ID, username: "self_user" };
+            }
+        };
+        const repository = createMockReportRepository({
+            async createReport() {
+                assert.fail("createReport must not run on self-report");
+            }
+        });
+
+        await withServer(repository, async (baseUrl) => {
+            const sessionResponse = await fetch(`${baseUrl}/api/reports`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Cookie: "letsplay_session=session-token"
+                },
+                body: JSON.stringify({
+                    contentType: "USER",
+                    reportedContentId: SAMPLE_SESSION_USER_ID.toUpperCase(),
+                    reason: "OTHER",
+                    description: "Reporting myself"
+                })
+            });
+            assert.equal(sessionResponse.status, 400);
+            assert.deepEqual(await sessionResponse.json(), { error: "Cannot report yourself" });
+        }, { authRepository });
+
+        await withServer(repository, async (baseUrl) => {
+            const bodyResponse = await fetch(`${baseUrl}/api/reports`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    reporterId: SAMPLE_REPORTER_ID,
+                    contentType: "USER",
+                    reportedContentId: SAMPLE_REPORTER_ID.toUpperCase(),
+                    reason: "OTHER",
+                    description: "Reporting myself"
+                })
+            });
+            assert.equal(bodyResponse.status, 400);
+            assert.deepEqual(await bodyResponse.json(), { error: "Cannot report yourself" });
+        });
+    });
+
+    it("should return 404 when reporting a USER that is missing or not active", async () => {
+        const prisma = createFakePrisma({
+            user: {
+                async findFirst() {
+                    return null;
+                }
+            },
+            report: {
+                async create() {
+                    assert.fail("create must not run when target user is missing or inactive");
+                }
+            }
+        });
+        const repository = createReportRepository(prisma);
+
+        await withServer(repository, async (baseUrl) => {
+            const response = await fetch(`${baseUrl}/api/reports`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    reporterId: SAMPLE_REPORTER_ID,
+                    contentType: "USER",
+                    reportedContentId: SAMPLE_CONTENT_ID,
+                    reason: "SPAM",
+                    description: "Inactive user"
+                })
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 404);
+            assert.deepEqual(body, { error: "Reported content not found" });
+        });
+    });
+
+    it(
+        "should return 401 on POST /api/reports without a valid session when authRepository is set",
+        async () => {
+            const authRepository = {
+                async findActiveSessionUser() {
+                    return null;
+                }
+            };
+            const repository = createMockReportRepository({
+                async createReport() {
+                    assert.fail("createReport must not run without a valid session");
+                }
+            });
+
+            await withServer(repository, async (baseUrl) => {
+                const response = await fetch(`${baseUrl}/api/reports`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        reporterId: SAMPLE_REPORTER_ID,
+                        contentType: "USER",
+                        reportedContentId: SAMPLE_CONTENT_ID,
+                        reason: "TOXICITY",
+                        description: "Unauthenticated report attempt"
+                    })
+                });
+                const body = await response.json();
+
+                assert.equal(response.status, 401);
+                assert.deepEqual(body, { error: "Authentication required" });
+            }, { authRepository });
+        }
+    );
+
+    it(
+        "should return 403 on POST and PATCH /api/reports for a foreign Origin with authRepository",
+        async () => {
+            const authRepository = {
+                async findActiveSessionUser() {
+                    return { id_user: SAMPLE_SESSION_USER_ID, username: "mod_alpha" };
+                }
+            };
+            const repository = createMockReportRepository({
+                async createReport() {
+                    assert.fail("createReport must not run for a foreign Origin");
+                },
+                async updateReportStatus() {
+                    assert.fail("updateReportStatus must not run for a foreign Origin");
+                }
+            });
+
+            await withModeratorUsernames("mod_alpha", async () => {
+                await withServer(repository, async (baseUrl) => {
+                    const postResponse = await fetch(`${baseUrl}/api/reports`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            Origin: "https://evil.example",
+                            Cookie: "letsplay_session=mod-token"
+                        },
+                        body: JSON.stringify({
+                            contentType: "USER",
+                            reportedContentId: SAMPLE_CONTENT_ID,
+                            reason: "SPAM",
+                            description: "Cross-origin report"
+                        })
+                    });
+                    assert.equal(postResponse.status, 403);
+                    assert.deepEqual(await postResponse.json(), { error: "Origin not allowed" });
+
+                    const patchResponse = await fetch(
+                        `${baseUrl}/api/reports/${SAMPLE_REPORT_ID}`,
+                        {
+                            method: "PATCH",
+                            headers: {
+                                "Content-Type": "application/json",
+                                Origin: "https://evil.example",
+                                Cookie: "letsplay_session=mod-token"
+                            },
+                            body: JSON.stringify({ status: "CLOSED" })
+                        }
+                    );
+                    assert.equal(patchResponse.status, 403);
+                    assert.deepEqual(await patchResponse.json(), { error: "Origin not allowed" });
+                }, { enforceModeration: true, authRepository });
+            });
+        }
+    );
 });
 
 describe("reportsRouter moderation access", () => {
@@ -483,6 +730,119 @@ describe("reportsRouter moderation access", () => {
             assert.equal(response.status, 403);
             assert.equal(body.error, "Moderation permission required");
         }, { enforceModeration: true, authRepository });
+    });
+
+    it(
+        "should return 200 for GET /api/reports when session user is in MODERATOR_USERNAMES",
+        async () => {
+        const authRepository = {
+            async findActiveSessionUser() {
+                return { id_user: SAMPLE_REVIEWER_ID, username: "Mod_Alpha" };
+            }
+        };
+        const expectedReports = [{ id_report: SAMPLE_REPORT_ID, status: "PENDING" }];
+        const repository = createMockReportRepository({
+            async findReports() {
+                return expectedReports;
+            }
+        });
+
+        await withModeratorUsernames(" admin_one , mod_alpha , ", async () => {
+            await withServer(repository, async (baseUrl) => {
+                const response = await fetch(`${baseUrl}/api/reports`, {
+                    headers: { Cookie: "letsplay_session=mod-token" }
+                });
+                const body = await response.json();
+
+                assert.equal(response.status, 200);
+                assert.deepEqual(body, { reports: expectedReports });
+            }, { enforceModeration: true, authRepository });
+        });
+    });
+
+    it(
+        "should use authenticated moderator id_user as reviewerId on PATCH and remove-content",
+        async () => {
+        const authRepository = {
+            async findActiveSessionUser() {
+                return { id_user: SAMPLE_SESSION_USER_ID, username: "mod_alpha" };
+            }
+        };
+        let patchPayload = null;
+        let removePayload = null;
+        const repository = createMockReportRepository({
+            async updateReportStatus(payload) {
+                patchPayload = payload;
+                return { id_report: SAMPLE_REPORT_ID, status: "CLOSED" };
+            },
+            async removeReportedContentAndAttend(payload) {
+                removePayload = payload;
+                return { id_report: SAMPLE_REPORT_ID, status: "ATTENDED" };
+            }
+        });
+
+        await withModeratorUsernames("mod_alpha", async () => {
+            await withServer(repository, async (baseUrl) => {
+                const patchResponse = await fetch(`${baseUrl}/api/reports/${SAMPLE_REPORT_ID}`, {
+                    method: "PATCH",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Cookie: "letsplay_session=mod-token"
+                    },
+                    body: JSON.stringify({
+                        status: "CLOSED",
+                        reviewerId: SAMPLE_REVIEWER_ID
+                    })
+                });
+                assert.equal(patchResponse.status, 200);
+
+                const removeResponse = await fetch(
+                    `${baseUrl}/api/reports/${SAMPLE_REPORT_ID}/remove-content`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            Cookie: "letsplay_session=mod-token"
+                        },
+                        body: JSON.stringify({
+                            reviewComment: "Handled",
+                            reviewerId: SAMPLE_REVIEWER_ID
+                        })
+                    }
+                );
+                assert.equal(removeResponse.status, 200);
+            }, { enforceModeration: true, authRepository });
+        });
+
+        assert.equal(patchPayload.reviewerId, SAMPLE_SESSION_USER_ID);
+        assert.equal(removePayload.reviewerId, SAMPLE_SESSION_USER_ID);
+    });
+});
+
+describe("moderationPolicy", () => {
+    it("should return false when MODERATOR_USERNAMES is missing or empty", async () => {
+        await withModeratorUsernames(undefined, async () => {
+            assert.equal(canModerate({ username: "admin" }), false);
+        });
+
+        await withModeratorUsernames("   , ,  ", async () => {
+            assert.equal(canModerate({ username: "admin" }), false);
+        });
+    });
+
+    it(
+        "should match usernames case-insensitively with trimming and reject invalid users",
+        async () => {
+        await withModeratorUsernames(" ModOne ,  admin_two ,, ", async () => {
+            assert.equal(canModerate({ username: "modone" }), true);
+            assert.equal(canModerate({ username: "ADMIN_TWO" }), true);
+            assert.equal(canModerate({ username: "  ModOne  " }), true);
+            assert.equal(canModerate({ username: "regular_user" }), false);
+            assert.equal(canModerate({ username: "   " }), false);
+            assert.equal(canModerate({ username: 123 }), false);
+            assert.equal(canModerate(null), false);
+            assert.equal(canModerate(undefined), false);
+        });
     });
 });
 
@@ -651,11 +1011,12 @@ describe("reportRepository", () => {
         });
     });
 
-    it("createReport uses explicit reporterId for USER or COMMUNITY without content lookup", async () => {
+    it("createReport uses explicit reporterId for COMMUNITY without content lookup", async () => {
         const creates = [];
         const prisma = createFakePrisma({
             post: { findFirst: UNEXPECTED_LOOKUP },
             comment: { findFirst: UNEXPECTED_LOOKUP },
+            user: { findFirst: UNEXPECTED_LOOKUP },
             report: {
                 async create(args) {
                     creates.push(args);
@@ -676,6 +1037,165 @@ describe("reportRepository", () => {
         assert.equal(creates.length, 1);
         assert.equal(creates[0].data.id_reporter, SAMPLE_REPORTER_ID);
         assert.equal(creates[0].data.content_type, "COMMUNITY");
+    });
+
+    it(
+        "should return null when creating a USER report for a missing or inactive user",
+        async () => {
+        const lookups = [];
+        const prisma = createFakePrisma({
+            user: {
+                async findFirst(args) {
+                    lookups.push(args);
+                    return null;
+                }
+            },
+            report: {
+                async create() {
+                    assert.fail("create must not run when the target user is not active");
+                }
+            }
+        });
+
+        const repository = createReportRepository(prisma);
+        const result = await repository.createReport({
+            reporterId: SAMPLE_REPORTER_ID,
+            contentType: "USER",
+            reportedContentId: SAMPLE_CONTENT_ID,
+            reason: "TOXICITY",
+            description: "Abusive user"
+        });
+
+        assert.equal(result, null);
+        assert.equal(lookups.length, 1);
+        assert.deepEqual(lookups[0], {
+            where: { id_user: SAMPLE_CONTENT_ID, account_status: "ACTIVE" },
+            select: { id_user: true }
+        });
+    });
+
+    it("should create a USER report when the target user is ACTIVE", async () => {
+        const creates = [];
+        const lookups = [];
+        const prisma = createFakePrisma({
+            user: {
+                async findFirst(args) {
+                    lookups.push(args);
+                    return { id_user: SAMPLE_CONTENT_ID };
+                }
+            },
+            report: {
+                async create(args) {
+                    creates.push(args);
+                    return { id_report: args.data.id_report, content_type: args.data.content_type };
+                }
+            }
+        });
+
+        const repository = createReportRepository(prisma);
+        const result = await repository.createReport({
+            reporterId: SAMPLE_REPORTER_ID,
+            contentType: "USER",
+            reportedContentId: SAMPLE_CONTENT_ID,
+            reason: "TOXICITY",
+            description: "Harassment"
+        });
+
+        assert.equal(lookups.length, 1);
+        assert.deepEqual(lookups[0].where, {
+            id_user: SAMPLE_CONTENT_ID,
+            account_status: "ACTIVE"
+        });
+        assert.equal(creates.length, 1);
+        assert.equal(creates[0].data.content_type, "USER");
+        assert.equal(creates[0].data.id_reporter, SAMPLE_REPORTER_ID);
+        assert.equal(creates[0].data.id_reported_content, SAMPLE_CONTENT_ID);
+        assert.equal(result.content_type, "USER");
+    });
+
+    it(
+        "should resolve content_author, preview, and status for USER reports in findReports",
+        async () => {
+        const userWithBioId = "77777777-7777-4777-8777-777777777777";
+        const userWithoutBioId = "88888888-8888-4888-8888-888888888888";
+        const missingUserId = "99999999-9999-4999-8999-999999999999";
+        const baseRow = {
+            id_reporter: SAMPLE_REPORTER_ID,
+            content_type: "USER",
+            reason: "TOXICITY",
+            description: "Abuse",
+            evidence_url: null,
+            status: "PENDING",
+            id_reviewed_by: null,
+            review_comment: null,
+            created_at: "2026-01-01T00:00:00.000Z",
+            reviewed_at: null,
+            User_Report_id_reporterToUser: { username: "reporter", display_name: "Reporter" },
+            User_Report_id_reviewed_byToUser: null
+        };
+        const userQueries = [];
+        const prisma = createFakePrisma({
+            report: {
+                async findMany() {
+                    return [
+                        { ...baseRow, id_report: "r1", id_reported_content: userWithBioId },
+                        { ...baseRow, id_report: "r2", id_reported_content: userWithoutBioId },
+                        { ...baseRow, id_report: "r3", id_reported_content: missingUserId }
+                    ];
+                }
+            },
+            post: { async findMany() { return []; } },
+            lfgPost: { async findMany() { return []; } },
+            comment: { async findMany() { return []; } },
+            user: {
+                async findMany(args) {
+                    userQueries.push(args);
+                    return [
+                        {
+                            id_user: userWithBioId,
+                            username: "toxic_player",
+                            display_name: "Toxic Player",
+                            description: "  Main support player  ",
+                            account_status: "ACTIVE"
+                        },
+                        {
+                            id_user: userWithoutBioId,
+                            username: "silent_user",
+                            display_name: null,
+                            description: "   ",
+                            account_status: "DELETED"
+                        }
+                    ];
+                }
+            }
+        });
+
+        const repository = createReportRepository(prisma);
+        const reports = await repository.findReports();
+
+        assert.equal(userQueries.length, 1);
+        assert.deepEqual(userQueries[0], {
+            where: { id_user: { in: [userWithBioId, userWithoutBioId, missingUserId] } },
+            select: {
+                id_user: true,
+                username: true,
+                display_name: true,
+                description: true,
+                account_status: true
+            }
+        });
+
+        assert.equal(reports[0].content_author, "Toxic Player (@toxic_player)");
+        assert.equal(reports[0].reported_content_preview, "Main support player");
+        assert.equal(reports[0].reported_content_status, "ACTIVE");
+
+        assert.equal(reports[1].content_author, "@silent_user");
+        assert.equal(reports[1].reported_content_preview, "@silent_user");
+        assert.equal(reports[1].reported_content_status, "DELETED");
+
+        assert.equal(reports[2].content_author, null);
+        assert.equal(reports[2].reported_content_preview, null);
+        assert.equal(reports[2].reported_content_status, null);
     });
 
     it("findReports maps reporter, reviewer, and reported content with optional status filter", async () => {
@@ -951,6 +1471,52 @@ describe("reportRepository", () => {
         const result = await repository.removeReportedContentAndAttend({ reportId: SAMPLE_REPORT_ID });
 
         assert.equal(result, null);
+    });
+
+    it(
+        "should not alter user accounts when removeReportedContentAndAttend handles a USER report",
+        async () => {
+        const reportUpdates = [];
+        const prisma = createFakePrisma({
+            report: {
+                async findUnique() {
+                    return {
+                        id_report: SAMPLE_REPORT_ID,
+                        content_type: "USER",
+                        id_reported_content: SAMPLE_CONTENT_ID,
+                        review_comment: null
+                    };
+                },
+                async update(args) {
+                    reportUpdates.push(args);
+                    return { id_report: SAMPLE_REPORT_ID, status: "ATTENDED" };
+                }
+            },
+            user: {
+                async update() {
+                    assert.fail("user.update must not run for USER reports");
+                },
+                async updateMany() {
+                    assert.fail("user.updateMany must not run for USER reports");
+                },
+                async delete() {
+                    assert.fail("user.delete must not run for USER reports");
+                },
+                async deleteMany() {
+                    assert.fail("user.deleteMany must not run for USER reports");
+                }
+            }
+        });
+
+        const repository = createReportRepository(prisma);
+        const result = await repository.removeReportedContentAndAttend({
+            reportId: SAMPLE_REPORT_ID,
+            reviewerId: SAMPLE_REVIEWER_ID
+        });
+
+        assert.deepEqual(result, { id_report: SAMPLE_REPORT_ID, status: "ATTENDED" });
+        assert.equal(reportUpdates.length, 1);
+        assert.equal(reportUpdates[0].data.status, "ATTENDED");
     });
 
     it("removeReportedContentAndAttend propagates errors so the transaction can roll back", async () => {

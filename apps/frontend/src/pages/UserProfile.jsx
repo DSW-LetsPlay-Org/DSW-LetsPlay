@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "../hooks/useTranslation.js";
 import FollowListModal from "../components/FollowListModal.jsx";
+import ReportModal from "../components/ReportModal/ReportModal.jsx";
+import { REPORT_CONTENT_TYPES } from "../services/reportService.js";
 import {
     fetchUserProfile,
     fetchBlockState,
@@ -52,6 +54,35 @@ function UserProfile({
     const [showBlockConfirm, setShowBlockConfirm] = useState(false);
     const [openList, setOpenList] = useState(null);
     const [failedAvatarUrl, setFailedAvatarUrl] = useState("");
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [reportTarget, setReportTarget] = useState(null);
+    const menuWrapperRef = useRef(null);
+
+    useEffect(() => {
+        if (!isMenuOpen) {
+            return undefined;
+        }
+
+        function handleOutsideClick(event) {
+            if (menuWrapperRef.current && !menuWrapperRef.current.contains(event.target)) {
+                setIsMenuOpen(false);
+            }
+        }
+
+        function handleEscapeKey(event) {
+            if (event.key === "Escape") {
+                setIsMenuOpen(false);
+            }
+        }
+
+        document.addEventListener("mousedown", handleOutsideClick);
+        window.addEventListener("keydown", handleEscapeKey);
+
+        return () => {
+            document.removeEventListener("mousedown", handleOutsideClick);
+            window.removeEventListener("keydown", handleEscapeKey);
+        };
+    }, [isMenuOpen]);
 
     useEffect(() => {
         let isActive = true;
@@ -172,6 +203,19 @@ function UserProfile({
         setErrorKey("follows.errors.update");
     }
 
+    function handleReportProfile() {
+        setIsMenuOpen(false);
+        const author = profile.display_name && profile.display_name !== profile.username
+            ? `${profile.display_name} (@${profile.username})`
+            : `@${profile.username}`;
+        setReportTarget({
+            contentType: REPORT_CONTENT_TYPES.USER,
+            reportedContentId: profile.id_user,
+            author,
+            excerpt: profile.description || "",
+        });
+    }
+
     if (isLoading) {
         return (
             <section className="user-profile">
@@ -257,6 +301,32 @@ function UserProfile({
                             >
                                 {translate("messages.sendMessage")}
                             </button>
+                        )}
+                        {!isSelf && (
+                            <div className="user-profile-menu-wrapper" ref={menuWrapperRef}>
+                                <button
+                                    type="button"
+                                    className="user-profile-menu-trigger"
+                                    aria-haspopup="menu"
+                                    aria-expanded={isMenuOpen}
+                                    aria-label={translate("report.moreOptions")}
+                                    onClick={() => setIsMenuOpen((prev) => !prev)}
+                                >
+                                    •••
+                                </button>
+                                {isMenuOpen && (
+                                    <div className="user-profile-menu-dropdown" role="menu">
+                                        <button
+                                            type="button"
+                                            role="menuitem"
+                                            className="user-profile-menu-item"
+                                            onClick={handleReportProfile}
+                                        >
+                                            {translate("report.reportUser")}
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
                         )}
                     </div>
                 </div>
@@ -379,6 +449,7 @@ function UserProfile({
                     onClose={() => setOpenList(null)}
                     onOpenProfile={(nextId) => {
                         setOpenList(null);
+                        setIsMenuOpen(false);
                         onOpenProfile(nextId);
                     }}
                     onSessionExpired={onSessionExpired}
@@ -388,6 +459,13 @@ function UserProfile({
                     }))}
                 />
             )}
+
+            <ReportModal
+                isOpen={Boolean(reportTarget)}
+                target={reportTarget}
+                language={language}
+                onClose={() => setReportTarget(null)}
+            />
         </section>
     );
 }

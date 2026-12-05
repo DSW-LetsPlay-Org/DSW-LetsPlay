@@ -166,7 +166,16 @@ function createApp(dependencies) {
 
     if (reportRepository) {
         const resolvedRequireModerator = requireModerator || createRequireModerator(authRepository);
-        app.use("/api/reports", createReportsRouter(reportRepository, resolvedRequireModerator));
+        const reportsRouter = createReportsRouter(
+            reportRepository,
+            resolvedRequireModerator,
+            authRepository
+        );
+        if (authRepository) {
+            app.use("/api/reports", createOriginGuard(allowedOrigin), reportsRouter);
+        } else {
+            app.use("/api/reports", reportsRouter);
+        }
     }
 
     if (lfgRepository) {

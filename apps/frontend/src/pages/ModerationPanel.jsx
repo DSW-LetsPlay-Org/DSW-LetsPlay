@@ -350,7 +350,9 @@ export default function ModerationPanel({ language }) {
 
     const isContentRemoved = Boolean(
         selectedReport &&
-        ["REMOVED", "DELETED"].includes(String(selectedReport.contentStatus).toUpperCase())
+        ["REMOVED", "DELETED", "SUSPENDED"].includes(
+            String(selectedReport.contentStatus).toUpperCase()
+        )
     );
 
     return (
@@ -528,9 +530,11 @@ export default function ModerationPanel({ language }) {
                                     </div>
                                     {selectedReport.contentAuthor && (
                                         <p className="mod-preview-author">
-                                            {translate("moderation.detail.previewAuthor", {
-                                                author: selectedReport.contentAuthor,
-                                            })}
+                                            {selectedReport.contentType === REPORT_CONTENT_TYPES.USER
+                                                ? selectedReport.contentAuthor
+                                                : translate("moderation.detail.previewAuthor", {
+                                                    author: selectedReport.contentAuthor,
+                                                })}
                                         </p>
                                     )}
                                     <p className="mod-preview-text">

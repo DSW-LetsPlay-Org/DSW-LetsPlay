@@ -421,13 +421,17 @@ const es = {
   },
   report: {
     title: "Reportar contenido",
+    titleUser: "Reportar usuario",
     close: "Cerrar modal",
     moreOptions: "Más opciones",
     reportPost: "Reportar publicación",
     reportComment: "Reportar comentario",
+    reportUser: "Reportar usuario",
     previewPost: "Publicación · por {author}",
     previewComment: "Comentario · por {author}",
+    previewUser: "Usuario · {author}",
     previewEmpty: "Contenido multimedia o sin texto",
+    previewUserEmpty: "Perfil de usuario",
     reasonLabel: "Motivo del reporte *",
     reasons: {
       TOXICITY: "Comportamiento abusivo o toxicidad",
@@ -602,6 +606,7 @@ const es = {
     contentStatuses: {
       ACTIVE: "Activo",
       OPEN: "Activo",
+      SUSPENDED: "Suspendido",
       REMOVED: "Eliminado",
       DELETED: "Eliminado",
       UNKNOWN: "Sin verificar",

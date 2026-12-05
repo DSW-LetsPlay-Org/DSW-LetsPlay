@@ -1,7 +1,10 @@
 export const REPORT_CONTENT_TYPES = {
     POST: "POST",
     COMMENT: "COMMENT",
+    USER: "USER",
 };
+
+const VALID_REPORT_CONTENT_TYPES = Object.values(REPORT_CONTENT_TYPES);
 
 export const REPORT_STATUSES = {
     PENDING: "PENDING",
@@ -54,11 +57,11 @@ async function buildApiError(response, fallbackMessage) {
 }
 
 /**
- * Submits a moderation report for a post or comment to the backend API.
+ * Submits a moderation report for a post, comment, or user to the backend API.
  *
  * @param {Object} payload - Report submission payload.
- * @param {"POST"|"COMMENT"} payload.contentType - Kind of content being reported.
- * @param {string|number} payload.reportedContentId - Identifier of the reported post or comment.
+ * @param {"POST"|"COMMENT"|"USER"} payload.contentType - Kind of content being reported.
+ * @param {string|number} payload.reportedContentId - Identifier of the reported post, comment, or user.
  * @param {string} payload.reason - Selected report_reason enum value.
  * @param {string} payload.description - Additional explanation provided by the user.
  * @param {Object} [options] - Optional fetch configuration.
@@ -67,7 +70,7 @@ async function buildApiError(response, fallbackMessage) {
  */
 export async function createReport(payload = {}, options = {}) {
     const contentType = payload.contentType;
-    if (contentType !== REPORT_CONTENT_TYPES.POST && contentType !== REPORT_CONTENT_TYPES.COMMENT) {
+    if (!VALID_REPORT_CONTENT_TYPES.includes(contentType)) {
         throw new Error("Invalid report content type");
     }
 
@@ -87,6 +90,7 @@ export async function createReport(payload = {}, options = {}) {
 
     const response = await fetch("/api/reports", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
             "Content-Type": "application/json",
         },
@@ -126,6 +130,7 @@ export async function fetchReports(filters = {}, options = {}) {
     const url = queryString ? `/api/reports?${queryString}` : "/api/reports";
 
     const response = await fetch(url, {
+        credentials: "same-origin",
         signal: options.signal,
     });
 
@@ -161,6 +166,7 @@ export async function updateReportStatus(reportId, payload = {}, options = {}) {
 
     const response = await fetch(`/api/reports/${encodeURIComponent(normalizedReportId)}`, {
         method: "PATCH",
+        credentials: "same-origin",
         headers: {
             "Content-Type": "application/json",
         },
@@ -199,6 +205,7 @@ export async function removeReportedContent(reportId, payload = {}, options = {}
         `/api/reports/${encodeURIComponent(normalizedReportId)}/remove-content`,
         {
             method: "POST",
+            credentials: "same-origin",
             headers: {
                 "Content-Type": "application/json",
             },
