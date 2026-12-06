@@ -4,7 +4,8 @@
   "main": "app.js",
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "prisma:generate": "prisma generate"
   },
   "author": "",
   "license": "ISC",

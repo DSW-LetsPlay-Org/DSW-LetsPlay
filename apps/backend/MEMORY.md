@@ -16,6 +16,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - Mensajería (2026-11-28, sin commit): `GET /api/messages/conversations`, `GET /api/messages/users/:userId` (historial paginado, orden cronológico dentro de la página) y `POST /api/messages` (201; 403 si falta follow mutuo; 404 si el destinatario no es visible). Archivos: `routes/messagesRouter.js`, `repositories/messagesRepository.js`, `realtime/messageHub.js`.
 - WebSocket `/ws/messages` (paquete `ws`): autentica con la cookie de sesión en el upgrade, exige `Origin` igual a `CORS_ORIGIN` y solo envía `message.created` a los dos participantes.
 - Publicaciones (2026-11-30, sin commit): `POST /api/posts` (id del cliente, autor desde la sesión, texto opcional, hasta 3 imágenes, spoiler) y `GET /api/posts/user/:userId`. Archivos: `routes/postsRouter.js`, `repositories/postRepository.js`. Uploads: `POST /api/uploads/posts/:postId/image` exige sesión y nombra `uploads/posts/<uuid>-<utc>-<sufijo>.<ext>`.
+- Publicaciones (2026-12-06): `addPostImagesAndGeneralPosts.sql` y `cascadePostDeletion.sql` aplicadas a la DB de desarrollo; cliente Prisma regenerado. Suite: 328/328. Al borrar una cuenta se borran sus posts, y con ellos comentarios, reacciones, encuesta, opciones y votos.
 
 ## Decisiones (y por qué)
 - Prisma 6.19.3 y no 7.x: Prisma 7 genera TypeScript. Ejecutar la app en CommonJS exigiría un paso de `tsc`, que no fue aprobado. Migrar a 7 cuando haya build aprobado.
@@ -35,6 +36,9 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - Preferencias: los IDs de la encuesta se guardan como etiquetas de LFG (`GENRE_LABELS`, `PLATFORM_LABELS`, `AVAILABILITY_LABELS`). Si una lista no tiene ninguna etiqueta conocida, `GET` devuelve `null` y la encuesta se vuelve a mostrar.
 
 ## Errores a evitar
+- Cambiar `prisma/schema.prisma` y no ejecutar `prisma generate`: el cliente queda viejo y el error apunta al payload (`Argument User is missing`) en lugar de al cliente. Script: `npm run prisma:generate`.
+- Con escrituras anidadas de Prisma (`PostImages: { create }`) usa relaciones (`User: { connect }`); no mezcles FKs escalares (`id_user`, `id_videogame`) con el input checked.
+- El rol `letsplay_admin` no es dueño de las tablas y no puede hacer `ALTER TABLE`. Las migraciones se aplican como `postgres`: `docker exec -i letsplay psql -U postgres -d letsplay < archivo.sql`.
 - Prisma compila `mode: "insensitive"` a `ILIKE`: `_` y `%` del usuario actúan como comodines. Usar `caseInsensitiveEquals` en igualdades. Las búsquedas `contains` conservan su comportamiento anterior.
 - Un `update` o `delete` sin registro lanza `P2025`; el código de unicidad es `P2002` (no `23505`). `authRouter` usa `P2002`.
 - `count()` devuelve número, no texto: `COUNT` de `pg` era string.

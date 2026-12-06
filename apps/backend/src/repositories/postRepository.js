@@ -120,16 +120,19 @@ function createPostRepository(prisma) {
         }
 
         const images = (imageUrls || []).slice(0, MAX_POST_IMAGES);
+        const videogameRelation = videogameId
+            ? { Videogames: { connect: { id_videogame: videogameId } } }
+            : {};
         const post = await prisma.$transaction(async (tx) => {
             const createdPost = await tx.post.create({
                 data: {
                     id_post: idPost,
-                    id_user: userId,
-                    id_videogame: videogameId ?? null,
                     content: normalizeText(content),
                     image_url: images[0] ?? null,
                     is_spoiler: Boolean(isSpoiler),
                     status: "ACTIVE",
+                    User: { connect: { id_user: userId } },
+                    ...videogameRelation,
                     PostImages: {
                         create: images.map((imageUrl, index) => ({
                             id_image: crypto.randomUUID(),
