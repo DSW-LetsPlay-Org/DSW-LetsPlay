@@ -169,7 +169,7 @@ CREATE TABLE "Mutes" (
 CREATE TABLE "Post" (
   "id_post" uuid PRIMARY KEY,
   "id_user" uuid NOT NULL,
-  "id_videogame" uuid NOT NULL,
+  "id_videogame" uuid,
   "id_community" uuid,
   "content" text,
   "image_url" varchar(500),
@@ -181,6 +181,17 @@ CREATE TABLE "Post" (
     ("content" IS NOT NULL AND btrim("content") <> '')
     OR ("image_url" IS NOT NULL AND btrim("image_url") <> '')
   )
+);
+
+CREATE TABLE "PostImages" (
+  "id_image" uuid PRIMARY KEY,
+  "id_post" uuid NOT NULL,
+  "image_url" varchar(500) NOT NULL,
+  "position" smallint NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT "chk_post_images_position" CHECK ("position" >= 0 AND "position" < 3),
+  CONSTRAINT "chk_post_images_not_empty" CHECK (btrim("image_url") <> ''),
+  CONSTRAINT "uq_post_images_position" UNIQUE ("id_post", "position")
 );
 
 CREATE TABLE "Comment" (
@@ -416,6 +427,8 @@ ALTER TABLE "Post" ADD FOREIGN KEY ("id_community", "id_videogame")
 REFERENCES "CommunityVideogames" ("id_community", "id_videogame") DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "Post" ADD FOREIGN KEY ("id_community") REFERENCES "Communities" ("id_community") DEFERRABLE INITIALLY IMMEDIATE;
+
+ALTER TABLE "PostImages" ADD FOREIGN KEY ("id_post") REFERENCES "Post" ("id_post") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "Comment" ADD FOREIGN KEY ("id_post") REFERENCES "Post" ("id_post") DEFERRABLE INITIALLY IMMEDIATE;
 

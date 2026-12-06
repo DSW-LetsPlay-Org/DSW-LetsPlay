@@ -15,6 +15,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - Dependencia nueva aprobada: `bcrypt` ^6.
 - Mensajería (2026-11-28, sin commit): `GET /api/messages/conversations`, `GET /api/messages/users/:userId` (historial paginado, orden cronológico dentro de la página) y `POST /api/messages` (201; 403 si falta follow mutuo; 404 si el destinatario no es visible). Archivos: `routes/messagesRouter.js`, `repositories/messagesRepository.js`, `realtime/messageHub.js`.
 - WebSocket `/ws/messages` (paquete `ws`): autentica con la cookie de sesión en el upgrade, exige `Origin` igual a `CORS_ORIGIN` y solo envía `message.created` a los dos participantes.
+- Publicaciones (2026-11-30, sin commit): `POST /api/posts` (id del cliente, autor desde la sesión, texto opcional, hasta 3 imágenes, spoiler) y `GET /api/posts/user/:userId`. Archivos: `routes/postsRouter.js`, `repositories/postRepository.js`. Uploads: `POST /api/uploads/posts/:postId/image` exige sesión y nombra `uploads/posts/<uuid>-<utc>-<sufijo>.<ext>`.
 
 ## Decisiones (y por qué)
 - Prisma 6.19.3 y no 7.x: Prisma 7 genera TypeScript. Ejecutar la app en CommonJS exigiría un paso de `tsc`, que no fue aprobado. Migrar a 7 cuando haya build aprobado.
@@ -50,4 +51,4 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - Mensajería: el hub vive en un solo proceso (sin Redis ni broker). Una sesión revocada mantiene el socket abierto hasta cerrarse. Los eventos emitidos mientras el cliente está desconectado no se reenvían; el cliente solo se entera al recargar la página o con el siguiente evento.
 - Alinear las etiquetas de horario de la encuesta con las de LFG (`Afternoons (16:00-19:00)` y similares) antes de producción.
 - Las cuentas de la semilla tienen un hash placeholder que no es bcrypt válido; no pueden iniciar sesión.
-- Migrar la foto de perfil a MongoDB.
+- Migrar la foto de perfil a disco local (`uploads/`).

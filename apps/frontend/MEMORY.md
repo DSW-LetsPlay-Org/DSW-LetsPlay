@@ -16,6 +16,9 @@ Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 - Componentes nuevos: `PostComments`, `ReportModal`, `ProfileFormPanels`, `SelectableChip`.
 - `videogameService` (incluye uploads), `commentService`, `reportService` y `lfgService` consumen `/api/*` por el proxy de Vite a `:3001`. `authService`, `profileService` y `welcomeSurveyService` siguen en localStorage.
 - `npm run lint` limpio el 2026-11-27.
+- Pendiente (2026-11-30): el dueño de la imagen se valida por el patrón de la URL, no consultando la sesión del upload. Los uploads que no se publican quedan huérfanos en `uploads/posts/`; falta limpieza.
+- Crear publicación (2026-11-30, sin commit): `.app-create-post-button` abre `components/CreatePostModal` en cualquier vista. Hasta 3 imágenes, spoiler y borrador de texto en `letsPlay.postDraft` (`services/postDraftService.js`). Al publicar navega al perfil, que lista las publicaciones con `components/ProfilePosts`. i18n: 568 claves por idioma.
+- Pendiente: el borrador se guarda al cerrar, no en cada tecla. Las imágenes del borrador no se conservan.
 - Mensajería (2026-11-28, sin commit): vista `Messages` desde la barra lateral y desde "Enviar mensaje" del perfil y de LFG. Archivos: `pages/Messages.jsx`, `components/ConversationList`, `components/MessageThread`, `components/MessageComposer`, `hooks/useMessaging.js`, `hooks/useMessageSocket.js`, `services/messageService.js`, `data/messageRules.js`. `vite.config.js` añade el proxy `/ws`.
 - `npm run lint` y `npm run build` limpios; paridad i18n 540 claves por idioma.
 - Mensajes (2026-11-28, sin commit, layout): `.messages-page` ocupa el ancho del workspace con tope de 1280px. Escritorio: `.messages-layout` mide `calc(100svh - 240px)` para que el bloque quepa sin scroll. Entre 720 y 960px la barra lateral se apila: alto `min(72vh, 680px)`. Móvil: alto auto.

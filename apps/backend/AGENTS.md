@@ -16,7 +16,9 @@ Aplican también las reglas de `/AGENTS.md`. Este archivo añade las específica
 - Igualdad sin distinguir mayúsculas: usa `caseInsensitiveEquals`. Prisma la compila a `ILIKE`, donde `_` y `%` son comodines.
 - Visibilidad y bloqueos: usa `visibilityFilters.js`, no repitas filtros.
 - El esquema vive en `prisma/schema.prisma` y se genera con `db pull` desde la base de `database/`. No uses `prisma migrate`: las migraciones son de `database/`.
-- Imágenes y assets van a MongoDB, no a PostgreSQL.
+- Las imágenes de publicaciones se guardan en disco local en `apps/uploads/posts/`, no en PostgreSQL. La base solo guarda la ruta.
+- El nombre del archivo es `<uuid_de_la_publicación>-<fecha_utc>-<sufijo>.<ext>`; el uuid lo genera el cliente al abrir el modal y el backend lo valida.
+- No guardes binarios en PostgreSQL. Los uploads validan el tipo por magic bytes.
 
 ## Entrada y archivos
 - Valida `body`, `params` y `query` antes de usarlos.

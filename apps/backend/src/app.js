@@ -11,6 +11,7 @@ const { createFollowsRouter } = require("./routes/followsRouter");
 const { createBlocksRouter } = require("./routes/blocksRouter");
 const { createPrivacyRouter } = require("./routes/privacyRouter");
 const { createMessagesRouter } = require("./routes/messagesRouter");
+const { createPostsRouter } = require("./routes/postsRouter");
 const { createRequireModerator, createOriginGuard } = require("./auth/authMiddleware");
 
 const DEFAULT_ALLOWED_ORIGIN = "http://localhost:5173";
@@ -43,6 +44,7 @@ function resolveRepositories(dependencies) {
             followsRepository: dependencies.followsRepository,
             blocksRepository: dependencies.blocksRepository,
             messagesRepository: dependencies.messagesRepository,
+            postRepository: dependencies.postRepository,
             messageHub: dependencies.messageHub,
             requireModerator: dependencies.requireModerator,
             uploadDir: dependencies.uploadDir
@@ -59,6 +61,7 @@ function resolveRepositories(dependencies) {
         followsRepository: undefined,
         blocksRepository: undefined,
         messagesRepository: undefined,
+        postRepository: undefined,
         messageHub: undefined,
         requireModerator: undefined,
         uploadDir: undefined
@@ -83,6 +86,7 @@ function createApp(dependencies) {
         followsRepository,
         blocksRepository,
         messagesRepository,
+        postRepository,
         messageHub,
         requireModerator,
         uploadDir
@@ -151,6 +155,13 @@ function createApp(dependencies) {
                 createMessagesRouter(authRepository, messagesRepository, messageHub)
             );
         }
+        if (postRepository) {
+            app.use(
+                "/api/posts",
+                originGuard,
+                createPostsRouter(postRepository, authRepository)
+            );
+        }
     }
 
     if (reportRepository) {
@@ -162,7 +173,7 @@ function createApp(dependencies) {
         app.use("/api/lfg", createLfgRouter(lfgRepository, authRepository));
     }
 
-    app.use("/api/uploads", createUploadsRouter({ uploadDir: resolvedUploadDir }));
+    app.use("/api/uploads", createUploadsRouter({ uploadDir: resolvedUploadDir, authRepository }));
     app.use("/uploads", express.static(resolvedUploadDir, {
         setHeaders: (res) => {
             res.setHeader("X-Content-Type-Options", "nosniff");

@@ -247,7 +247,7 @@ model PollVote {
 model Post {
   id_post             String               @id @db.Uuid
   id_user             String               @db.Uuid
-  id_videogame        String               @db.Uuid
+  id_videogame        String?              @db.Uuid
   id_community        String?              @db.Uuid
   content             String?
   image_url           String?              @db.VarChar(500)
@@ -257,11 +257,23 @@ model Post {
   status              post_status
   Comment             Comment[]
   Poll                Poll?
+  PostImages          PostImages[]
   Communities         Communities?         @relation(fields: [id_community], references: [id_community], onDelete: NoAction, onUpdate: NoAction)
   CommunityVideogames CommunityVideogames? @relation(fields: [id_community, id_videogame], references: [id_community, id_videogame], onDelete: NoAction, onUpdate: NoAction)
   User                User                 @relation(fields: [id_user], references: [id_user], onDelete: NoAction, onUpdate: NoAction)
-  Videogames          Videogames           @relation(fields: [id_videogame], references: [id_videogame], onDelete: NoAction, onUpdate: NoAction)
+  Videogames          Videogames?          @relation(fields: [id_videogame], references: [id_videogame], onDelete: NoAction, onUpdate: NoAction)
   Reaction            Reaction[]
+}
+
+model PostImages {
+  id_image   String   @id @db.Uuid
+  id_post    String   @db.Uuid
+  image_url  String   @db.VarChar(500)
+  position   Int      @db.SmallInt
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  Post       Post     @relation(fields: [id_post], references: [id_post], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([id_post, position], map: "uq_post_images_position")
 }
 
 /// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.

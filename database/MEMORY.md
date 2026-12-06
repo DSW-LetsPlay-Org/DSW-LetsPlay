@@ -5,6 +5,7 @@ Memoria de PostgreSQL. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 línea
 ## Estado actual
 - 24 tablas con `FollowRequests` (2026-11-27) y `ActiveSessions` (token_hash, id_user, created_at, expires_at), ambas con FK a `User`.
 - Fase social (2026-11-27, schema/migración sin aplicar a DB compartida): `User.is_private DEFAULT false`, `FollowRequests` con PK dirigida y `idx_follow_requests_followed_requested_at`; `Follows` indexada por seguido.
+- `database/migrations/addPostImagesAndGeneralPosts.sql` (2026-11-30): `Post.id_videogame` pasa a opcional y crea `PostImages` (hasta 3 por post, FK con borrado en cascada). Sin aplicar a la DB compartida.
 - `database/migrations/addPrivateAccountsAndFollowRequests.sql` mantiene cuentas existentes públicas y elimina follows únicamente entre cuentas previamente bloqueadas. Validada en DB PostgreSQL temporal; temporal eliminada.
 - `gender` admite `UNDEFINED`, `MALE`, `FEMALE`, `NON_BINARY` y `OTHER` (2026-11-28). `username` admite letras, números y guion bajo.
 - Base recreada con `init-db.sh` el 2026-11-28 (se aceptó perder datos de prueba). Semilla: 20 usuarios.

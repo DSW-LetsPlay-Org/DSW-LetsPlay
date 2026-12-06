@@ -7,6 +7,7 @@ import LfgSearch from "./pages/LfgSearch.jsx";
 import UserProfile from "./pages/UserProfile.jsx";
 import Messages from "./pages/Messages.jsx";
 import ModerationPanel from "./pages/ModerationPanel.jsx";
+import CreatePostModal from "./components/CreatePostModal/CreatePostModal.jsx";
 import LoginForm from "./components/LoginForm.jsx";
 import RegisterForm from "./components/RegisterForm.jsx";
 import { fetchCurrentUser, logout } from "./services/authService.js";
@@ -120,6 +121,7 @@ function App() {
     const [selectedGameId, setSelectedGameId] = useState(null);
     const [messagePeerId, setMessagePeerId] = useState(null);
     const [lfgPreselectedGameId, setLfgPreselectedGameId] = useState("");
+    const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [libraryGames, setLibraryGames] = useState(loadLibraryGames);
     const translate = useTranslation(language);
@@ -217,6 +219,11 @@ function App() {
         setActiveView(view);
         setSelectedGameId(null);
         setSelectedUserId(null);
+    }
+
+    function handlePostCreated() {
+        setIsCreatePostOpen(false);
+        handleSelectView(VIEWS.PROFILE);
     }
 
     const handleOpenUserProfile = useCallback((userId) => {
@@ -524,8 +531,7 @@ function App() {
                     <button
                         type="button"
                         className="app-create-post-button"
-                        disabled
-                        title={translate("common.comingSoon")}
+                        onClick={() => setIsCreatePostOpen(true)}
                     >
                         {translate("header.createPost")}
                     </button>
@@ -638,6 +644,13 @@ function App() {
                     {renderWorkspaceContent()}
                 </main>
             </div>
+
+            <CreatePostModal
+                isOpen={isCreatePostOpen}
+                language={language}
+                onClose={() => setIsCreatePostOpen(false)}
+                onCreated={handlePostCreated}
+            />
         </div>
     );
 }

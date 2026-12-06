@@ -54,7 +54,7 @@ function mapPublicPost(post) {
     return {
         id_post: post.id_post,
         id_videogame: post.id_videogame,
-        videogame_name: post.Videogames.name,
+        videogame_name: post.Videogames?.name ?? null,
         id_community: post.id_community,
         community_name: post.Communities?.name ?? null,
         content: post.content,

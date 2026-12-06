@@ -12,6 +12,7 @@ import { ProfileField, VideogameGrid, ConfirmedProfilePanel } from "./components
 import GamerPreferencesSection from "./components/GamerPreferencesSection.jsx";
 import FollowListModal from "./components/FollowListModal.jsx";
 import AccountPrivacySection from "./components/AccountPrivacySection.jsx";
+import ProfilePosts from "./components/ProfilePosts/ProfilePosts.jsx";
 import { fetchUserProfile } from "./services/followService.js";
 import "./ProfileForm.css";
 
@@ -158,6 +159,11 @@ function ProfileForm({ language, currentUserId, onOpenUserProfile, onSessionExpi
             followers: previous.followers + 1
           }))}
         />
+        <ProfilePosts
+          userId={currentUserId}
+          language={language}
+          onSessionExpired={onSessionExpired}
+        />
       </ProfileLayout>
     );
   }
@@ -240,6 +246,11 @@ function ProfileForm({ language, currentUserId, onOpenUserProfile, onSessionExpi
           ...previous,
           followers: previous.followers + 1
         }))}
+      />
+      <ProfilePosts
+        userId={currentUserId}
+        language={language}
+        onSessionExpired={onSessionExpired}
       />
       {openConnectionList !== null && (
         <FollowListModal
