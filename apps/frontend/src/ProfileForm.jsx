@@ -330,6 +330,11 @@ function ProfileForm({ language, currentUserId, onOpenUserProfile, onProfileUpda
                 </section>
             )}
 
+            <ProfilePosts
+                userId={currentUserId}
+                language={language}
+                onSessionExpired={onSessionExpired}
+            />
             <div className="profile-connections">
                 <button
                     type="button"
