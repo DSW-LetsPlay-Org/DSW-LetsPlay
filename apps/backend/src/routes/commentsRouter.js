@@ -1,5 +1,12 @@
 const express = require("express");
 const { createRequireSession } = require("../auth/authMiddleware");
+const {
+    MODERATION_ACTIONS,
+    INAPPROPRIATE_CONTENT_ERROR_KEY,
+    INAPPROPRIATE_CONTENT_MESSAGE,
+    analyzeContent,
+    createAutoReportHelper
+} = require("../moderation/contentModerator");
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_COMMENT_LENGTH = 500;
@@ -11,10 +18,13 @@ const MAX_COMMENT_LENGTH = 500;
  *   findCommentsByPostId: Function,
  *   createComment: Function
  * }} commentRepository - Comment repository instance.
+ * @param {object} [authRepository] - Optional auth repository for session checks.
+ * @param {{ createReport?: Function }} [reportRepository] - Optional report repository.
  * @returns {import("express").Router} Configured Express router.
  */
-function createCommentsRouter(commentRepository, authRepository) {
+function createCommentsRouter(commentRepository, authRepository, reportRepository) {
     const router = express.Router();
+    const autoReport = createAutoReportHelper(reportRepository);
     const requireSession = authRepository
         ? createRequireSession(authRepository)
         : (_req, _res, next) => next();
@@ -63,6 +73,15 @@ function createCommentsRouter(commentRepository, authRepository) {
                 return;
             }
 
+            const analysis = analyzeContent(trimmedContent);
+            if (analysis.action === MODERATION_ACTIONS.BLOCK) {
+                res.status(400).json({
+                    error: INAPPROPRIATE_CONTENT_MESSAGE,
+                    errorKey: INAPPROPRIATE_CONTENT_ERROR_KEY
+                });
+                return;
+            }
+
             const comment = await commentRepository.createComment({
                 postId,
                 userId: authRepository ? undefined : userId ?? undefined,
@@ -74,6 +93,16 @@ function createCommentsRouter(commentRepository, authRepository) {
             if (!comment) {
                 res.status(404).json({ error: "Post not found" });
                 return;
+            }
+
+            if (analysis.action === MODERATION_ACTIONS.FLAG) {
+                await autoReport.recordFlaggedContent({
+                    reporterId: req.currentUser?.id_user || comment.id_user || userId || undefined,
+                    contentType: "COMMENT",
+                    reportedContentId: comment.id_comment,
+                    analysis,
+                    contextLabel: "Post comment"
+                });
             }
 
             res.status(201).json({ comment });

@@ -2,18 +2,7 @@
 export const MIN_VIDEOGAME_SELECTIONS = 1;
 export const MAX_VIDEOGAME_SELECTIONS = 5;
 export const MAX_VISIBLE_NAME_LENGTH = 100;
-
-// Approved videogame catalogue simulated until the backend exposes the real catalog.
-export const APPROVED_VIDEOGAMES = [
-  { id: "eldenRing" },
-  { id: "hollowKnight" },
-  { id: "minecraft" },
-  { id: "cyberpunk2077" },
-  { id: "stardewValley" },
-  { id: "baldursGate3" },
-  { id: "valorant" },
-  { id: "zeldaTearsOfTheKingdom" },
-];
+export const MAX_BIO_LENGTH = 500;
 
 /**
  * Builds an empty profile draft.
@@ -21,10 +10,12 @@ export const APPROVED_VIDEOGAMES = [
  * @returns {Object} A profile with empty fields and no selected videogames.
  */
 export function createEmptyProfile() {
-  return {
-    visibleName: "",
-    bio: "",
-    avatarUrl: "",
-    selectedVideogames: [],
-  };
+    return {
+        visibleName: "",
+        bio: "",
+        avatarUrl: "",
+        videogames: [],
+        selectedVideogames: [],
+        isCompleted: false,
+    };
 }

@@ -215,7 +215,10 @@ function PostComments({ postId, language, isOpen, onCommentAdded, onReportCommen
             if (error?.name === "AbortError") {
                 return;
             }
-            setSubmitError(translate("comments.submitError"));
+            const message = error?.errorKey === "inappropriateContent"
+                ? translate("moderation.inappropriateContentError")
+                : translate("comments.submitError");
+            setSubmitError(message);
             setIsSubmitting(false);
         } finally {
             if (submitControllerRef.current === controller) {

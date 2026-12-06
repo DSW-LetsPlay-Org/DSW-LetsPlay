@@ -67,10 +67,18 @@ export async function createPostComment(postId, payload = {}, options = {}) {
     });
 
     if (!response.ok) {
-        const errorPayload = await response.json().catch(() => null);
+        let errorPayload = null;
+        try {
+            errorPayload = await response.json();
+        } catch {
+            // Non-JSON error body; fall back to status error.
+        }
         const serverMessage = errorPayload?.error || errorPayload?.message;
-        const error = new Error(serverMessage || `Failed to create post comment (${response.status})`);
+        const error = new Error(
+            serverMessage || `Failed to create post comment (${response.status})`
+        );
         error.status = response.status;
+        error.errorKey = typeof errorPayload?.errorKey === "string" ? errorPayload.errorKey : "";
         throw error;
     }
 

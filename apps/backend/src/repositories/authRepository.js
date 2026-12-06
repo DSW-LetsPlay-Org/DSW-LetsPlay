@@ -6,7 +6,9 @@ const ACCOUNT_SELECT = {
     username: true,
     email: true,
     birth_date: true,
-    gender: true
+    gender: true,
+    display_name: true,
+    profile_photo_url: true
 };
 
 const LOGIN_ACCOUNT_SELECT = {
@@ -128,13 +130,21 @@ function createAuthRepository(prisma) {
         await prisma.activeSessions.deleteMany({ where: { token_hash: tokenHash } });
     }
 
+    async function updatePassword(userId, passwordHash) {
+        await prisma.user.update({
+            where: { id_user: userId },
+            data: { password_hash: passwordHash }
+        });
+    }
+
     return {
         findAccountByLogin,
         findConflictingAccount,
         createAccountWithSession,
         createSession,
         findActiveSessionUser,
-        deleteSession
+        deleteSession,
+        updatePassword
     };
 }
 

@@ -130,4 +130,100 @@ describe("privacyRouter", () => {
             }]);
         });
     });
+
+    it("should return 401 when reading privacy without a session cookie", async () => {
+        await withPrivacyServer(createFollowsRepository(), async (baseUrl) => {
+            const response = await fetch(`${baseUrl}/api/me/privacy`);
+            assert.equal(response.status, 401);
+            assert.deepEqual(await response.json(), { error: "Authentication required" });
+        });
+    });
+
+    it("should return 401 when updating privacy without a session cookie", async () => {
+        await withPrivacyServer(createFollowsRepository(), async (baseUrl) => {
+            const response = await fetch(`${baseUrl}/api/me/privacy`, {
+                method: "PATCH",
+                headers: {
+                    Origin: "http://localhost:5173",
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ isPrivate: true })
+            });
+            assert.equal(response.status, 401);
+            assert.deepEqual(await response.json(), { error: "Authentication required" });
+        });
+    });
+
+    it("should return 403 when updating privacy from a disallowed origin", async () => {
+        const repository = createFollowsRepository();
+        await withPrivacyServer(repository, async (baseUrl) => {
+            const response = await request(baseUrl, "/api/me/privacy", {
+                method: "PATCH",
+                headers: {
+                    Origin: "https://evil.example",
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ isPrivate: true })
+            });
+            assert.equal(response.status, 403);
+            assert.deepEqual(await response.json(), { error: "Origin not allowed" });
+            assert.deepEqual(repository.calls.privacy, []);
+        });
+    });
+
+    it("should return 404 when reading privacy for a missing account", async () => {
+        const repository = {
+            ...createFollowsRepository(),
+            async findPrivacy() {
+                return null;
+            }
+        };
+        await withPrivacyServer(repository, async (baseUrl) => {
+            const response = await request(baseUrl, "/api/me/privacy");
+            assert.equal(response.status, 404);
+            assert.deepEqual(await response.json(), { error: "Account not found" });
+        });
+    });
+
+    it("should return 404 when updating privacy for a missing account", async () => {
+        const repository = {
+            ...createFollowsRepository(),
+            async updatePrivacy() {
+                return null;
+            }
+        };
+        await withPrivacyServer(repository, async (baseUrl) => {
+            const response = await request(baseUrl, "/api/me/privacy", {
+                method: "PATCH",
+                headers: {
+                    Origin: "http://localhost:5173",
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ isPrivate: true })
+            });
+            assert.equal(response.status, 404);
+            assert.deepEqual(await response.json(), { error: "Account not found" });
+        });
+    });
+
+    it("should return 400 when resolving a follow request with an invalid action", async () => {
+        const repository = createFollowsRepository();
+        await withPrivacyServer(repository, async (baseUrl) => {
+            const response = await request(
+                baseUrl,
+                `/api/users/me/follow-requests/${OTHER_ID}`,
+                {
+                    method: "PATCH",
+                    headers: {
+                        Origin: "http://localhost:5173",
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ action: "approve" })
+                }
+            );
+            assert.equal(response.status, 400);
+            assert.deepEqual(await response.json(), { error: "Invalid follow request action" });
+            assert.deepEqual(repository.calls.decisions, []);
+        });
+    });
 });

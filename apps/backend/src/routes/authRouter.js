@@ -18,6 +18,12 @@ const {
     buildSessionCookie,
     buildExpiredSessionCookie
 } = require("../auth/sessionCookie");
+const {
+    MODERATION_ACTIONS,
+    INAPPROPRIATE_CONTENT_ERROR_KEY,
+    analyzeContent,
+    createAutoReportHelper
+} = require("../moderation/contentModerator");
 
 const UNIQUE_VIOLATION_CODE = "P2002";
 const LOGIN_MAX_ATTEMPTS = 10;
@@ -35,7 +41,9 @@ function toSessionUser(row) {
         username: row.username,
         email: row.email,
         birthDate: row.birth_date,
-        gender: row.gender
+        gender: row.gender,
+        displayName: row.display_name || "",
+        avatarUrl: row.profile_photo_url || ""
     };
 }
 
@@ -57,12 +65,17 @@ async function matchesAccountPassword(account, password) {
  * Creates the Express router for account registration, login, session and logout.
  *
  * @param {object} authRepository - Auth repository instance.
- * @param {{ secureCookies?: boolean, loginLimiter?: object }} [options] - Cookie and limiter settings.
+ * @param {{
+ *   secureCookies?: boolean,
+ *   loginLimiter?: object,
+ *   reportRepository?: { createReport?: Function }
+ * }} [options] - Cookie, limiter, and auto-moderation settings.
  * @returns {import("express").Router} Configured Express router.
  */
 function createAuthRouter(authRepository, options = {}) {
     const router = express.Router();
     const secureCookies = options.secureCookies === true;
+    const autoReport = createAutoReportHelper(options.reportRepository);
     const loginLimiter = options.loginLimiter || createLoginAttemptLimiter({
         maxAttempts: LOGIN_MAX_ATTEMPTS,
         windowMs: LOGIN_WINDOW_MS
@@ -89,6 +102,11 @@ function createAuthRouter(authRepository, options = {}) {
                 res.status(400).json({ errorKey: "invalidRegistration" });
                 return;
             }
+            const usernameAnalysis = analyzeContent(registration.username);
+            if (usernameAnalysis.action === MODERATION_ACTIONS.BLOCK) {
+                res.status(400).json({ errorKey: INAPPROPRIATE_CONTENT_ERROR_KEY });
+                return;
+            }
             const conflict = await authRepository.findConflictingAccount(
                 registration.username,
                 registration.email
@@ -111,6 +129,15 @@ function createAuthRouter(authRepository, options = {}) {
                     expiresAt: getSessionExpiration()
                 }
             );
+            if (usernameAnalysis.action === MODERATION_ACTIONS.FLAG) {
+                await autoReport.recordFlaggedContent({
+                    reporterId: account.id_user,
+                    contentType: "USER",
+                    reportedContentId: account.id_user,
+                    analysis: usernameAnalysis,
+                    contextLabel: "Account registration username"
+                });
+            }
             setSessionCookie(res, token);
             res.status(201).json({ user: toSessionUser(account) });
         } catch (error) {
@@ -161,6 +188,34 @@ function createAuthRouter(authRepository, options = {}) {
             }
             res.setHeader("Set-Cookie", buildExpiredSessionCookie(secureCookies));
             res.status(204).end();
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.post("/recover-password", async (req, res, next) => {
+        try {
+            const { email, code, newPassword } = req.body || {};
+            if (!email || typeof email !== "string" || !email.trim()) {
+                res.status(400).json({ errorKey: "emailRequired" });
+                return;
+            }
+            if (!code || typeof code !== "string" || !code.trim()) {
+                res.status(400).json({ errorKey: "codeRequired" });
+                return;
+            }
+            if (!newPassword || typeof newPassword !== "string" || newPassword.length < 8) {
+                res.status(400).json({ errorKey: "passwordTooShort" });
+                return;
+            }
+            const account = await authRepository.findAccountByLogin(email.trim());
+            if (account === null) {
+                res.status(404).json({ errorKey: "userNotFound" });
+                return;
+            }
+            const passwordHash = await hashPassword(newPassword);
+            await authRepository.updatePassword(account.id_user, passwordHash);
+            res.status(200).json({ success: true });
         } catch (error) {
             next(error);
         }

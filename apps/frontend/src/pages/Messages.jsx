@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { useTranslation } from "../hooks/useTranslation.js";
 import { useMessaging } from "../hooks/useMessaging.js";
 import { LOAD_STATE } from "../data/messageRules.js";
+import { REPORT_CONTENT_TYPES } from "../services/reportService.js";
 import ConversationList from "../components/ConversationList.jsx";
 import MessageThread from "../components/MessageThread.jsx";
+import ReportModal from "../components/ReportModal/ReportModal.jsx";
 import "./Messages.css";
 
 /**
@@ -18,6 +21,22 @@ import "./Messages.css";
 function Messages({ language, currentUserId, initialPeerId, onSessionExpired }) {
     const translate = useTranslation(language);
     const messaging = useMessaging({ initialPeerId, onSessionExpired });
+    const [reportTarget, setReportTarget] = useState(null);
+
+    function handleReportPeer(peer) {
+        if (!peer) {
+            return;
+        }
+        const author = peer.display_name
+            ? `${peer.display_name} (@${peer.username})`
+            : `@${peer.username}`;
+        setReportTarget({
+            contentType: REPORT_CONTENT_TYPES.USER,
+            reportedContentId: peer.id_user,
+            author,
+            excerpt: peer.description || "",
+        });
+    }
 
     function renderInbox() {
         if (messaging.conversationsState === LOAD_STATE.LOADING) {
@@ -75,9 +94,16 @@ function Messages({ language, currentUserId, initialPeerId, onSessionExpired }) 
                         isBlocking={messaging.isBlocking}
                         blockErrorKey={messaging.blockErrorKey}
                         onBlock={messaging.blockActivePeer}
+                        onReportPeer={handleReportPeer}
                     />
                 </div>
             </div>
+            <ReportModal
+                isOpen={Boolean(reportTarget)}
+                target={reportTarget}
+                language={language}
+                onClose={() => setReportTarget(null)}
+            />
         </section>
     );
 }

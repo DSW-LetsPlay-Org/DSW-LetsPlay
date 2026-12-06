@@ -59,6 +59,12 @@ function createMemoryAuthRepository(accounts = []) {
         },
         async deleteSession(tokenHash) {
             sessions.delete(tokenHash);
+        },
+        async updatePassword(userId, passwordHash) {
+            const account = storedAccounts.find((acc) => acc.id_user === userId);
+            if (account) {
+                account.password_hash = passwordHash;
+            }
         }
     };
 }
@@ -294,6 +300,69 @@ describe("authRouter session and logout", () => {
     });
 });
 
+describe("authRouter password recovery", () => {
+    it("should reset password and return 200 when account exists and input is valid", async () => {
+        const account = await createActiveAccount();
+        const repository = createMemoryAuthRepository([account]);
+
+        await withAuthServer(repository, async (baseUrl) => {
+            const response = await postJson(baseUrl, "/api/auth/recover-password", {
+                email: "seth@example.com",
+                code: "123456",
+                newPassword: "new-super-secret-password"
+            });
+            assert.equal(response.status, 200);
+            const body = await response.json();
+            assert.equal(body.success, true);
+
+            // Verify login succeeds with new password
+            const loginRes = await postJson(baseUrl, "/api/auth/login", {
+                identifier: "seth@example.com",
+                password: "new-super-secret-password"
+            });
+            assert.equal(loginRes.status, 200);
+        });
+    });
+
+    it("should return 404 when email does not belong to any account", async () => {
+        await withAuthServer(createMemoryAuthRepository(), async (baseUrl) => {
+            const response = await postJson(baseUrl, "/api/auth/recover-password", {
+                email: "unknown@example.com",
+                code: "123456",
+                newPassword: "new-password-123"
+            });
+            assert.equal(response.status, 404);
+            const body = await response.json();
+            assert.equal(body.errorKey, "userNotFound");
+        });
+    });
+
+    it("should return 400 when required fields are missing or password is too short", async () => {
+        await withAuthServer(createMemoryAuthRepository(), async (baseUrl) => {
+            const emptyEmail = await postJson(baseUrl, "/api/auth/recover-password", {
+                email: "",
+                code: "123456",
+                newPassword: "new-password"
+            });
+            assert.equal(emptyEmail.status, 400);
+
+            const emptyCode = await postJson(baseUrl, "/api/auth/recover-password", {
+                email: "test@example.com",
+                code: "",
+                newPassword: "new-password"
+            });
+            assert.equal(emptyCode.status, 400);
+
+            const shortPass = await postJson(baseUrl, "/api/auth/recover-password", {
+                email: "test@example.com",
+                code: "123456",
+                newPassword: "short"
+            });
+            assert.equal(shortPass.status, 400);
+        });
+    });
+});
+
 describe("passwordHasher and session token helpers", () => {
     it("should accept a password when it is exactly 72 bytes in UTF-8", () => {
         assert.equal(isPasswordWithinBcryptLimit("ñ".repeat(36)), true);
@@ -416,5 +485,23 @@ describe("authRepository", () => {
         assert.equal(created[1].model, "session");
         assert.equal(created[1].args.data.id_user, account.id_user);
         assert.equal(created[1].args.data.token_hash, "token-hash");
+    });
+
+    it("should update user password hash in the repository", async () => {
+        let updated = null;
+        const prisma = {
+            user: {
+                async update(args) {
+                    updated = args;
+                    return args;
+                }
+            }
+        };
+
+        const repository = createAuthRepository(prisma);
+        await repository.updatePassword("user-123", "new-hash");
+
+        assert.equal(updated.where.id_user, "user-123");
+        assert.equal(updated.data.password_hash, "new-hash");
     });
 });

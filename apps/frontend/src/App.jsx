@@ -10,6 +10,7 @@ import ModerationPanel from "./pages/ModerationPanel.jsx";
 import CreatePostModal from "./components/CreatePostModal/CreatePostModal.jsx";
 import LoginForm from "./components/LoginForm.jsx";
 import RegisterForm from "./components/RegisterForm.jsx";
+import RecoveryForm from "./components/RecoveryForm.jsx";
 import { fetchCurrentUser, logout } from "./services/authService.js";
 import ProfileForm from "./ProfileForm.jsx";
 import WelcomeSurvey from "./WelcomeSurvey.jsx";
@@ -108,6 +109,7 @@ function App() {
     const [language, setLanguage] = useState(DEFAULT_LANGUAGE);
     // Undefined while the session is checked with the server, null when signed out.
     const [currentUser, setCurrentUser] = useState(undefined);
+    const [failedHeaderAvatarUrl, setFailedHeaderAvatarUrl] = useState("");
     const [authView, setAuthView] = useState("login");
     // Null until the saved preferences of the account are read; SURVEY_CHECK_FAILED on error.
     const [surveyCompleted, setSurveyCompleted] = useState(null);
@@ -305,14 +307,31 @@ function App() {
     }
 
     function renderUserBar() {
+        const avatarUrl = currentUser.avatarUrl;
+        const showAvatarImg = Boolean(avatarUrl) && failedHeaderAvatarUrl !== avatarUrl;
+
         return (
             <div className="app-user-bar">
-                <div className="app-user-info">
+                <button
+                    type="button"
+                    className="app-user-info"
+                    aria-label={translate("header.profileButton")}
+                    onClick={() => handleSelectView(VIEWS.PROFILE)}
+                >
                     <span className="app-user-avatar" aria-hidden="true">
-                        {currentUser.username.charAt(0)}
+                        {showAvatarImg ? (
+                            <img
+                                src={avatarUrl}
+                                alt=""
+                                className="app-user-avatar-img"
+                                onError={() => setFailedHeaderAvatarUrl(avatarUrl)}
+                            />
+                        ) : (
+                            currentUser.username.charAt(0)
+                        )}
                     </span>
                     <span className="app-user-name">@{currentUser.username}</span>
-                </div>
+                </button>
                 <button
                     type="button"
                     className="app-logout-button"
@@ -339,6 +358,12 @@ function App() {
                         translate={translate}
                         onNavigate={setAuthView}
                         onLoginSuccess={handleLoginSuccess}
+                    />
+                )}
+                {authView === "recovery" && (
+                    <RecoveryForm
+                        translate={translate}
+                        onNavigate={setAuthView}
                     />
                 )}
             </div>
@@ -393,6 +418,16 @@ function App() {
                     language={language}
                     currentUserId={currentUser.id}
                     onOpenUserProfile={handleOpenUserProfile}
+                    onProfileUpdated={(updatedProfile) => {
+                        setFailedHeaderAvatarUrl("");
+                        setCurrentUser((prev) => (prev
+                            ? {
+                                ...prev,
+                                displayName: updatedProfile.visibleName,
+                                avatarUrl: updatedProfile.avatarUrl,
+                            }
+                            : prev));
+                    }}
                     onSessionExpired={handleSessionExpired}
                 />
             );
@@ -547,16 +582,6 @@ function App() {
                             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                             <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                         </svg>
-                    </button>
-
-                    <button
-                        type="button"
-                        className={`app-profile-avatar${activeView === VIEWS.PROFILE ? " app-profile-avatar--active" : ""}`}
-                        aria-label={translate("header.profileButton")}
-                        aria-current={activeView === VIEWS.PROFILE ? "page" : undefined}
-                        onClick={() => handleSelectView(VIEWS.PROFILE)}
-                    >
-                        LP
                     </button>
                 </div>
             </header>

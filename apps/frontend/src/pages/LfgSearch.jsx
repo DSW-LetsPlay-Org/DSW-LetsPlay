@@ -281,7 +281,10 @@ function CreateLfgPostModal({ videogames, platformOptions, translate, onClose, o
             });
             onCreated(created);
         } catch (err) {
-            setErrorMessage(err?.message || translate("lfg.modal.errors.submitFailed"));
+            const message = err?.errorKey === "inappropriateContent"
+                ? translate("moderation.inappropriateContentError")
+                : (err?.message || translate("lfg.modal.errors.submitFailed"));
+            setErrorMessage(message);
         } finally {
             setIsSubmitting(false);
         }
