@@ -1,5 +1,12 @@
 const express = require("express");
 const { createRequireSession } = require("../auth/authMiddleware");
+const {
+    MODERATION_ACTIONS,
+    INAPPROPRIATE_CONTENT_ERROR_KEY,
+    INAPPROPRIATE_CONTENT_MESSAGE,
+    analyzeContent,
+    createAutoReportHelper
+} = require("../moderation/contentModerator");
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_VISIBLE_NAME_LENGTH = 100;
@@ -101,10 +108,12 @@ function parseProfilePayload(body) {
  *
  * @param {{ findActiveSessionUser: Function }} authRepository - Auth repository instance.
  * @param {{ findProfileByUserId: Function, updateProfile: Function }} profileRepository - Profile repository instance.
+ * @param {{ createReport?: Function }} [reportRepository] - Optional report repository.
  * @returns {import("express").Router} Configured Express router.
  */
-function createProfileRouter(authRepository, profileRepository) {
+function createProfileRouter(authRepository, profileRepository, reportRepository) {
     const router = express.Router();
+    const autoReport = createAutoReportHelper(reportRepository);
     const requireSession = createRequireSession(authRepository);
 
     router.get("/", requireSession, async (req, res, next) => {
@@ -128,6 +137,18 @@ function createProfileRouter(authRepository, profileRepository) {
                 return;
             }
 
+            const analysis = analyzeContent([
+                { field: "visibleName", text: parsed.visibleName },
+                { field: "bio", text: parsed.bio }
+            ]);
+            if (analysis.action === MODERATION_ACTIONS.BLOCK) {
+                res.status(400).json({
+                    error: INAPPROPRIATE_CONTENT_MESSAGE,
+                    errorKey: INAPPROPRIATE_CONTENT_ERROR_KEY
+                });
+                return;
+            }
+
             const result = await profileRepository.updateProfile(req.currentUser.id_user, parsed);
             if (result === null) {
                 res.status(404).json({ error: "Account not found" });
@@ -136,6 +157,16 @@ function createProfileRouter(authRepository, profileRepository) {
             if ("error" in result && result.error === "INVALID_VIDEOGAMES") {
                 res.status(400).json({ error: "Selected videogames must belong to the active catalog" });
                 return;
+            }
+
+            if (analysis.action === MODERATION_ACTIONS.FLAG) {
+                await autoReport.recordFlaggedContent({
+                    reporterId: req.currentUser.id_user,
+                    contentType: "USER",
+                    reportedContentId: req.currentUser.id_user,
+                    analysis,
+                    contextLabel: "Profile update"
+                });
             }
 
             res.status(200).json({ profile: result });

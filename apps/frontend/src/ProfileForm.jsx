@@ -162,7 +162,10 @@ function ProfileForm({ language, currentUserId, onOpenUserProfile, onProfileUpda
                 onSessionExpired?.();
                 return;
             }
-            setSaveError(translate("profile.errors.save"));
+            const message = error?.errorKey === "inappropriateContent"
+                ? translate("moderation.inappropriateContentError")
+                : translate("profile.errors.save");
+            setSaveError(message);
         } finally {
             setIsSaving(false);
         }

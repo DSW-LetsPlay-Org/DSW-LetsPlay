@@ -169,10 +169,18 @@ export async function createLfgPost(payload = {}, options = {}) {
     });
 
     if (!response.ok) {
-        const errorPayload = await response.json().catch(() => null);
+        let errorPayload = null;
+        try {
+            errorPayload = await response.json();
+        } catch {
+            // Non-JSON error body; fall back to status error.
+        }
         const serverMessage = errorPayload?.error || errorPayload?.message;
-        const error = new Error(serverMessage || `Failed to create LFG post (${response.status})`);
+        const error = new Error(
+            serverMessage || `Failed to create LFG post (${response.status})`
+        );
         error.status = response.status;
+        error.errorKey = typeof errorPayload?.errorKey === "string" ? errorPayload.errorKey : "";
         throw error;
     }
 

@@ -46,7 +46,6 @@
     gap: 6px;
 }
 
-.message-thread-block-button,
 .message-thread-block-action,
 .message-thread-block-cancel {
     padding: 6px 14px;
@@ -57,6 +56,76 @@
     font: inherit;
     font-size: 13px;
     cursor: pointer;
+}
+
+.message-thread-menu-wrapper {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.message-thread-menu-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--lp-border);
+    border-radius: 999px;
+    background: var(--lp-surface);
+    color: var(--lp-text-secondary);
+    font-family: var(--lp-font-body);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.message-thread-menu-trigger:hover {
+    background: var(--lp-primary-tint);
+    border-color: var(--lp-primary);
+    color: var(--lp-primary);
+}
+
+.message-thread-menu-trigger:focus-visible,
+.message-thread-menu-item:focus-visible {
+    outline: 2px solid var(--lp-primary);
+    outline-offset: 2px;
+}
+
+.message-thread-menu-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 20;
+    min-width: 180px;
+    padding: 6px;
+    border: 1px solid var(--lp-border);
+    border-radius: 12px;
+    background: var(--lp-surface);
+    box-shadow: 0 8px 24px rgba(20, 20, 20, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.message-thread-menu-item {
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--lp-text-primary);
+    font-family: var(--lp-font-body);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.message-thread-menu-item:hover {
+    background: var(--lp-primary-tint);
+    color: var(--lp-primary);
 }
 
 .message-thread-block-action {
@@ -86,7 +155,6 @@
     color: var(--lp-primary-hover);
 }
 
-.message-thread-block-button:disabled,
 .message-thread-block-action:disabled,
 .message-thread-block-cancel:disabled {
     opacity: 0.6;

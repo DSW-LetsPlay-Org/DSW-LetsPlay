@@ -117,16 +117,23 @@ function createApp(dependencies) {
 
     app.use(
         "/api/videogames",
-        createVideogamesRouter(videogameRepository, authRepository)
+        createVideogamesRouter(videogameRepository, authRepository, reportRepository)
     );
 
     if (commentRepository) {
-        app.use("/api/posts", createCommentsRouter(commentRepository, authRepository));
+        app.use(
+            "/api/posts",
+            createCommentsRouter(commentRepository, authRepository, reportRepository)
+        );
     }
 
     if (authRepository) {
         const originGuard = createOriginGuard(allowedOrigin);
-        app.use("/api/auth", originGuard, createAuthRouter(authRepository, { secureCookies }));
+        app.use(
+            "/api/auth",
+            originGuard,
+            createAuthRouter(authRepository, { secureCookies, reportRepository })
+        );
         app.use(
             "/api/me/gamer-preferences",
             originGuard,
@@ -159,18 +166,27 @@ function createApp(dependencies) {
             app.use(
                 "/api/me/profile",
                 originGuard,
-                createProfileRouter(authRepository, profileRepository)
+                createProfileRouter(authRepository, profileRepository, reportRepository)
             );
         }
     }
 
     if (reportRepository) {
         const resolvedRequireModerator = requireModerator || createRequireModerator(authRepository);
-        app.use("/api/reports", createReportsRouter(reportRepository, resolvedRequireModerator));
+        const reportsRouter = createReportsRouter(
+            reportRepository,
+            resolvedRequireModerator,
+            authRepository
+        );
+        if (authRepository) {
+            app.use("/api/reports", createOriginGuard(allowedOrigin), reportsRouter);
+        } else {
+            app.use("/api/reports", reportsRouter);
+        }
     }
 
     if (lfgRepository) {
-        app.use("/api/lfg", createLfgRouter(lfgRepository, authRepository));
+        app.use("/api/lfg", createLfgRouter(lfgRepository, authRepository, reportRepository));
     }
 
     app.use("/api/uploads", createUploadsRouter({ uploadDir: resolvedUploadDir }));

@@ -1,5 +1,12 @@
 const express = require("express");
 const { createRequireSession } = require("../auth/authMiddleware");
+const {
+    MODERATION_ACTIONS,
+    INAPPROPRIATE_CONTENT_ERROR_KEY,
+    INAPPROPRIATE_CONTENT_MESSAGE,
+    analyzeContent,
+    createAutoReportHelper
+} = require("../moderation/contentModerator");
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_POST_CONTENT_LENGTH = 2000;
@@ -17,10 +24,13 @@ const MAX_IMAGE_URL_LENGTH = 500;
  *   findCommentsByPostId: Function,
  *   createPublicPostForVideogame: Function
  * }} repository - Videogame repository instance.
+ * @param {object} [authRepository] - Optional auth repository for session checks.
+ * @param {{ createReport?: Function }} [reportRepository] - Optional report repository.
  * @returns {import("express").Router} Configured Express router.
  */
-function createVideogamesRouter(repository, authRepository) {
+function createVideogamesRouter(repository, authRepository, reportRepository) {
     const router = express.Router();
+    const autoReport = createAutoReportHelper(reportRepository);
     const requireSession = authRepository
         ? createRequireSession(authRepository)
         : (_req, _res, next) => next();
@@ -143,6 +153,15 @@ function createVideogamesRouter(repository, authRepository) {
             return;
         }
 
+        const analysis = trimmedContent.length > 0 ? analyzeContent(trimmedContent) : null;
+        if (analysis && analysis.action === MODERATION_ACTIONS.BLOCK) {
+            res.status(400).json({
+                error: INAPPROPRIATE_CONTENT_MESSAGE,
+                errorKey: INAPPROPRIATE_CONTENT_ERROR_KEY
+            });
+            return;
+        }
+
         const post = await repository.createPublicPostForVideogame({
             videogameId: id,
             userId: userId ?? undefined,
@@ -154,6 +173,16 @@ function createVideogamesRouter(repository, authRepository) {
         if (!post) {
             res.status(404).json({ error: "Videogame not found" });
             return;
+        }
+
+        if (analysis && analysis.action === MODERATION_ACTIONS.FLAG) {
+            await autoReport.recordFlaggedContent({
+                reporterId: post.id_user || userId || undefined,
+                contentType: "POST",
+                reportedContentId: post.id_post,
+                analysis,
+                contextLabel: "Videogame post"
+            });
         }
 
         res.status(201).json({ post });

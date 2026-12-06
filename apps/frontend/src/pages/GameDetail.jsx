@@ -848,7 +848,10 @@ function GameDetail({
             setIsPostSpoiler(false);
         } catch (error) {
             if (error?.name !== "AbortError") {
-                setPostSubmitError(translate("gameDetail.composer.submitError"));
+                const message = error?.errorKey === "inappropriateContent"
+                    ? translate("moderation.inappropriateContentError")
+                    : translate("gameDetail.composer.submitError");
+                setPostSubmitError(message);
             }
         } finally {
             if (createPostControllerRef.current === controller) {
