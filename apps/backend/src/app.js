@@ -87,7 +87,7 @@ function createApp(dependencies) {
         requireModerator,
         uploadDir
     } = resolveRepositories(dependencies);
-    const resolvedUploadDir = uploadDir || path.join(__dirname, "../../uploads");
+    const resolvedUploadDir = uploadDir || path.join(__dirname, "../uploads");
     const app = express();
     const allowedOrigin = resolveAllowedOrigin();
     const secureCookies = process.env.NODE_ENV === "production";

@@ -33,6 +33,8 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - Block: borrar follows/requests entrantes y salientes atómicamente. Unblock elimina solo el bloqueo. No restaurar relaciones.
 - Preferencias: los IDs de la encuesta se guardan como etiquetas de LFG (`GENRE_LABELS`, `PLATFORM_LABELS`, `AVAILABILITY_LABELS`). Si una lista no tiene ninguna etiqueta conocida, `GET` devuelve `null` y la encuesta se vuelve a mostrar.
 
+- 2026-12-06: las imágenes subidas viven en `apps/backend/uploads/` (resuelto como `../uploads` desde `src/app.js`). Antes `../../uploads` apuntaba a `apps/uploads`, fuera del backend. La carpeta está en `.gitignore`.
+
 ## Errores a evitar
 - Prisma compila `mode: "insensitive"` a `ILIKE`: `_` y `%` del usuario actúan como comodines. Usar `caseInsensitiveEquals` en igualdades. Las búsquedas `contains` conservan su comportamiento anterior.
 - Un `update` o `delete` sin registro lanza `P2025`; el código de unicidad es `P2002` (no `23505`). `authRouter` usa `P2002`.
