@@ -2,6 +2,8 @@ import { ALLOWED_POST_IMAGE_TYPES, MAX_POST_IMAGE_BYTES } from "./videogameServi
 
 export const MAX_POST_LENGTH = 2000;
 export const MAX_POST_IMAGES = 3;
+export const POST_EDIT_WINDOW_MINUTES = 15;
+const POST_EDIT_WINDOW_MS = POST_EDIT_WINDOW_MINUTES * 60 * 1000;
 const RETRYABLE_STATUS = 500;
 
 /**
@@ -164,6 +166,128 @@ export async function fetchUserPosts(userId, options = {}) {
 
     const data = await response.json();
     return Array.isArray(data.posts) ? data.posts : [];
+}
+
+/**
+ * Normalizes the image list of a post update.
+ *
+ * @param {Array<*>} imageUrls - Raw image paths.
+ * @returns {Array<string>} Trimmed image paths.
+ * @throws {Error} When an entry is not a non-empty string or there are too many images.
+ */
+function normalizeUpdateImageUrls(imageUrls) {
+    if (!Array.isArray(imageUrls) || imageUrls.length > MAX_POST_IMAGES) {
+        throw createHttpError(`A post can include up to ${MAX_POST_IMAGES} images`, 400);
+    }
+
+    const normalized = imageUrls.map((imageUrl) => (
+        typeof imageUrl === "string" ? imageUrl.trim() : ""
+    ));
+
+    if (normalized.some((imageUrl) => imageUrl === "")) {
+        throw createHttpError("Invalid post image", 400);
+    }
+
+    return normalized;
+}
+
+/**
+ * Builds the validated body of a post update request.
+ *
+ * @param {Object} payload - Update payload.
+ * @returns {Object} Body containing only the supplied fields.
+ * @throws {Error} When a supplied field is invalid.
+ */
+function buildPostUpdateBody(payload) {
+    const body = {};
+
+    if (payload.content !== undefined) {
+        if (typeof payload.content !== "string") {
+            throw createHttpError("Invalid post content", 400);
+        }
+        const content = payload.content.trim();
+        if (content.length > MAX_POST_LENGTH) {
+            throw createHttpError(
+                `Post content must be ${MAX_POST_LENGTH} characters or fewer`,
+                400,
+            );
+        }
+        body.content = content;
+    }
+
+    if (payload.isSpoiler !== undefined) {
+        if (typeof payload.isSpoiler !== "boolean") {
+            throw createHttpError("Invalid spoiler flag", 400);
+        }
+        body.isSpoiler = payload.isSpoiler;
+    }
+
+    if (payload.imageUrls !== undefined) {
+        body.imageUrls = normalizeUpdateImageUrls(payload.imageUrls);
+    }
+
+    if (Object.keys(body).length === 0) {
+        throw createHttpError("At least one field is required", 400);
+    }
+
+    return body;
+}
+
+/**
+ * Updates the text, spoiler flag and images of a post owned by the session account.
+ *
+ * @param {string} postId - Post UUID.
+ * @param {Object} [payload] - Fields to update.
+ * @param {string} [payload.content] - New body text (up to 2000 characters).
+ * @param {boolean} [payload.isSpoiler] - New spoiler flag.
+ * @param {Array<string>} [payload.imageUrls] - Complete image list (up to 3).
+ * @param {Object} [options] - Optional fetch configuration.
+ * @param {AbortSignal} [options.signal] - Signal to cancel the request.
+ * @returns {Promise<Object>} Updated post record.
+ */
+export async function updatePost(postId, payload = {}, options = {}) {
+    const normalizedPostId = typeof postId === "string" ? postId.trim() : "";
+    if (normalizedPostId === "") {
+        throw createHttpError("Post id is required", 400);
+    }
+
+    const response = await fetch(`/api/posts/${encodeURIComponent(normalizedPostId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildPostUpdateBody(payload)),
+        signal: options.signal,
+    });
+
+    if (!response.ok) {
+        const errorPayload = await response.json().catch(() => null);
+        throw createHttpError(
+            errorPayload?.error || `Failed to update post (${response.status})`,
+            response.status,
+        );
+    }
+
+    const data = await response.json().catch(() => ({}));
+    return data.post ?? data;
+}
+
+/**
+ * Checks whether a post is still inside its sliding fifteen-minute edit window.
+ *
+ * @param {Object} post - Post record returned by the API.
+ * @returns {boolean} True when the post can still be edited.
+ */
+export function isPostEditable(post) {
+    const referenceDate = post?.updated_at ?? post?.created_at;
+    if (!referenceDate) {
+        return false;
+    }
+
+    const lastEditAt = new Date(referenceDate).getTime();
+    if (Number.isNaN(lastEditAt)) {
+        return false;
+    }
+
+    return Date.now() - lastEditAt <= POST_EDIT_WINDOW_MS;
 }
 
 /**

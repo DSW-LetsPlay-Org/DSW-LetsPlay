@@ -1,26 +1,18 @@
 const express = require("express");
 const { createRequireSession } = require("../auth/authMiddleware");
-const { MAX_POST_IMAGES } = require("../repositories/postRepository");
+const {
+    MAX_POST_IMAGES,
+    isOwnedImageUrl
+} = require("../repositories/postRepository");
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_POST_CONTENT_LENGTH = 2000;
-const POST_IMAGE_URL_PATTERN =
-    /^\/uploads\/posts\/([0-9a-f-]{36})-([0-9]{8}T[0-9]{9}Z)-([0-9a-f]+)\.(png|jpg|gif|webp)$/i;
-
-/**
- * Checks whether an image URL belongs to the given post and upload layout.
- *
- * @param {unknown} imageUrl - Candidate image URL.
- * @param {string} postId - Post UUID the image must belong to.
- * @returns {boolean} True when the URL is a valid upload path for that post.
- */
-function isOwnedImageUrl(imageUrl, postId) {
-    if (typeof imageUrl !== "string") {
-        return false;
-    }
-    const match = POST_IMAGE_URL_PATTERN.exec(imageUrl);
-    return match !== null && match[1].toLowerCase() === postId.toLowerCase();
-}
+const POST_UPDATE_FAILURES = {
+    notFound: { status: 404, error: "Post not found" },
+    expired: { status: 403, error: "Post edit window has expired" },
+    invalidImage: { status: 400, error: "Invalid post image" },
+    empty: { status: 400, error: "Post content or image is required" }
+};
 
 /**
  * Validates the post creation payload and returns a normalized shape or an error message.
@@ -74,11 +66,75 @@ function parsePostPayload(body) {
 }
 
 /**
+ * Validates the post update payload and returns only the supplied fields.
+ *
+ * @param {object} body - Raw request body.
+ * @returns {{ value: object }|{ error: string }} Validation result.
+ */
+function parsePostUpdatePayload(body) {
+    const { content, isSpoiler, imageUrls } = body || {};
+    const hasContent = content !== undefined;
+    const hasSpoiler = isSpoiler !== undefined;
+    const hasImages = imageUrls !== undefined;
+
+    if (!hasContent && !hasSpoiler && !hasImages) {
+        return { error: "At least one field is required" };
+    }
+
+    if (hasContent && typeof content !== "string") {
+        return { error: "Invalid post content" };
+    }
+
+    const trimmedContent = hasContent ? content.trim() : undefined;
+    if (hasContent && trimmedContent.length > MAX_POST_CONTENT_LENGTH) {
+        return { error: `Post content must be ${MAX_POST_CONTENT_LENGTH} characters or fewer` };
+    }
+
+    if (hasSpoiler && typeof isSpoiler !== "boolean") {
+        return { error: "Invalid spoiler flag" };
+    }
+
+    if (hasImages && (!Array.isArray(imageUrls) || imageUrls.length > MAX_POST_IMAGES)) {
+        return { error: "A post can include up to 3 images" };
+    }
+
+    if (hasImages && !imageUrls.every((imageUrl) => typeof imageUrl === "string")) {
+        return { error: "Invalid post image" };
+    }
+
+    return {
+        value: {
+            ...(hasContent ? { content: trimmedContent } : {}),
+            ...(hasSpoiler ? { isSpoiler } : {}),
+            ...(hasImages ? { imageUrls } : {})
+        }
+    };
+}
+
+/**
+ * Writes the HTTP response for a post update result.
+ *
+ * @param {import("express").Response} res - Express response.
+ * @param {object} result - Repository update result.
+ * @returns {void}
+ */
+function sendUpdateResult(res, result) {
+    if (result.outcome === "updated") {
+        res.status(200).json({ post: result.post });
+        return;
+    }
+
+    const failure = POST_UPDATE_FAILURES[result.outcome];
+    res.status(failure.status).json({ error: failure.error });
+}
+
+/**
  * Creates the Express router for general post endpoints.
  *
  * @param {{
  *   createPost: Function,
- *   findPostsByUserId: Function
+ *   findPostsByUserId: Function,
+ *   updatePost: Function
  * }} postRepository - Post repository instance.
  * @param {{ findActiveSessionUser: Function }} [authRepository] - Auth repository instance.
  * @returns {import("express").Router} Configured Express router.
@@ -135,10 +191,40 @@ function createPostsRouter(postRepository, authRepository) {
         }
     });
 
+    router.patch("/:postId", requireSession, async (req, res, next) => {
+        try {
+            const { postId } = req.params;
+            if (!UUID_REGEX.test(postId)) {
+                res.status(400).json({ error: "Invalid post id" });
+                return;
+            }
+
+            const parsed = parsePostUpdatePayload(req.body);
+            if (parsed.error) {
+                res.status(400).json({ error: parsed.error });
+                return;
+            }
+
+            const result = await postRepository.updatePost({
+                postId,
+                userId: req.currentUser.id_user,
+                ...parsed.value
+            });
+            sendUpdateResult(res, result);
+        } catch (error) {
+            if (error?.code === "P2025") {
+                res.status(404).json({ error: "Post not found" });
+                return;
+            }
+            next(error);
+        }
+    });
+
     return router;
 }
 
 module.exports = {
     createPostsRouter,
-    parsePostPayload
+    parsePostPayload,
+    parsePostUpdatePayload
 };

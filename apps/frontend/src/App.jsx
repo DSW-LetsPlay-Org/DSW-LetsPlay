@@ -124,6 +124,7 @@ function App() {
     const [messagePeerId, setMessagePeerId] = useState(null);
     const [lfgPreselectedGameId, setLfgPreselectedGameId] = useState("");
     const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
+    const [postsReloadTick, setPostsReloadTick] = useState(0);
     const [searchQuery, setSearchQuery] = useState("");
     const [libraryGames, setLibraryGames] = useState(loadLibraryGames);
     const translate = useTranslation(language);
@@ -226,6 +227,7 @@ function App() {
     function handlePostCreated() {
         setIsCreatePostOpen(false);
         handleSelectView(VIEWS.PROFILE);
+        setPostsReloadTick((tick) => tick + 1);
     }
 
     const handleOpenUserProfile = useCallback((userId) => {
@@ -407,6 +409,7 @@ function App() {
                 <ProfileForm
                     language={language}
                     currentUserId={currentUser.id}
+                    postsReloadTick={postsReloadTick}
                     onOpenUserProfile={handleOpenUserProfile}
                     onProfileUpdated={(updatedProfile) => {
                         setCurrentUser((prev) => (prev

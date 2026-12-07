@@ -56,12 +56,20 @@ function getProfileError(profile, translate) {
  * @param {Object} props - The component props.
  * @param {string} props.language - The current application language code.
  * @param {string} props.currentUserId - The signed-in account uuid.
+ * @param {number} [props.postsReloadTick] - Counter that triggers a posts refresh after publishing.
  * @param {(userId: string) => void} props.onOpenUserProfile - Opens another account's profile.
  * @param {(profile: Object) => void} [props.onProfileUpdated] - Called after the profile is saved.
  * @param {() => void} [props.onSessionExpired] - Called when the server reports that the session has expired.
  * @returns {JSX.Element} The rendered profile form.
  */
-function ProfileForm({ language, currentUserId, onOpenUserProfile, onProfileUpdated, onSessionExpired }) {
+function ProfileForm({
+    language,
+    currentUserId,
+    postsReloadTick = 0,
+    onOpenUserProfile,
+    onProfileUpdated,
+    onSessionExpired
+}) {
     const translate = useTranslation(language);
     const [profile, setProfile] = useState(createEmptyProfile);
     const [savedProfile, setSavedProfile] = useState(null);
@@ -333,6 +341,8 @@ function ProfileForm({ language, currentUserId, onOpenUserProfile, onProfileUpda
             <ProfilePosts
                 userId={currentUserId}
                 language={language}
+                canEdit
+                postsReloadTick={postsReloadTick}
                 onSessionExpired={onSessionExpired}
             />
             <div className="profile-connections">

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import UserAvatar from "../UserAvatar/UserAvatar.jsx";
-import { fetchUserPosts } from "../../services/postService.js";
+import EditPostModal from "../EditPostModal/EditPostModal.jsx";
+import { fetchUserPosts, isPostEditable } from "../../services/postService.js";
 import "./ProfilePosts.css";
 
 const UNAUTHORIZED_STATUS = 401;
@@ -34,9 +35,21 @@ function formatPostDate(isoDate, language) {
  * @param {Object} props.post - Post record returned by the API.
  * @param {string} props.language - Active UI language code.
  * @param {string} props.fallbackName - Name used when the API has no display name.
+ * @param {boolean} props.isEdited - Whether the post was edited after creation.
+ * @param {string} props.editedLabel - Label shown next to the date after an edit.
+ * @param {string} props.editLabel - Label of the edit action.
+ * @param {Function|null} props.onEdit - Edit handler, or null when editing is unavailable.
  * @returns {JSX.Element} The rendered post header.
  */
-function ProfilePostHeader({ post, language, fallbackName }) {
+function ProfilePostHeader({
+    post,
+    language,
+    fallbackName,
+    isEdited,
+    editedLabel,
+    editLabel,
+    onEdit,
+}) {
     const displayName = post.author_display_name || post.author_username || fallbackName;
     const formattedDate = formatPostDate(post.created_at, language);
     return (
@@ -48,8 +61,22 @@ function ProfilePostHeader({ post, language, fallbackName }) {
             />
             <div className="profile-post-author">
                 <span className="profile-post-author-name">{displayName}</span>
-                <span className="profile-post-date">{formattedDate}</span>
+                <span className="profile-post-date">
+                    {formattedDate}
+                    {isEdited && (
+                        <span className="profile-post-edited">{editedLabel}</span>
+                    )}
+                </span>
             </div>
+            {onEdit && (
+                <button
+                    type="button"
+                    className="profile-post-edit"
+                    onClick={() => onEdit(post)}
+                >
+                    {editLabel}
+                </button>
+            )}
         </header>
     );
 }
@@ -60,14 +87,30 @@ function ProfilePostHeader({ post, language, fallbackName }) {
  * @param {Object} props - Component props.
  * @param {string} props.userId - Account uuid whose posts are shown.
  * @param {string} props.language - Active UI language code.
+ * @param {boolean} [props.canEdit] - Whether the posts belong to the signed-in account.
+ * @param {number} [props.postsReloadTick] - Counter that triggers a posts refresh after publishing.
  * @param {Function} [props.onSessionExpired] - Called when the session has expired.
  * @returns {JSX.Element} The rendered posts section.
  */
-function ProfilePosts({ userId, language, onSessionExpired }) {
+function ProfilePosts({
+    userId,
+    language,
+    canEdit = false,
+    postsReloadTick = 0,
+    onSessionExpired
+}) {
     const translate = useTranslation(language);
     const [posts, setPosts] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [hasError, setHasError] = useState(false);
+    const [editingPost, setEditingPost] = useState(null);
+
+    function handlePostUpdated(updatedPost) {
+        setPosts((previous) => previous.map((post) => (
+            post.id_post === updatedPost.id_post ? updatedPost : post
+        )));
+        setEditingPost(null);
+    }
 
     useEffect(() => {
         let isActive = true;
@@ -78,6 +121,7 @@ function ProfilePosts({ userId, language, onSessionExpired }) {
                 const loadedPosts = await fetchUserPosts(userId, { signal: controller.signal });
                 if (isActive) {
                     setPosts(loadedPosts);
+                    setHasError(false);
                     setIsLoading(false);
                 }
             } catch (error) {
@@ -98,7 +142,7 @@ function ProfilePosts({ userId, language, onSessionExpired }) {
             isActive = false;
             controller.abort();
         };
-    }, [userId, onSessionExpired]);
+    }, [userId, onSessionExpired, postsReloadTick]);
 
     return (
         <section className="profile-posts" aria-labelledby="profile-posts-title">
@@ -126,6 +170,10 @@ function ProfilePosts({ userId, language, onSessionExpired }) {
                         post={post}
                         language={language}
                         fallbackName={translate("profile.posts.authorFallback")}
+                        isEdited={Boolean(post.updated_at)}
+                        editedLabel={translate("profile.posts.edited")}
+                        editLabel={translate("profile.posts.edit")}
+                        onEdit={canEdit && isPostEditable(post) ? setEditingPost : null}
                     />
 
                     {post.is_spoiler && (
@@ -172,6 +220,16 @@ function ProfilePosts({ userId, language, onSessionExpired }) {
                     </footer>
                 </article>
             ))}
+
+            {editingPost && (
+                <EditPostModal
+                    post={editingPost}
+                    language={language}
+                    onClose={() => setEditingPost(null)}
+                    onUpdated={handlePostUpdated}
+                    onSessionExpired={onSessionExpired}
+                />
+            )}
         </section>
     );
 }
