@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import {
     fetchFollowList,
-    getProfileInitials,
     unfollowUser
 } from "../services/followService.js";
+import UserAvatar from "./UserAvatar/UserAvatar.jsx";
 import "./FollowListModal.css";
 
 const PAGE_SIZE = 20;
@@ -225,9 +225,11 @@ function FollowListModal({
                                     aria-label={translate("follows.viewProfile", { name })}
                                     onClick={() => onOpenProfile(user.id_user)}
                                 >
-                                    <span className="follows-row-avatar" aria-hidden="true">
-                                        {getProfileInitials(name)}
-                                    </span>
+                                    <UserAvatar
+                                        name={name}
+                                        photoUrl={user.profile_photo_url}
+                                        className="follows-row-avatar"
+                                    />
                                     <span className="follows-row-text">
                                         <span className="follows-row-name">{name}</span>
                                         <span className="follows-row-handle">@{user.username}</span>

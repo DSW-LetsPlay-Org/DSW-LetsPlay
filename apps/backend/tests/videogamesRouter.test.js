@@ -276,6 +276,7 @@ describe("videogamesRouter and app", () => {
                 created_at: "2026-01-02T00:00:00.000Z",
                 author_username: "knight01",
                 author_display_name: "The Knight",
+                author_profile_photo_url: "/uploads/knight01.png",
                 reaction_count: 4,
                 comment_count: 2
             }
@@ -426,6 +427,7 @@ describe("videogamesRouter and app", () => {
             created_at: "2026-01-03T00:00:00.000Z",
             author_username: "knight01",
             author_display_name: "The Knight",
+            author_profile_photo_url: "/uploads/knight01.png",
             reaction_count: 0,
             comment_count: 0
         };
@@ -490,7 +492,8 @@ describe("videogamesRouter and app", () => {
                 is_spoiler: true,
                 created_at: "2026-01-02T01:00:00.000Z",
                 author_username: "hornet99",
-                author_display_name: "Hornet"
+                author_display_name: "Hornet",
+                author_profile_photo_url: "/uploads/hornet99.png"
             }
         ];
 
@@ -663,7 +666,11 @@ describe("videogameRepository", () => {
                             created_at: "2026-01-03T00:00:00.000Z",
                             Videogames: { name: "Elden Ring" },
                             Communities: null,
-                            User: { username: "gamer", display_name: "Gamer" },
+                            User: {
+                                username: "gamer",
+                                display_name: "Gamer",
+                                profile_photo_url: "/uploads/gamer.png"
+                            },
                             _count: { Reaction: 3, Comment: 1 }
                         }
                     ];
@@ -687,6 +694,7 @@ describe("videogameRepository", () => {
                 created_at: "2026-01-03T00:00:00.000Z",
                 author_username: "gamer",
                 author_display_name: "Gamer",
+                author_profile_photo_url: "/uploads/gamer.png",
                 reaction_count: 3,
                 comment_count: 1
             }
@@ -744,7 +752,11 @@ describe("videogameRepository", () => {
                             content: "Nice!",
                             is_spoiler: false,
                             created_at: "2026-01-04T00:00:00.000Z",
-                            User: { username: "fan", display_name: null }
+                            User: {
+                                username: "fan",
+                                display_name: null,
+                                profile_photo_url: null
+                            }
                         }
                     ];
                 }
@@ -762,7 +774,8 @@ describe("videogameRepository", () => {
                 is_spoiler: false,
                 created_at: "2026-01-04T00:00:00.000Z",
                 author_username: "fan",
-                author_display_name: null
+                author_display_name: null,
+                author_profile_photo_url: null
             }
         ]);
         assert.equal(calls.length, 1);
@@ -817,7 +830,11 @@ describe("videogameRepository", () => {
                         created_at: "2026-01-03T00:00:00.000Z",
                         Videogames: { name: "Hollow Knight" },
                         Communities: null,
-                        User: { username: "demo", display_name: "Demo User" },
+                        User: {
+                            username: "demo",
+                            display_name: "Demo User",
+                            profile_photo_url: null
+                        },
                         _count: { Reaction: 0, Comment: 0 }
                     };
                 }
@@ -871,7 +888,11 @@ describe("videogameRepository", () => {
                         created_at: "2026-01-03T00:00:00.000Z",
                         Videogames: { name: "Celeste" },
                         Communities: null,
-                        User: { username: "custom", display_name: null },
+                        User: {
+                            username: "custom",
+                            display_name: null,
+                            profile_photo_url: null
+                        },
                         _count: { Reaction: 0, Comment: 0 }
                     };
                 }

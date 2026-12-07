@@ -3,6 +3,8 @@
 Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `apps/frontend/MEMORY.md`, `apps/backend/MEMORY.md`, `database/MEMORY.md`.
 
 ## Estado actual
+- `feat/posts-creation` (2026-11-30, sin commit): modal global "Crear publicación" (texto + hasta 3 imágenes + spoiler), borrador solo de texto en localStorage y feed propio en el perfil. Incluye `PostImages`, `Post.id_videogame` opcional, `POST /api/posts` y `GET /api/posts/user/:userId`.
+- Avatares (2026-12-06, sin commit): toda referencia de usuario muestra la foto de perfil con iniciales de respaldo mediante `components/UserAvatar`. `author_profile_photo_url` es el nombre canónico en posts, comentarios y LFG. Composiciones usan el usuario de la sesión, no "LP".
 - Migración del backend a Prisma 6 completa en `refactor/quality-fixes` (2026-11-28, commits por repositorio). Detalle en `apps/backend/MEMORY.md`. Sin push.
 - Rama `feat/user-follows`; follows públicos están en `bcc8e43`. Fase actual de privacidad y bloqueos sin commit ni push.
 - Fase privada en el árbol actual: backend + frontend + migración, 166 pruebas backend, lint/build frontend, 518 claves i18n iguales. La DB de desarrollo tiene `User.is_private` y `FollowRequests`.
@@ -23,6 +25,7 @@ Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `
 - 2026-11-27: AGENTS y MEMORY por carpeta, para no mezclar contexto de frontend, backend, docs y database.
 - IDs canónicos RF-01…RF-136, CU-01…CU-51, RN-01…RN-30. Actores: Visitante, Usuario, Moderador, Administrador.
 - Recomendaciones deterministas. LFG: 50% juegos, 30% plataformas, 20% horarios, más un toggle "Looking to play".
+- 2026-11-30: las imágenes de publicaciones van a disco local (`uploads/posts/`), no a MongoDB. Nombre `<uuid_post>-<utc>-<sufijo>.<ext>`; la DB guarda solo la ruta. El uuid lo genera el cliente para poder nombrar antes de crear el post. `Post.id_videogame` es opcional para publicaciones generales.
 - Sin dependencias nuevas ni pasos de build sin aprobación explícita. Aprobada `ws` ^8 (2026-11-28) solo para el canal de mensajes.
 - 2026-11-28: Prisma aprobado para todo el backend, versión 6.19.3 (estable más reciente en CommonJS sin build). Prisma 7 genera TypeScript y exigiría `tsc`. Dos excepciones de SQL crudo aprobadas: `FOR UPDATE`. `DATABASE_URL` reemplaza a las variables `PG*`.
 - 2026-11-28: mensajería en tiempo real por WebSocket (`/ws/messages`), sin polling. Enviar requiere follow mutuo si una de las dos cuentas es privada; si ninguna lo es, no se pide follow. Bloqueo en cualquier dirección impide leer y enviar. Mensajes de máximo 300 palabras; historial sin límite de retención, paginado. Cuenta eliminada: su conversación desaparece. La conversación se crea con el primer mensaje.

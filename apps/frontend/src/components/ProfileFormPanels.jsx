@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import SelectableChip from "./SelectableChip.jsx";
-import { getProfileInitials } from "../services/followService.js";
+import UserAvatar from "./UserAvatar/UserAvatar.jsx";
 
 /**
  * Input field of the profile form: label, control, optional hint, and validation message.
@@ -114,15 +114,11 @@ export function ProfileAvatarField({
     onRemove,
 }) {
     const fileInputRef = useRef(null);
-    const [failedUrl, setFailedUrl] = useState("");
-    const initials = getProfileInitials(displayName || "LP");
-    const showImage = Boolean(avatarUrl) && failedUrl !== avatarUrl;
 
     const handleFileChange = (event) => {
         const file = event.target.files?.[0];
         event.target.value = "";
         if (file) {
-            setFailedUrl("");
             onSelectFile(file);
         }
     };
@@ -133,18 +129,11 @@ export function ProfileAvatarField({
                 {translate("profile.fields.avatarUrl")}
             </span>
             <div className="profile-avatar-editor">
-                <div className="profile-avatar-preview">
-                    {showImage ? (
-                        <img
-                            src={avatarUrl}
-                            alt={displayName || translate("profile.fields.avatarUrl")}
-                            className="profile-avatar-img"
-                            onError={() => setFailedUrl(avatarUrl)}
-                        />
-                    ) : (
-                        <span className="profile-avatar-initials">{initials}</span>
-                    )}
-                </div>
+                <UserAvatar
+                    name={displayName || "LP"}
+                    photoUrl={avatarUrl}
+                    className="profile-avatar-preview"
+                />
                 <div className="profile-avatar-controls">
                     <div className="profile-avatar-buttons">
                         <input
@@ -238,23 +227,16 @@ export function ProfileSummary({ profile, videogames, translate }) {
  */
 export function ConfirmedProfilePanel({ profile, videogames, translate, onEdit }) {
     const displayName = profile.visibleName || profile.username || "";
-    const initials = getProfileInitials(displayName);
 
     return (
         <section className="profile-card profile-card--confirmed" aria-labelledby="profile-confirmed-title">
             <div className="profile-overview-banner" aria-hidden="true" />
             <div className="profile-overview-header">
-                <div className="profile-avatar-circle">
-                    {profile.avatarUrl ? (
-                        <img
-                            src={profile.avatarUrl}
-                            alt={displayName}
-                            className="profile-avatar-img"
-                        />
-                    ) : (
-                        <span className="profile-avatar-initials">{initials}</span>
-                    )}
-                </div>
+                <UserAvatar
+                    name={displayName}
+                    photoUrl={profile.avatarUrl}
+                    className="profile-avatar-circle"
+                />
                 <button
                     type="button"
                     className="profile-button profile-button--primary"

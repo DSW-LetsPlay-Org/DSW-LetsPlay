@@ -3,11 +3,11 @@ import {
     fetchBlockedUsers,
     fetchFollowRequests,
     fetchPrivacy,
-    getProfileInitials,
     resolveFollowRequest,
     unblockUser,
     updatePrivacy
 } from "../services/followService.js";
+import UserAvatar from "./UserAvatar/UserAvatar.jsx";
 import "./AccountPrivacySection.css";
 
 const UNAUTHORIZED_STATUS = 401;
@@ -32,37 +32,6 @@ const NOTICE_ITEM_KEYS = [
     "sessionCookies",
     "messagesAndBlocks"
 ];
-
-/**
- * Renders a user avatar photo with an automatic initials fallback.
- *
- * @param {Object} props - Component props.
- * @param {Object} props.user - User object with profile_photo_url, display_name, and username.
- * @returns {JSX.Element} Avatar image or initials fallback.
- */
-function AccountAvatar({ user }) {
-    const [failedPhotoUrl, setFailedPhotoUrl] = useState(null);
-    const displayName = user.display_name || user.username;
-    const photoUrl = typeof user.profile_photo_url === "string"
-        ? user.profile_photo_url.trim()
-        : "";
-    const showImage = photoUrl !== "" && failedPhotoUrl !== photoUrl;
-
-    return (
-        <span className="privacy-account-avatar" aria-hidden="true">
-            {showImage ? (
-                <img
-                    src={photoUrl}
-                    alt=""
-                    className="privacy-account-avatar-img"
-                    onError={() => setFailedPhotoUrl(photoUrl)}
-                />
-            ) : (
-                getProfileInitials(displayName)
-            )}
-        </span>
-    );
-}
 
 /**
  * Renders the account visibility mode, status badge, consequences list, and toggle button.
@@ -350,7 +319,11 @@ function AccountPrivacySection({
                                     className="privacy-account-identity"
                                     onClick={() => onOpenUserProfile(user.id_user)}
                                 >
-                                    <AccountAvatar user={user} />
+                                    <UserAvatar
+                                        name={user.display_name || user.username}
+                                        photoUrl={user.profile_photo_url}
+                                        className="privacy-account-avatar"
+                                    />
                                     <span>
                                         <strong>{user.display_name || user.username}</strong>
                                         <small>@{user.username}</small>
@@ -399,7 +372,11 @@ function AccountPrivacySection({
                         {blockedUsers.map((user) => (
                             <div className="privacy-account-row" key={user.id_user}>
                                 <div className="privacy-account-identity">
-                                    <AccountAvatar user={user} />
+                                    <UserAvatar
+                                        name={user.display_name || user.username}
+                                        photoUrl={user.profile_photo_url}
+                                        className="privacy-account-avatar"
+                                    />
                                     <span>
                                         <strong>{user.display_name || user.username}</strong>
                                         <small>@{user.username}</small>

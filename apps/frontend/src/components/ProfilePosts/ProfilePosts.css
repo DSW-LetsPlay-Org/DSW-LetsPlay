@@ -1,0 +1,129 @@
+.profile-posts {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.profile-posts-title {
+    margin: 0;
+    font-family: var(--lp-font-display);
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--lp-text-primary);
+}
+
+.profile-posts-state {
+    margin: 0;
+    font-family: var(--lp-font-body);
+    font-size: 0.875rem;
+    color: var(--lp-text-secondary);
+}
+
+.profile-posts-error {
+    color: var(--lp-primary-hover);
+}
+
+.profile-post-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px;
+    border: 1px solid var(--lp-border);
+    border-radius: 16px;
+    background: var(--lp-surface);
+    box-shadow: 0 8px 24px rgba(20, 20, 20, 0.05);
+}
+
+.profile-post-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.profile-post-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    background: var(--lp-primary-tint);
+    color: var(--lp-primary);
+    font-family: var(--lp-font-display);
+    font-size: 0.875rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.profile-post-author {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.profile-post-author-name {
+    font-family: var(--lp-font-display);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--lp-text-primary);
+}
+
+.profile-post-date {
+    font-family: var(--lp-font-body);
+    font-size: 0.75rem;
+    color: var(--lp-text-secondary);
+}
+
+.profile-post-spoiler {
+    align-self: flex-start;
+    margin: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--lp-primary-tint);
+    color: var(--lp-primary);
+    font-family: var(--lp-font-body);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.profile-post-content {
+    margin: 0;
+    font-family: var(--lp-font-body);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--lp-text-primary);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.profile-post-images {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 8px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.profile-post-image-item {
+    aspect-ratio: 1 / 1;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--lp-border);
+    background: var(--lp-canvas);
+}
+
+.profile-post-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.profile-post-meta {
+    display: flex;
+    gap: 16px;
+    font-family: var(--lp-font-body);
+    font-size: 0.75rem;
+    color: var(--lp-text-secondary);
+}

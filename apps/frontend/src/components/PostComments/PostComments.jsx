@@ -3,26 +3,10 @@ import { useTranslation } from "../../hooks/useTranslation.js";
 import { createPostComment, fetchPostComments } from "../../services/commentService.js";
 import { REPORT_CONTENT_TYPES } from "../../services/reportService.js";
 import ReportModal from "../ReportModal/ReportModal.jsx";
+import UserAvatar from "../UserAvatar/UserAvatar.jsx";
 import "./PostComments.css";
 
 const MAX_COMMENT_LENGTH = 500;
-
-/**
- * Computes up to two uppercase initials from an author name for avatar fallback.
- *
- * @param {string} name - Author display name or username.
- * @returns {string} One or two uppercase initials.
- */
-function getAuthorInitials(name) {
-    if (typeof name !== "string" || name.trim() === "") {
-        return "?";
-    }
-    const words = name.trim().split(/\s+/);
-    if (words.length === 1) {
-        return words[0].slice(0, 2).toUpperCase();
-    }
-    return `${words[0][0]}${words[1][0]}`.toUpperCase();
-}
 
 /**
  * Formats an ISO timestamp into a localized medium date string.
@@ -269,9 +253,11 @@ function PostComments({ postId, language, isOpen, onCommentAdded, onReportCommen
 
                         return (
                             <li key={commentId} className="post-comments-item">
-                                <div className="post-comments-avatar" aria-hidden="true">
-                                    {getAuthorInitials(commentAuthor)}
-                                </div>
+                                <UserAvatar
+                                    name={commentAuthor}
+                                    photoUrl={comment.author_profile_photo_url}
+                                    className="post-comments-avatar"
+                                />
                                 <div className="post-comments-content-col">
                                     <div className="post-comments-header-row">
                                         <div className="post-comments-meta">

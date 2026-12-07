@@ -11,6 +11,7 @@ const { createFollowsRouter } = require("./routes/followsRouter");
 const { createBlocksRouter } = require("./routes/blocksRouter");
 const { createPrivacyRouter } = require("./routes/privacyRouter");
 const { createMessagesRouter } = require("./routes/messagesRouter");
+const { createPostsRouter } = require("./routes/postsRouter");
 const { createProfileRouter } = require("./routes/profileRouter");
 const { createRequireModerator, createOriginGuard } = require("./auth/authMiddleware");
 
@@ -44,6 +45,7 @@ function resolveRepositories(dependencies) {
             followsRepository: dependencies.followsRepository,
             blocksRepository: dependencies.blocksRepository,
             messagesRepository: dependencies.messagesRepository,
+            postRepository: dependencies.postRepository,
             profileRepository: dependencies.profileRepository,
             messageHub: dependencies.messageHub,
             requireModerator: dependencies.requireModerator,
@@ -61,6 +63,7 @@ function resolveRepositories(dependencies) {
         followsRepository: undefined,
         blocksRepository: undefined,
         messagesRepository: undefined,
+        postRepository: undefined,
         profileRepository: undefined,
         messageHub: undefined,
         requireModerator: undefined,
@@ -86,6 +89,7 @@ function createApp(dependencies) {
         followsRepository,
         blocksRepository,
         messagesRepository,
+        postRepository,
         profileRepository,
         messageHub,
         requireModerator,
@@ -162,6 +166,13 @@ function createApp(dependencies) {
                 createMessagesRouter(authRepository, messagesRepository, messageHub)
             );
         }
+        if (postRepository) {
+            app.use(
+                "/api/posts",
+                originGuard,
+                createPostsRouter(postRepository, authRepository)
+            );
+        }
         if (profileRepository) {
             app.use(
                 "/api/me/profile",
@@ -189,7 +200,7 @@ function createApp(dependencies) {
         app.use("/api/lfg", createLfgRouter(lfgRepository, authRepository, reportRepository));
     }
 
-    app.use("/api/uploads", createUploadsRouter({ uploadDir: resolvedUploadDir }));
+    app.use("/api/uploads", createUploadsRouter({ uploadDir: resolvedUploadDir, authRepository }));
     app.use("/uploads", express.static(resolvedUploadDir, {
         setHeaders: (res) => {
             res.setHeader("X-Content-Type-Options", "nosniff");

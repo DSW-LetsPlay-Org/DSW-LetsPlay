@@ -14,7 +14,7 @@ const COMMENT_SELECT = {
     content: true,
     is_spoiler: true,
     created_at: true,
-    User: { select: { username: true, display_name: true } }
+    User: { select: { username: true, display_name: true, profile_photo_url: true } }
 };
 
 /**
@@ -31,7 +31,8 @@ function mapComment(comment) {
         is_spoiler: comment.is_spoiler,
         created_at: comment.created_at,
         author_username: comment.User.username,
-        author_display_name: comment.User.display_name
+        author_display_name: comment.User.display_name,
+        author_profile_photo_url: comment.User.profile_photo_url ?? null
     };
 }
 

@@ -169,7 +169,7 @@ CREATE TABLE "Mutes" (
 CREATE TABLE "Post" (
   "id_post" uuid PRIMARY KEY,
   "id_user" uuid NOT NULL,
-  "id_videogame" uuid NOT NULL,
+  "id_videogame" uuid,
   "id_community" uuid,
   "content" text,
   "image_url" varchar(500),
@@ -181,6 +181,17 @@ CREATE TABLE "Post" (
     ("content" IS NOT NULL AND btrim("content") <> '')
     OR ("image_url" IS NOT NULL AND btrim("image_url") <> '')
   )
+);
+
+CREATE TABLE "PostImages" (
+  "id_image" uuid PRIMARY KEY,
+  "id_post" uuid NOT NULL,
+  "image_url" varchar(500) NOT NULL,
+  "position" smallint NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT "chk_post_images_position" CHECK ("position" >= 0 AND "position" < 3),
+  CONSTRAINT "chk_post_images_not_empty" CHECK (btrim("image_url") <> ''),
+  CONSTRAINT "uq_post_images_position" UNIQUE ("id_post", "position")
 );
 
 CREATE TABLE "Comment" (
@@ -405,7 +416,7 @@ ALTER TABLE "Mutes" ADD FOREIGN KEY ("id_muter") REFERENCES "User" ("id_user") D
 
 ALTER TABLE "Mutes" ADD FOREIGN KEY ("id_muted") REFERENCES "User" ("id_user") DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "Post" ADD FOREIGN KEY ("id_user") REFERENCES "User" ("id_user") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "Post" ADD FOREIGN KEY ("id_user") REFERENCES "User" ("id_user") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "Post" ADD FOREIGN KEY ("id_videogame") REFERENCES "Videogames" ("id_videogame") DEFERRABLE INITIALLY IMMEDIATE;
 
@@ -417,13 +428,15 @@ REFERENCES "CommunityVideogames" ("id_community", "id_videogame") DEFERRABLE INI
 
 ALTER TABLE "Post" ADD FOREIGN KEY ("id_community") REFERENCES "Communities" ("id_community") DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "Comment" ADD FOREIGN KEY ("id_post") REFERENCES "Post" ("id_post") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "PostImages" ADD FOREIGN KEY ("id_post") REFERENCES "Post" ("id_post") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
+
+ALTER TABLE "Comment" ADD FOREIGN KEY ("id_post") REFERENCES "Post" ("id_post") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "Comment" ADD FOREIGN KEY ("id_user") REFERENCES "User" ("id_user") DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "Reaction" ADD FOREIGN KEY ("id_user") REFERENCES "User" ("id_user") DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "Reaction" ADD FOREIGN KEY ("id_post") REFERENCES "Post" ("id_post") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "Reaction" ADD FOREIGN KEY ("id_post") REFERENCES "Post" ("id_post") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "VideogameRequests" ADD FOREIGN KEY ("id_requester") REFERENCES "User" ("id_user") DEFERRABLE INITIALLY IMMEDIATE;
 
@@ -467,11 +480,11 @@ ALTER TABLE "ActiveSessions" ADD FOREIGN KEY ("id_user") REFERENCES "User" ("id_
 
 CREATE INDEX "idx_active_sessions_id_user" ON "ActiveSessions" ("id_user");
 
-ALTER TABLE "Poll" ADD FOREIGN KEY ("id_post") REFERENCES "Post" ("id_post") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "Poll" ADD FOREIGN KEY ("id_post") REFERENCES "Post" ("id_post") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "PollOption" ADD FOREIGN KEY ("id_poll") REFERENCES "Poll" ("id_poll") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "PollOption" ADD FOREIGN KEY ("id_poll") REFERENCES "Poll" ("id_poll") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "PollVote" ADD FOREIGN KEY ("id_poll") REFERENCES "Poll" ("id_poll") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "PollVote" ADD FOREIGN KEY ("id_poll") REFERENCES "Poll" ("id_poll") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "PollVote" ADD FOREIGN KEY ("id_option") REFERENCES "PollOption" ("id_option") DEFERRABLE INITIALLY IMMEDIATE;
 

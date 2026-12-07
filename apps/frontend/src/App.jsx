@@ -7,6 +7,8 @@ import LfgSearch from "./pages/LfgSearch.jsx";
 import UserProfile from "./pages/UserProfile.jsx";
 import Messages from "./pages/Messages.jsx";
 import ModerationPanel from "./pages/ModerationPanel.jsx";
+import CreatePostModal from "./components/CreatePostModal/CreatePostModal.jsx";
+import UserAvatar from "./components/UserAvatar/UserAvatar.jsx";
 import LoginForm from "./components/LoginForm.jsx";
 import RegisterForm from "./components/RegisterForm.jsx";
 import RecoveryForm from "./components/RecoveryForm.jsx";
@@ -108,7 +110,6 @@ function App() {
     const [language, setLanguage] = useState(DEFAULT_LANGUAGE);
     // Undefined while the session is checked with the server, null when signed out.
     const [currentUser, setCurrentUser] = useState(undefined);
-    const [failedHeaderAvatarUrl, setFailedHeaderAvatarUrl] = useState("");
     const [authView, setAuthView] = useState("login");
     // Null until the saved preferences of the account are read; SURVEY_CHECK_FAILED on error.
     const [surveyCompleted, setSurveyCompleted] = useState(null);
@@ -122,6 +123,7 @@ function App() {
     const [selectedGameId, setSelectedGameId] = useState(null);
     const [messagePeerId, setMessagePeerId] = useState(null);
     const [lfgPreselectedGameId, setLfgPreselectedGameId] = useState("");
+    const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [libraryGames, setLibraryGames] = useState(loadLibraryGames);
     const translate = useTranslation(language);
@@ -221,6 +223,11 @@ function App() {
         setSelectedUserId(null);
     }
 
+    function handlePostCreated() {
+        setIsCreatePostOpen(false);
+        handleSelectView(VIEWS.PROFILE);
+    }
+
     const handleOpenUserProfile = useCallback((userId) => {
         if (typeof userId !== "string" || userId.trim() === "") {
             return;
@@ -300,9 +307,6 @@ function App() {
     }
 
     function renderUserBar() {
-        const avatarUrl = currentUser.avatarUrl;
-        const showAvatarImg = Boolean(avatarUrl) && failedHeaderAvatarUrl !== avatarUrl;
-
         return (
             <div className="app-user-bar">
                 <button
@@ -311,18 +315,11 @@ function App() {
                     aria-label={translate("header.profileButton")}
                     onClick={() => handleSelectView(VIEWS.PROFILE)}
                 >
-                    <span className="app-user-avatar" aria-hidden="true">
-                        {showAvatarImg ? (
-                            <img
-                                src={avatarUrl}
-                                alt=""
-                                className="app-user-avatar-img"
-                                onError={() => setFailedHeaderAvatarUrl(avatarUrl)}
-                            />
-                        ) : (
-                            currentUser.username.charAt(0)
-                        )}
-                    </span>
+                    <UserAvatar
+                        name={currentUser.displayName || currentUser.username}
+                        photoUrl={currentUser.avatarUrl}
+                        className="app-user-avatar"
+                    />
                     <span className="app-user-name">@{currentUser.username}</span>
                 </button>
                 <button
@@ -412,7 +409,6 @@ function App() {
                     currentUserId={currentUser.id}
                     onOpenUserProfile={handleOpenUserProfile}
                     onProfileUpdated={(updatedProfile) => {
-                        setFailedHeaderAvatarUrl("");
                         setCurrentUser((prev) => (prev
                             ? {
                                 ...prev,
@@ -454,6 +450,7 @@ function App() {
                 <GameDetail
                     gameId={selectedGameId}
                     language={language}
+                    currentUser={currentUser}
                     onBack={() => setSelectedGameId(null)}
                     isInLibrary={libraryGameIds.has(selectedGameId)}
                     onToggleLibrary={handleToggleLibraryGame}
@@ -559,8 +556,7 @@ function App() {
                     <button
                         type="button"
                         className="app-create-post-button"
-                        disabled
-                        title={translate("common.comingSoon")}
+                        onClick={() => setIsCreatePostOpen(true)}
                     >
                         {translate("header.createPost")}
                     </button>
@@ -663,6 +659,14 @@ function App() {
                     {renderWorkspaceContent()}
                 </main>
             </div>
+
+            <CreatePostModal
+                isOpen={isCreatePostOpen}
+                language={language}
+                user={currentUser}
+                onClose={() => setIsCreatePostOpen(false)}
+                onCreated={handlePostCreated}
+            />
         </div>
     );
 }

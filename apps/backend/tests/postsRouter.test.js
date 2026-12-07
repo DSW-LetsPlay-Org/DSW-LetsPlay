@@ -1,0 +1,256 @@
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+const { createApp } = require("../src/app");
+
+const SAMPLE_POST_ID = "44444444-4444-4444-8444-444444444444";
+const SAMPLE_USER_ID = "22222222-2222-4222-8222-222222222222";
+const SAMPLE_GAME_ID = "55555555-5555-4555-8555-555555555555";
+const SAMPLE_IMAGE_URL = `/uploads/posts/${SAMPLE_POST_ID}-20261130T153000123Z-a1b2c3d4.png`;
+const VALID_SESSION_REPOSITORY = {
+    async findActiveSessionUser() {
+        return { id_user: SAMPLE_USER_ID };
+    }
+};
+
+function createMockVideogameRepository() {
+    return {
+        async findPublicVideogames() {
+            return [];
+        },
+        async findPublicVideogameFilters() {
+            return { genres: [], platforms: [] };
+        },
+        async findPublicVideogameById() {
+            return null;
+        },
+        async findRelatedCommunitiesByVideogameId() {
+            return [];
+        },
+        async findPublicPostsByVideogameId() {
+            return [];
+        },
+        async findCommentsByPostId() {
+            return [];
+        }
+    };
+}
+
+function createMockPostRepository(overrides = {}) {
+    return {
+        async createPost() {
+            return { id_post: SAMPLE_POST_ID, image_urls: [] };
+        },
+        async findPostsByUserId() {
+            return [];
+        },
+        ...overrides
+    };
+}
+
+async function withServer(postRepository, callback, authRepository) {
+    const app = createApp({
+        videogameRepository: createMockVideogameRepository(),
+        postRepository,
+        authRepository
+    });
+    const server = await new Promise((resolve) => {
+        const instance = app.listen(0, "127.0.0.1", () => resolve(instance));
+    });
+
+    const address = server.address();
+    const baseUrl = `http://127.0.0.1:${address.port}`;
+
+    try {
+        await callback(baseUrl);
+    } finally {
+        await new Promise((resolve, reject) => {
+            server.close((err) => (err ? reject(err) : resolve()));
+        });
+    }
+}
+
+function postRequest(baseUrl, body) {
+    return fetch(`${baseUrl}/api/posts`, {
+        method: "POST",
+        headers: {
+            Cookie: "letsplay_session=valid-token",
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+    });
+}
+
+describe("postsRouter", () => {
+    it("should require a session when creating a post", async () => {
+        await withServer(createMockPostRepository(), async (baseUrl) => {
+            const response = await fetch(`${baseUrl}/api/posts`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ idPost: SAMPLE_POST_ID, content: "Hello" })
+            });
+            assert.equal(response.status, 401);
+        }, {
+            async findActiveSessionUser() {
+                return null;
+            }
+        });
+    });
+
+    it("should create a post with the session account when the payload is valid", async () => {
+        let submittedPost;
+        await withServer(createMockPostRepository({
+            async createPost(payload) {
+                submittedPost = payload;
+                return { id_post: payload.idPost, content: payload.content };
+            }
+        }), async (baseUrl) => {
+            const response = await postRequest(baseUrl, {
+                idPost: SAMPLE_POST_ID,
+                content: "  Hello world  ",
+                imageUrls: [SAMPLE_IMAGE_URL],
+                isSpoiler: true,
+                userId: SAMPLE_USER_ID
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 201);
+            assert.equal(submittedPost.userId, SAMPLE_USER_ID);
+            assert.equal(submittedPost.content, "Hello world");
+            assert.deepEqual(submittedPost.imageUrls, [SAMPLE_IMAGE_URL]);
+            assert.equal(submittedPost.isSpoiler, true);
+            assert.equal(body.post.id_post, SAMPLE_POST_ID);
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should accept exactly three images when the payload is valid", async () => {
+        const threeImages = [
+            SAMPLE_IMAGE_URL,
+            `/uploads/posts/${SAMPLE_POST_ID}-20261130T153001123Z-b1c2d3e4.jpg`,
+            `/uploads/posts/${SAMPLE_POST_ID}-20261130T153002123Z-c1d2e3f4.webp`
+        ];
+        await withServer(createMockPostRepository(), async (baseUrl) => {
+            const response = await postRequest(baseUrl, {
+                idPost: SAMPLE_POST_ID,
+                imageUrls: threeImages
+            });
+            assert.equal(response.status, 201);
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should reject an empty post when it has no content and no images", async () => {
+        await withServer(createMockPostRepository(), async (baseUrl) => {
+            const response = await postRequest(baseUrl, {
+                idPost: SAMPLE_POST_ID,
+                content: "   "
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 400);
+            assert.deepEqual(body, { error: "Post content or image is required" });
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should reject more than three images", async () => {
+        const fourImages = Array.from({ length: 4 }, (_, index) =>
+            `/uploads/posts/${SAMPLE_POST_ID}-20261130T15300${index}123Z-a1b2c3d4.png`
+        );
+        await withServer(createMockPostRepository(), async (baseUrl) => {
+            const response = await postRequest(baseUrl, {
+                idPost: SAMPLE_POST_ID,
+                imageUrls: fourImages
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 400);
+            assert.deepEqual(body, { error: "A post can include up to 3 images" });
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should reject an image that belongs to another post", async () => {
+        await withServer(createMockPostRepository(), async (baseUrl) => {
+            const response = await postRequest(baseUrl, {
+                idPost: SAMPLE_POST_ID,
+                imageUrls: [SAMPLE_IMAGE_URL.replace(SAMPLE_POST_ID, SAMPLE_USER_ID)]
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 400);
+            assert.deepEqual(body, { error: "Invalid post image" });
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should reject content longer than 2000 characters", async () => {
+        await withServer(createMockPostRepository(), async (baseUrl) => {
+            const response = await postRequest(baseUrl, {
+                idPost: SAMPLE_POST_ID,
+                content: "a".repeat(2001)
+            });
+            assert.equal(response.status, 400);
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should return 404 when the associated videogame is not found", async () => {
+        await withServer(createMockPostRepository({
+            async createPost() {
+                return null;
+            }
+        }), async (baseUrl) => {
+            const response = await postRequest(baseUrl, {
+                idPost: SAMPLE_POST_ID,
+                content: "Hello",
+                videogameId: SAMPLE_GAME_ID
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 404);
+            assert.deepEqual(body, { error: "Videogame not found" });
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should return 409 when the post id already exists", async () => {
+        await withServer(createMockPostRepository({
+            async createPost() {
+                const error = new Error("Unique constraint failed");
+                error.code = "P2002";
+                throw error;
+            }
+        }), async (baseUrl) => {
+            const response = await postRequest(baseUrl, {
+                idPost: SAMPLE_POST_ID,
+                content: "Hello"
+            });
+            assert.equal(response.status, 409);
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should return the posts of an account when the user id is valid", async () => {
+        const expectedPosts = [{ id_post: SAMPLE_POST_ID, content: "Hello" }];
+        await withServer(createMockPostRepository({
+            async findPostsByUserId(userId, viewerId) {
+                assert.equal(userId, SAMPLE_USER_ID);
+                assert.equal(viewerId, SAMPLE_USER_ID);
+                return expectedPosts;
+            }
+        }), async (baseUrl) => {
+            const response = await fetch(`${baseUrl}/api/posts/user/${SAMPLE_USER_ID}`, {
+                headers: { Cookie: "letsplay_session=valid-token" }
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 200);
+            assert.deepEqual(body, { posts: expectedPosts });
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should reject an invalid user id when listing posts", async () => {
+        await withServer(createMockPostRepository(), async (baseUrl) => {
+            const response = await fetch(`${baseUrl}/api/posts/user/not-a-uuid`, {
+                headers: { Cookie: "letsplay_session=valid-token" }
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 400);
+            assert.deepEqual(body, { error: "Invalid user id" });
+        }, VALID_SESSION_REPOSITORY);
+    });
+});

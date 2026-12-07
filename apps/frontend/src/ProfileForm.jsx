@@ -18,6 +18,7 @@ import {
 import GamerPreferencesSection from "./components/GamerPreferencesSection.jsx";
 import FollowListModal from "./components/FollowListModal.jsx";
 import AccountPrivacySection from "./components/AccountPrivacySection.jsx";
+import ProfilePosts from "./components/ProfilePosts/ProfilePosts.jsx";
 import { fetchUserProfile } from "./services/followService.js";
 import "./ProfileForm.css";
 
@@ -329,6 +330,11 @@ function ProfileForm({ language, currentUserId, onOpenUserProfile, onProfileUpda
                 </section>
             )}
 
+            <ProfilePosts
+                userId={currentUserId}
+                language={language}
+                onSessionExpired={onSessionExpired}
+            />
             <div className="profile-connections">
                 <button
                     type="button"

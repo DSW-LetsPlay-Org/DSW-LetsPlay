@@ -8,6 +8,7 @@ const { createGamerPreferencesRepository } = require("./repositories/gamerPrefer
 const { createFollowsRepository } = require("./repositories/followsRepository");
 const { createBlocksRepository } = require("./repositories/blocksRepository");
 const { createMessagesRepository } = require("./repositories/messagesRepository");
+const { createPostRepository } = require("./repositories/postRepository");
 const { createProfileRepository } = require("./repositories/profileRepository");
 const { createMessageHub } = require("./realtime/messageHub");
 const { createApp, resolveAllowedOrigin } = require("./app");
@@ -29,6 +30,7 @@ function startServer() {
     const followsRepository = createFollowsRepository(prisma);
     const blocksRepository = createBlocksRepository(prisma);
     const messagesRepository = createMessagesRepository(prisma);
+    const postRepository = createPostRepository(prisma);
     const profileRepository = createProfileRepository(prisma);
     const messageHub = createMessageHub({
         authRepository,
@@ -44,6 +46,7 @@ function startServer() {
         followsRepository,
         blocksRepository,
         messagesRepository,
+        postRepository,
         profileRepository,
         messageHub
     });
