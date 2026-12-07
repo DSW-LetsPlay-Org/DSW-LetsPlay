@@ -81,6 +81,16 @@ const en = {
       profile: "Profile",
     },
   },
+  feed: {
+    title: "Home",
+    loading: "Loading posts...",
+    loadingMore: "Loading more posts...",
+    loadError: "We couldn't load your home feed. Please try again.",
+    retry: "Retry",
+    empty: "There are no posts for you yet. Follow people or join communities to see them here.",
+    end: "You've reached the end of your home feed.",
+    joinCommunity: "Join",
+  },
   exploreGames: {
     title: "Explore games",
     subtitle: "Official catalog of approved videogames. Open their public page or add them to your library.",

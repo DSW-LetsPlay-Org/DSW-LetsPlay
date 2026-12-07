@@ -301,6 +301,7 @@ function createPostRepository(prisma) {
 module.exports = {
     MAX_POST_IMAGES,
     POST_EDIT_WINDOW_MINUTES,
+    POST_SELECT,
     createPostRepository,
     isOwnedImageUrl,
     isWithinPostEditWindow,
