@@ -15,11 +15,11 @@ Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 - Páginas: `ExploreGames`, `GameDetail` (drag & drop), `LfgSearch`, `ModerationPanel` (`/admin`).
 - Componentes nuevos: `PostComments`, `ReportModal`, `ProfileFormPanels`, `SelectableChip`.
 - `videogameService` (incluye uploads), `commentService`, `reportService` y `lfgService` consumen `/api/*` por el proxy de Vite a `:3001`. `authService`, `profileService` y `welcomeSurveyService` siguen en localStorage.
-- `npm run lint` limpio el 2026-11-27.
 - Pendiente (2026-11-30): el dueño de la imagen se valida por el patrón de la URL, no consultando la sesión del upload. Los uploads que no se publican quedan huérfanos en `uploads/posts/`; falta limpieza.
 - Crear publicación (2026-11-30, sin commit): `.app-create-post-button` abre `components/CreatePostModal` en cualquier vista. Hasta 3 imágenes, spoiler y borrador de texto en `letsPlay.postDraft` (`services/postDraftService.js`). Al publicar navega al perfil, que lista las publicaciones con `components/ProfilePosts`. Al publicar desde el perfil, `App` incrementa `postsReloadTick` y `ProfilePosts` recarga solo su lista, sin refrescar la página. i18n: 568 claves por idioma.
 - Avatares de usuario (2026-12-06, sin commit): `components/UserAvatar` centraliza foto de perfil con iniciales de respaldo; se usa en header, perfil, follows, LFG, mensajes (bandeja y cabecera), posts, comentarios y compositores. Son decorativos (`aria-hidden`, `alt=""`). `getProfileInitials` vive en `UserAvatar.jsx`. i18n: 640 claves por idioma.
 - Edición de publicaciones (2026-12-06, sin commit): `components/EditPostModal` reutiliza `CreatePostModal.css`; `ProfilePosts` muestra "Editar" solo en el perfil propio y dentro de 15 min, y el badge "Editado" cuando hay `updated_at`. `postService.updatePost` y `isPostEditable`. i18n: 660 claves por idioma.
+- Persistencia de vista (2026-12-06, sin commit): al recargar (F5, Cmd+R) se mantienen `activeView` y sus ids en `sessionStorage` (`letsPlay.viewState`, `services/viewStateService.js`). No se persisten búsqueda, borradores ni modales. Logout, 401 y arranque sin sesión limpian la clave; el siguiente login empieza en `ExploreGames`. En Mensajes se restaura la bandeja salvo que se haya llegado con un peer (desde perfil o LFG), que reabre ese hilo.
 - Pendiente: el borrador se guarda al cerrar, no en cada tecla. Las imágenes del borrador no se conservan.
 - Mensajería (2026-11-28, sin commit): vista `Messages` desde la barra lateral y desde "Enviar mensaje" del perfil y de LFG. Archivos: `pages/Messages.jsx`, `components/ConversationList`, `components/MessageThread`, `components/MessageComposer`, `hooks/useMessaging.js`, `hooks/useMessageSocket.js`, `services/messageService.js`, `data/messageRules.js`. `vite.config.js` añade el proxy `/ws`.
 - `npm run lint` y `npm run build` limpios; paridad i18n 540 claves por idioma.
@@ -43,6 +43,7 @@ Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 - 2026-11-28: el registro envía los valores del enum de género (`MALE`, `FEMALE`, `NON_BINARY`, `OTHER`).
 - 2026-11-28: en Mensajes el atajo Enter no se activa en pantallas táctiles, porque los teclados virtuales no tienen Shift. Ahí el envío queda en el botón.
 - 2026-12-06: tras publicar se refresca solo la lista de posts con un contador (`postsReloadTick`), no con polling, WebSocket ni recarga completa. Es un `fetch` bajo demanda; el contador garantiza que el `useEffect` se ejecute en cada publicación.
+- 2026-12-06: `sessionStorage` en vez de URL o `localStorage` para conservar la vista al recargar: no cambia URLs ni exige fallback SPA en el servidor, y no arrastra la vista a pestañas nuevas. Deep links quedan fuera por YAGNI.
 
 ## Bugs abiertos (verificados en código el 2026-11-27)
 - Contraste: `ProfileForm.css` usa `--color-*` (tema oscuro de `index.css`), pero `App.css` fuerza fondo claro con `--lp-*`. Medido antes con DevTools: títulos 1.08 y chips 1.27. Lighthouse a11y 96. No re-medido.
@@ -54,6 +55,7 @@ Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 - En `MessageBubbleList` el efecto que hace scroll depende del id del último mensaje, no de la lista completa. Así cargar anteriores no mueve el scroll. No cambiarlo a "cualquier cambio de mensajes".
 - La herramienta `fill` de DevTools corta textos de más de ~12 palabras. Para probar límites usar `type_text`.
 - En merges de i18n, el auto-merge de git dejó `profile` anidado dentro de `survey.errors` y un `}}};` final. Tras resolver, comprobar que `en.js` y `es.js` tengan las mismas claves (script de paridad) y no solo que el archivo compile.
+- No guardar en `letsPlay.viewState` el modal de publicar, la búsqueda ni el borrador. No sincronizar la conversación de Mensajes desde `App` mientras exista `key={messagePeerId}`, porque remonta la página.
 
 ## Próximos pasos
 - Notificaciones/cambios al feed y CU-31/32 (mute) siguen fuera de alcance. Alinear perfil/settings con Figma en una auditoría visual ejecutada.
