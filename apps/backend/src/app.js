@@ -12,6 +12,7 @@ const { createBlocksRouter } = require("./routes/blocksRouter");
 const { createPrivacyRouter } = require("./routes/privacyRouter");
 const { createMessagesRouter } = require("./routes/messagesRouter");
 const { createPostsRouter } = require("./routes/postsRouter");
+const { createFeedRouter } = require("./routes/feedRouter");
 const { createProfileRouter } = require("./routes/profileRouter");
 const { createRequireModerator, createOriginGuard } = require("./auth/authMiddleware");
 
@@ -46,6 +47,7 @@ function resolveRepositories(dependencies) {
             blocksRepository: dependencies.blocksRepository,
             messagesRepository: dependencies.messagesRepository,
             postRepository: dependencies.postRepository,
+            feedRepository: dependencies.feedRepository,
             profileRepository: dependencies.profileRepository,
             messageHub: dependencies.messageHub,
             requireModerator: dependencies.requireModerator,
@@ -64,6 +66,7 @@ function resolveRepositories(dependencies) {
         blocksRepository: undefined,
         messagesRepository: undefined,
         postRepository: undefined,
+        feedRepository: undefined,
         profileRepository: undefined,
         messageHub: undefined,
         requireModerator: undefined,
@@ -90,6 +93,7 @@ function createApp(dependencies) {
         blocksRepository,
         messagesRepository,
         postRepository,
+        feedRepository,
         profileRepository,
         messageHub,
         requireModerator,
@@ -172,6 +176,9 @@ function createApp(dependencies) {
                 originGuard,
                 createPostsRouter(postRepository, authRepository)
             );
+        }
+        if (feedRepository) {
+            app.use("/api/feed", createFeedRouter(feedRepository, authRepository));
         }
         if (profileRepository) {
             app.use(

@@ -38,6 +38,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - Preferencias: los IDs de la encuesta se guardan como etiquetas de LFG (`GENRE_LABELS`, `PLATFORM_LABELS`, `AVAILABILITY_LABELS`). Si una lista no tiene ninguna etiqueta conocida, `GET` devuelve `null` y la encuesta se vuelve a mostrar.
 
 - 2026-12-06: las imágenes subidas viven en `apps/backend/uploads/` (resuelto como `../uploads` desde `src/app.js`). Antes `../../uploads` apuntaba a `apps/uploads`, fuera del backend. La carpeta está en `.gitignore`.
+- 2026-12-06 feed: fuentes = seguidos + comunidades propias + comunidades públicas. Sin follows ni comunidades: posts de preferencias de la encuesta y, si no hay coincidencias, públicos generales. Orden cronológico (`created_at`, `id_post`) para ser determinista. Cursor opaco `<ISO>|<uuid>`. Privacidad con `buildVisibleAccountFilter`, bloqueos con `buildNotBlockedFilter`.
 - 2026-12-06: la ventana de edición se ancla en `updated_at` porque `trg_post_updated_at` solo se dispara en `UPDATE` (en creación queda `NULL`). Las imágenes se reemplazan en una transacción (`deleteMany` + `create`); el repositorio acepta rutas ya guardadas (incluida la `image_url` legacy) además del patrón del post.
 
 ## Errores a evitar
@@ -48,6 +49,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - Un `update` o `delete` sin registro lanza `P2025`; el código de unicidad es `P2002` (no `23505`). `authRouter` usa `P2002`.
 - En `PATCH /api/posts/:postId` la ruta no valida el uuid de cada imagen: el repositorio acepta las rutas ya guardadas (incluida `image_url` legacy). Si validas solo el patrón en la ruta, rechazas imágenes legacy al reeditar.
 - `count()` devuelve número, no texto: `COUNT` de `pg` era string.
+- `Videogames.genre` y `platform` están en inglés ("Tactical Shooter", "Xbox Series X|S"), no con las etiquetas de la encuesta. El mapeo vive en `feedRepository.js`; actualízalo si cambia el catálogo.
 - `new Date(birthDate)` para `birth_date`; las rutas esperan `YYYY-MM-DD`, así que el repositorio lo convierte.
 - `POST /api/videogames/:id/posts` toma `userId` del cuerpo y, sin él, escribe como el usuario demo. Es comportamiento previo; no lo cambies sin decidirlo.
 - `.env` local usa `DATABASE_URL` con `letsplay_admin`. Con `letsplay_guest` no se puede leer `User` ni `ActiveSessions`. No versionar la contraseña.
@@ -55,8 +57,8 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - Un servidor de `:3001` iniciado antes de los cambios sigue con código viejo: reiniciarlo.
 
 ## Próximos pasos
-- Pendiente de aplicar la migración `database/migrations/addPrivateAccountsAndFollowRequests.sql` a la DB de desarrollo tras respaldo y coordinación. Se probó en DB temporal.
-- Notificaciones y cambios al feed siguen fuera del alcance. CU-31/32 (mute) también.
+- Feed de inicio (2026-12-06, sin commit, rama `feat/feed-main-page`): `GET /api/feed?limit&cursor` con sesión. Archivos: `routes/feedRouter.js`, `repositories/feedRepository.js`. Suite: 373/373. Falta endpoint para unirse a comunidades; el botón "Unirse" del frontend está deshabilitado.
+- Notificaciones y CU-31/32 (mute) siguen fuera del alcance.
 - `POST /api/reports` aún toma `reporterId` del cuerpo; debe usar la sesión.
 - Mensajería: el hub vive en un solo proceso (sin Redis ni broker). Una sesión revocada mantiene el socket abierto hasta cerrarse. Los eventos emitidos mientras el cliente está desconectado no se reenvían; el cliente solo se entera al recargar la página o con el siguiente evento.
 - Alinear las etiquetas de horario de la encuesta con las de LFG (`Afternoons (16:00-19:00)` y similares) antes de producción.
