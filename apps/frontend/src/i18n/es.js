@@ -81,6 +81,16 @@ const es = {
       profile: "Perfil",
     },
   },
+  feed: {
+    title: "Inicio",
+    loading: "Cargando publicaciones...",
+    loadingMore: "Cargando más publicaciones...",
+    loadError: "No pudimos cargar tu inicio. Inténtalo de nuevo.",
+    retry: "Reintentar",
+    empty: "Aún no hay publicaciones para ti. Sigue a personas o únete a comunidades para verlas aquí.",
+    end: "Has llegado al final de tu inicio.",
+    joinCommunity: "Unirse",
+  },
   exploreGames: {
     title: "Explorar juegos",
     subtitle: "Catálogo oficial de videojuegos aprobados. Entra a su página pública o agrégalos a tu biblioteca.",

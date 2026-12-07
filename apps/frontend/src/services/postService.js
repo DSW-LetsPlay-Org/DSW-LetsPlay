@@ -13,10 +13,31 @@ const RETRYABLE_STATUS = 500;
  * @param {number} status - HTTP status code.
  * @returns {Error} Error with a status property.
  */
-function createHttpError(message, status) {
+export function createHttpError(message, status) {
     const error = new Error(message);
     error.status = status;
     return error;
+}
+
+/**
+ * Formats an ISO timestamp into a localized date and time string.
+ *
+ * @param {string|null|undefined} isoDate - Timestamp returned by the API.
+ * @param {string} language - Active UI language code.
+ * @returns {string} Localized date, or an empty string when invalid.
+ */
+export function formatPostDate(isoDate, language) {
+    if (!isoDate) {
+        return "";
+    }
+    const parsed = new Date(isoDate);
+    if (Number.isNaN(parsed.getTime())) {
+        return "";
+    }
+    return new Intl.DateTimeFormat(language, {
+        dateStyle: "medium",
+        timeStyle: "short",
+    }).format(parsed);
 }
 
 /**
