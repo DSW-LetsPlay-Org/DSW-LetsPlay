@@ -150,8 +150,16 @@
     font-size: 0.8125rem;
     font-weight: 700;
     white-space: nowrap;
-    cursor: not-allowed;
-    opacity: 0.85;
+    cursor: pointer;
+}
+
+.app-create-post-button:hover {
+    background: var(--lp-primary-hover);
+}
+
+.app-create-post-button:focus-visible {
+    outline: 2px solid var(--lp-primary);
+    outline-offset: 2px;
 }
 
 .app-notif-button {

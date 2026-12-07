@@ -11,6 +11,8 @@ const { createFollowsRouter } = require("./routes/followsRouter");
 const { createBlocksRouter } = require("./routes/blocksRouter");
 const { createPrivacyRouter } = require("./routes/privacyRouter");
 const { createMessagesRouter } = require("./routes/messagesRouter");
+const { createPostsRouter } = require("./routes/postsRouter");
+const { createProfileRouter } = require("./routes/profileRouter");
 const { createRequireModerator, createOriginGuard } = require("./auth/authMiddleware");
 
 const DEFAULT_ALLOWED_ORIGIN = "http://localhost:5173";
@@ -43,6 +45,8 @@ function resolveRepositories(dependencies) {
             followsRepository: dependencies.followsRepository,
             blocksRepository: dependencies.blocksRepository,
             messagesRepository: dependencies.messagesRepository,
+            postRepository: dependencies.postRepository,
+            profileRepository: dependencies.profileRepository,
             messageHub: dependencies.messageHub,
             requireModerator: dependencies.requireModerator,
             uploadDir: dependencies.uploadDir
@@ -59,6 +63,8 @@ function resolveRepositories(dependencies) {
         followsRepository: undefined,
         blocksRepository: undefined,
         messagesRepository: undefined,
+        postRepository: undefined,
+        profileRepository: undefined,
         messageHub: undefined,
         requireModerator: undefined,
         uploadDir: undefined
@@ -83,6 +89,8 @@ function createApp(dependencies) {
         followsRepository,
         blocksRepository,
         messagesRepository,
+        postRepository,
+        profileRepository,
         messageHub,
         requireModerator,
         uploadDir
@@ -113,16 +121,23 @@ function createApp(dependencies) {
 
     app.use(
         "/api/videogames",
-        createVideogamesRouter(videogameRepository, authRepository)
+        createVideogamesRouter(videogameRepository, authRepository, reportRepository)
     );
 
     if (commentRepository) {
-        app.use("/api/posts", createCommentsRouter(commentRepository, authRepository));
+        app.use(
+            "/api/posts",
+            createCommentsRouter(commentRepository, authRepository, reportRepository)
+        );
     }
 
     if (authRepository) {
         const originGuard = createOriginGuard(allowedOrigin);
-        app.use("/api/auth", originGuard, createAuthRouter(authRepository, { secureCookies }));
+        app.use(
+            "/api/auth",
+            originGuard,
+            createAuthRouter(authRepository, { secureCookies, reportRepository })
+        );
         app.use(
             "/api/me/gamer-preferences",
             originGuard,
@@ -151,18 +166,41 @@ function createApp(dependencies) {
                 createMessagesRouter(authRepository, messagesRepository, messageHub)
             );
         }
+        if (postRepository) {
+            app.use(
+                "/api/posts",
+                originGuard,
+                createPostsRouter(postRepository, authRepository)
+            );
+        }
+        if (profileRepository) {
+            app.use(
+                "/api/me/profile",
+                originGuard,
+                createProfileRouter(authRepository, profileRepository, reportRepository)
+            );
+        }
     }
 
     if (reportRepository) {
         const resolvedRequireModerator = requireModerator || createRequireModerator(authRepository);
-        app.use("/api/reports", createReportsRouter(reportRepository, resolvedRequireModerator));
+        const reportsRouter = createReportsRouter(
+            reportRepository,
+            resolvedRequireModerator,
+            authRepository
+        );
+        if (authRepository) {
+            app.use("/api/reports", createOriginGuard(allowedOrigin), reportsRouter);
+        } else {
+            app.use("/api/reports", reportsRouter);
+        }
     }
 
     if (lfgRepository) {
-        app.use("/api/lfg", createLfgRouter(lfgRepository, authRepository));
+        app.use("/api/lfg", createLfgRouter(lfgRepository, authRepository, reportRepository));
     }
 
-    app.use("/api/uploads", createUploadsRouter({ uploadDir: resolvedUploadDir }));
+    app.use("/api/uploads", createUploadsRouter({ uploadDir: resolvedUploadDir, authRepository }));
     app.use("/uploads", express.static(resolvedUploadDir, {
         setHeaders: (res) => {
             res.setHeader("X-Content-Type-Options", "nosniff");

@@ -7,8 +7,11 @@ import LfgSearch from "./pages/LfgSearch.jsx";
 import UserProfile from "./pages/UserProfile.jsx";
 import Messages from "./pages/Messages.jsx";
 import ModerationPanel from "./pages/ModerationPanel.jsx";
+import CreatePostModal from "./components/CreatePostModal/CreatePostModal.jsx";
+import UserAvatar from "./components/UserAvatar/UserAvatar.jsx";
 import LoginForm from "./components/LoginForm.jsx";
 import RegisterForm from "./components/RegisterForm.jsx";
+import RecoveryForm from "./components/RecoveryForm.jsx";
 import { fetchCurrentUser, logout } from "./services/authService.js";
 import ProfileForm from "./ProfileForm.jsx";
 import WelcomeSurvey from "./WelcomeSurvey.jsx";
@@ -120,6 +123,7 @@ function App() {
     const [selectedGameId, setSelectedGameId] = useState(null);
     const [messagePeerId, setMessagePeerId] = useState(null);
     const [lfgPreselectedGameId, setLfgPreselectedGameId] = useState("");
+    const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [libraryGames, setLibraryGames] = useState(loadLibraryGames);
     const translate = useTranslation(language);
@@ -219,6 +223,11 @@ function App() {
         setSelectedUserId(null);
     }
 
+    function handlePostCreated() {
+        setIsCreatePostOpen(false);
+        handleSelectView(VIEWS.PROFILE);
+    }
+
     const handleOpenUserProfile = useCallback((userId) => {
         if (typeof userId !== "string" || userId.trim() === "") {
             return;
@@ -300,12 +309,19 @@ function App() {
     function renderUserBar() {
         return (
             <div className="app-user-bar">
-                <div className="app-user-info">
-                    <span className="app-user-avatar" aria-hidden="true">
-                        {currentUser.username.charAt(0)}
-                    </span>
+                <button
+                    type="button"
+                    className="app-user-info"
+                    aria-label={translate("header.profileButton")}
+                    onClick={() => handleSelectView(VIEWS.PROFILE)}
+                >
+                    <UserAvatar
+                        name={currentUser.displayName || currentUser.username}
+                        photoUrl={currentUser.avatarUrl}
+                        className="app-user-avatar"
+                    />
                     <span className="app-user-name">@{currentUser.username}</span>
-                </div>
+                </button>
                 <button
                     type="button"
                     className="app-logout-button"
@@ -332,6 +348,12 @@ function App() {
                         translate={translate}
                         onNavigate={setAuthView}
                         onLoginSuccess={handleLoginSuccess}
+                    />
+                )}
+                {authView === "recovery" && (
+                    <RecoveryForm
+                        translate={translate}
+                        onNavigate={setAuthView}
                     />
                 )}
             </div>
@@ -386,6 +408,15 @@ function App() {
                     language={language}
                     currentUserId={currentUser.id}
                     onOpenUserProfile={handleOpenUserProfile}
+                    onProfileUpdated={(updatedProfile) => {
+                        setCurrentUser((prev) => (prev
+                            ? {
+                                ...prev,
+                                displayName: updatedProfile.visibleName,
+                                avatarUrl: updatedProfile.avatarUrl,
+                            }
+                            : prev));
+                    }}
                     onSessionExpired={handleSessionExpired}
                 />
             );
@@ -419,6 +450,7 @@ function App() {
                 <GameDetail
                     gameId={selectedGameId}
                     language={language}
+                    currentUser={currentUser}
                     onBack={() => setSelectedGameId(null)}
                     isInLibrary={libraryGameIds.has(selectedGameId)}
                     onToggleLibrary={handleToggleLibraryGame}
@@ -524,8 +556,7 @@ function App() {
                     <button
                         type="button"
                         className="app-create-post-button"
-                        disabled
-                        title={translate("common.comingSoon")}
+                        onClick={() => setIsCreatePostOpen(true)}
                     >
                         {translate("header.createPost")}
                     </button>
@@ -541,16 +572,6 @@ function App() {
                             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                             <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                         </svg>
-                    </button>
-
-                    <button
-                        type="button"
-                        className={`app-profile-avatar${activeView === VIEWS.PROFILE ? " app-profile-avatar--active" : ""}`}
-                        aria-label={translate("header.profileButton")}
-                        aria-current={activeView === VIEWS.PROFILE ? "page" : undefined}
-                        onClick={() => handleSelectView(VIEWS.PROFILE)}
-                    >
-                        LP
                     </button>
                 </div>
             </header>
@@ -638,6 +659,14 @@ function App() {
                     {renderWorkspaceContent()}
                 </main>
             </div>
+
+            <CreatePostModal
+                isOpen={isCreatePostOpen}
+                language={language}
+                user={currentUser}
+                onClose={() => setIsCreatePostOpen(false)}
+                onCreated={handlePostCreated}
+            />
         </div>
     );
 }

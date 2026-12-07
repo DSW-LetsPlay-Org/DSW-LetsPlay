@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import PostComments from "../components/PostComments/PostComments.jsx";
 import ReportModal from "../components/ReportModal/ReportModal.jsx";
+import UserAvatar from "../components/UserAvatar/UserAvatar.jsx";
 import { useTranslation } from "../hooks/useTranslation.js";
 import { REPORT_CONTENT_TYPES } from "../services/reportService.js";
 import {
@@ -107,10 +108,12 @@ function GamePill({ label }) {
  * associated with the current videogame.
  *
  * @param {Object} props - Component props.
+ * @param {Object} props.currentUser - Signed-in account used for the composer avatar.
  * @returns {JSX.Element} The rendered post composer card.
  */
 function GamePostComposer({
     gameName,
+    currentUser,
     translate,
     textareaRef,
     content,
@@ -181,9 +184,11 @@ function GamePostComposer({
             aria-label={translate("gameDetail.composer.formLabel", { name: gameName })}
         >
             <div className="game-detail-composer-top">
-                <div className="game-detail-post-avatar" aria-hidden="true">
-                    LP
-                </div>
+                <UserAvatar
+                    name={currentUser.displayName || currentUser.username}
+                    photoUrl={currentUser.avatarUrl}
+                    className="game-detail-post-avatar"
+                />
                 <div className="game-detail-composer-body">
                     <h2 className="game-detail-composer-title">
                         {translate("gameDetail.composer.title", { name: gameName })}
@@ -403,9 +408,11 @@ function GamePostCard({
         <article className="game-detail-post-card">
             <header className="game-detail-post-header">
                 <div className="game-detail-post-author-row">
-                    <div className="game-detail-post-avatar" aria-hidden="true">
-                        {getGameInitials(authorDisplayName)}
-                    </div>
+                    <UserAvatar
+                        name={authorDisplayName}
+                        photoUrl={post.author_profile_photo_url}
+                        className="game-detail-post-avatar"
+                    />
                     <div className="game-detail-post-author-meta">
                         <span className="game-detail-post-author-name">{authorDisplayName}</span>
                         <span className="game-detail-post-meta-line">
@@ -568,6 +575,7 @@ function GamePostCard({
  * @param {Object} props - Component props.
  * @param {string} props.gameId - UUID of the videogame to display.
  * @param {string} props.language - Active UI language code.
+ * @param {Object} props.currentUser - Signed-in account used for the composer avatar.
  * @param {Function} props.onBack - Callback invoked when returning to the catalog.
  * @param {boolean} [props.isInLibrary] - Whether this videogame is in the local library.
  * @param {Function} [props.onToggleLibrary] - Callback to toggle this videogame in the local library.
@@ -577,6 +585,7 @@ function GamePostCard({
 function GameDetail({
     gameId,
     language,
+    currentUser,
     onBack,
     isInLibrary = false,
     onToggleLibrary,
@@ -848,7 +857,10 @@ function GameDetail({
             setIsPostSpoiler(false);
         } catch (error) {
             if (error?.name !== "AbortError") {
-                setPostSubmitError(translate("gameDetail.composer.submitError"));
+                const message = error?.errorKey === "inappropriateContent"
+                    ? translate("moderation.inappropriateContentError")
+                    : translate("gameDetail.composer.submitError");
+                setPostSubmitError(message);
             }
         } finally {
             if (createPostControllerRef.current === controller) {
@@ -1027,6 +1039,7 @@ function GameDetail({
                             >
                                 <GamePostComposer
                                     gameName={videogame.name}
+                                    currentUser={currentUser}
                                     translate={translate}
                                     textareaRef={composerTextareaRef}
                                     content={postContent}

@@ -39,14 +39,48 @@ const REPORT_LIST_SELECT = {
     User_Report_id_reviewed_byToUser: { select: { username: true, display_name: true } }
 };
 
+const REPORTED_USER_SELECT = {
+    id_user: true,
+    username: true,
+    display_name: true,
+    description: true,
+    account_status: true
+};
+
+function resolveUserReportContent(user) {
+    if (!user) {
+        return {
+            content_author: null,
+            reported_content_preview: null,
+            reported_content_status: null
+        };
+    }
+
+    const trimmedDescription = typeof user.description === "string"
+        ? user.description.trim()
+        : "";
+
+    return {
+        content_author: user.display_name
+            ? `${user.display_name} (@${user.username})`
+            : `@${user.username}`,
+        reported_content_preview: trimmedDescription || `@${user.username}`,
+        reported_content_status: user.account_status
+    };
+}
+
 /**
  * Resolves the reported content preview and status for a report, following the
  * content type. LFG posts share the POST content type.
  *
  * @param {{ content_type: string, id_reported_content: string }} report - Report row.
- * @param {{ posts: Map, lfgPosts: Map, comments: Map }} contentById - Reported content indexed by id.
- * @returns {{ reported_content_preview: string|null, reported_content_status: string|null }}
- * Preview text and status of the reported content.
+ * @param {{ posts: Map, lfgPosts: Map, comments: Map, users?: Map }} contentById -
+ * Reported content indexed by id.
+ * @returns {{
+ *   content_author?: string|null,
+ *   reported_content_preview: string|null,
+ *   reported_content_status: string|null
+ * }} Preview text, status, and optional author of the reported content.
  */
 function resolveReportedContent(report, contentById) {
     if (report.content_type === "POST") {
@@ -64,6 +98,10 @@ function resolveReportedContent(report, contentById) {
             reported_content_preview: comment?.content ?? null,
             reported_content_status: comment ? "ACTIVE" : null
         };
+    }
+
+    if (report.content_type === "USER") {
+        return resolveUserReportContent(contentById.users?.get(report.id_reported_content));
     }
 
     return { reported_content_preview: null, reported_content_status: null };
@@ -102,10 +140,18 @@ function createReportRepository(prisma) {
         });
     }
 
+    function findActiveUser(id) {
+        return prisma.user.findFirst({
+            where: { id_user: id, account_status: "ACTIVE" },
+            select: { id_user: true }
+        });
+    }
+
     const CONTENT_EXISTENCE_CHECKS = {
         // LFG posts share the "POST" report content type so they can be reported without altering the DB enum.
         POST: [findActivePost, findOpenLfgPost],
-        COMMENT: [findComment]
+        COMMENT: [findComment],
+        USER: [findActiveUser]
     };
 
     async function contentExists(contentType, reportedContentId) {
@@ -123,8 +169,9 @@ function createReportRepository(prisma) {
             .filter((report) => report.content_type === type)
             .map((report) => report.id_reported_content);
         const postIds = idsOfType("POST");
+        const userIds = idsOfType("USER");
 
-        const [posts, lfgPosts, comments] = await Promise.all([
+        const [posts, lfgPosts, comments, users] = await Promise.all([
             prisma.post.findMany({
                 where: { id_post: { in: postIds } },
                 select: { id_post: true, content: true, status: true }
@@ -136,13 +183,20 @@ function createReportRepository(prisma) {
             prisma.comment.findMany({
                 where: { id_comment: { in: idsOfType("COMMENT") } },
                 select: { id_comment: true, content: true }
-            })
+            }),
+            userIds.length > 0
+                ? prisma.user.findMany({
+                    where: { id_user: { in: userIds } },
+                    select: REPORTED_USER_SELECT
+                })
+                : Promise.resolve([])
         ]);
 
         return {
             posts: new Map(posts.map((post) => [post.id_post, post])),
             lfgPosts: new Map(lfgPosts.map((lfgPost) => [lfgPost.id_lfg, lfgPost])),
-            comments: new Map(comments.map((comment) => [comment.id_comment, comment]))
+            comments: new Map(comments.map((comment) => [comment.id_comment, comment])),
+            users: new Map(users.map((user) => [user.id_user, user]))
         };
     }
 
@@ -164,7 +218,7 @@ function createReportRepository(prisma) {
     }
 
     /**
-     * Creates a pending report after verifying referenced post, LFG post, or comment existence.
+     * Creates a pending report after verifying referenced post, LFG post, comment, or active user.
      *
      * @param {{
      *   reporterId?: string,

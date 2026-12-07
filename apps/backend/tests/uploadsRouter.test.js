@@ -40,10 +40,11 @@ function createMockVideogameRepository() {
     };
 }
 
-async function withServer(callback) {
+async function withServer(callback, authRepository) {
     const uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), "letsplay-uploads-"));
     const app = createApp({
         videogameRepository: createMockVideogameRepository(),
+        authRepository,
         uploadDir
     });
     const server = await new Promise((resolve) => {
@@ -170,5 +171,67 @@ describe("uploadsRouter", () => {
             assert.equal(response.status, 400);
             assert.deepEqual(body, { error: "Image file is required" });
         });
+    });
+});
+
+describe("post images upload", () => {
+    const SAMPLE_POST_ID = "44444444-4444-4444-8444-444444444444";
+    const VALID_SESSION_REPOSITORY = {
+        async findActiveSessionUser() {
+            return { id_user: "22222222-2222-4222-8222-222222222222" };
+        }
+    };
+
+    it("should name the file with the post id, UTC instant and extension when uploading", async () => {
+        await withServer(async (baseUrl, uploadDir) => {
+            const response = await fetch(`${baseUrl}/api/uploads/posts/${SAMPLE_POST_ID}/image`, {
+                method: "POST",
+                headers: {
+                    Cookie: "letsplay_session=valid-token",
+                    "Content-Type": "image/png"
+                },
+                body: PNG_BYTES
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 201);
+
+            const savedFiles = fs.readdirSync(path.join(uploadDir, "posts"));
+            assert.equal(savedFiles.length, 1);
+            assert.match(savedFiles[0], new RegExp(`^${SAMPLE_POST_ID}-\\d{8}T\\d{9}Z-[0-9a-f]{8}\\.png$`));
+            assert.equal(body.imageUrl, `/uploads/posts/${savedFiles[0]}`);
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should require a session when uploading a post image", async () => {
+        await withServer(async (baseUrl) => {
+            const response = await fetch(`${baseUrl}/api/uploads/posts/${SAMPLE_POST_ID}/image`, {
+                method: "POST",
+                headers: { "Content-Type": "image/png" },
+                body: PNG_BYTES
+            });
+            assert.equal(response.status, 401);
+        }, {
+            async findActiveSessionUser() {
+                return null;
+            }
+        });
+    });
+
+    it("should reject an invalid post id when uploading a post image", async () => {
+        await withServer(async (baseUrl) => {
+            const response = await fetch(`${baseUrl}/api/uploads/posts/not-a-uuid/image`, {
+                method: "POST",
+                headers: {
+                    Cookie: "letsplay_session=valid-token",
+                    "Content-Type": "image/png"
+                },
+                body: PNG_BYTES
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 400);
+            assert.deepEqual(body, { error: "Invalid post id" });
+        }, VALID_SESSION_REPOSITORY);
     });
 });

@@ -40,7 +40,7 @@ model Comment {
   content    String
   is_spoiler Boolean  @default(false)
   created_at DateTime @default(now()) @db.Timestamptz(6)
-  Post       Post     @relation(fields: [id_post], references: [id_post], onDelete: NoAction, onUpdate: NoAction)
+  Post       Post     @relation(fields: [id_post], references: [id_post], onDelete: Cascade, onUpdate: NoAction)
   User       User     @relation(fields: [id_user], references: [id_user], onDelete: NoAction, onUpdate: NoAction)
 }
 
@@ -210,7 +210,7 @@ model Poll {
   closes_at  DateTime?    @db.Timestamptz(6)
   status     poll_status
   created_at DateTime     @default(now()) @db.Timestamptz(6)
-  Post       Post         @relation(fields: [id_post], references: [id_post], onDelete: NoAction, onUpdate: NoAction)
+  Post       Post         @relation(fields: [id_post], references: [id_post], onDelete: Cascade, onUpdate: NoAction)
   PollOption PollOption[]
   PollVote   PollVote[]
 }
@@ -222,7 +222,7 @@ model PollOption {
   id_poll   String     @db.Uuid
   text      String     @db.VarChar(100)
   position  Int
-  Poll      Poll       @relation(fields: [id_poll], references: [id_poll], onDelete: NoAction, onUpdate: NoAction)
+  Poll      Poll       @relation(fields: [id_poll], references: [id_poll], onDelete: Cascade, onUpdate: NoAction)
   PollVote  PollVote[]
 
   @@unique([id_poll, position], map: "uq_poll_option_position")
@@ -236,7 +236,7 @@ model PollVote {
   id_user    String     @db.Uuid
   voted_at   DateTime   @default(now()) @db.Timestamptz(6)
   PollOption PollOption @relation(fields: [id_option], references: [id_option], onDelete: NoAction, onUpdate: NoAction)
-  Poll       Poll       @relation(fields: [id_poll], references: [id_poll], onDelete: NoAction, onUpdate: NoAction)
+  Poll       Poll       @relation(fields: [id_poll], references: [id_poll], onDelete: Cascade, onUpdate: NoAction)
   User       User       @relation(fields: [id_user], references: [id_user], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([id_poll, id_user], map: "uq_poll_vote_user")
@@ -247,7 +247,7 @@ model PollVote {
 model Post {
   id_post             String               @id @db.Uuid
   id_user             String               @db.Uuid
-  id_videogame        String               @db.Uuid
+  id_videogame        String?              @db.Uuid
   id_community        String?              @db.Uuid
   content             String?
   image_url           String?              @db.VarChar(500)
@@ -257,11 +257,23 @@ model Post {
   status              post_status
   Comment             Comment[]
   Poll                Poll?
+  PostImages          PostImages[]
   Communities         Communities?         @relation(fields: [id_community], references: [id_community], onDelete: NoAction, onUpdate: NoAction)
   CommunityVideogames CommunityVideogames? @relation(fields: [id_community, id_videogame], references: [id_community, id_videogame], onDelete: NoAction, onUpdate: NoAction)
-  User                User                 @relation(fields: [id_user], references: [id_user], onDelete: NoAction, onUpdate: NoAction)
-  Videogames          Videogames           @relation(fields: [id_videogame], references: [id_videogame], onDelete: NoAction, onUpdate: NoAction)
+  User                User                 @relation(fields: [id_user], references: [id_user], onDelete: Cascade, onUpdate: NoAction)
+  Videogames          Videogames?          @relation(fields: [id_videogame], references: [id_videogame], onDelete: NoAction, onUpdate: NoAction)
   Reaction            Reaction[]
+}
+
+model PostImages {
+  id_image   String   @id @db.Uuid
+  id_post    String   @db.Uuid
+  image_url  String   @db.VarChar(500)
+  position   Int      @db.SmallInt
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  Post       Post     @relation(fields: [id_post], references: [id_post], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([id_post, position], map: "uq_post_images_position")
 }
 
 /// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
@@ -269,7 +281,7 @@ model Reaction {
   id_user    String   @db.Uuid
   id_post    String   @db.Uuid
   reacted_at DateTime @default(now()) @db.Timestamptz(6)
-  Post       Post     @relation(fields: [id_post], references: [id_post], onDelete: NoAction, onUpdate: NoAction)
+  Post       Post     @relation(fields: [id_post], references: [id_post], onDelete: Cascade, onUpdate: NoAction)
   User       User     @relation(fields: [id_user], references: [id_user], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([id_user, id_post])

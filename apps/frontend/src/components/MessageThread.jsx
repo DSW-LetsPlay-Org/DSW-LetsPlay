@@ -24,6 +24,7 @@ import "./MessageThread.css";
  * @param {boolean} props.isBlocking - Whether a block request is in progress.
  * @param {string|null} props.blockErrorKey - Translation key of the last block error.
  * @param {() => void} props.onBlock - Blocks the peer of the open conversation.
+ * @param {(peer: Object) => void} [props.onReportPeer] - Opens the report modal for the peer.
  * @returns {JSX.Element} The rendered thread.
  */
 function MessageThread({
@@ -42,7 +43,8 @@ function MessageThread({
     onSubmit,
     isBlocking,
     blockErrorKey,
-    onBlock
+    onBlock,
+    onReportPeer
 }) {
     if (activePeerId === null) {
         return <p className="message-thread-state">{translate("messages.selectConversation")}</p>;
@@ -57,11 +59,13 @@ function MessageThread({
     return (
         <section className="message-thread">
             <MessageThreadHeader
+                key={thread.peer?.id_user ?? activePeerId}
                 peer={thread.peer}
                 isBlocking={isBlocking}
                 blockErrorKey={blockErrorKey}
                 translate={translate}
                 onBlock={onBlock}
+                onReport={() => onReportPeer?.(thread.peer)}
             />
             <MessageBubbleList
                 messages={thread.messages}

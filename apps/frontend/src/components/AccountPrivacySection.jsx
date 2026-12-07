@@ -3,18 +3,133 @@ import {
     fetchBlockedUsers,
     fetchFollowRequests,
     fetchPrivacy,
-    getProfileInitials,
     resolveFollowRequest,
     unblockUser,
     updatePrivacy
 } from "../services/followService.js";
+import UserAvatar from "./UserAvatar/UserAvatar.jsx";
 import "./AccountPrivacySection.css";
 
 const UNAUTHORIZED_STATUS = 401;
 const PAGE_SIZE = 50;
+const PRIVACY_NOTICE_PANEL_ID = "privacy-data-notice-panel";
+
+const PUBLIC_CONSEQUENCE_KEYS = [
+    "privacy.consequences.publicProfile",
+    "privacy.consequences.publicFollows",
+    "privacy.consequences.publicMessages"
+];
+
+const PRIVATE_CONSEQUENCE_KEYS = [
+    "privacy.consequences.privateProfile",
+    "privacy.consequences.privateFollows",
+    "privacy.consequences.privateMessages"
+];
+
+const NOTICE_ITEM_KEYS = [
+    "dataCollected",
+    "purpose",
+    "sessionCookies",
+    "messagesAndBlocks"
+];
 
 /**
- * Renders privacy controls, incoming follow requests, and blocked accounts.
+ * Renders the account visibility mode, status badge, consequences list, and toggle button.
+ *
+ * @param {Object} props - Component props.
+ * @param {boolean} props.isPrivate - Whether the account is currently private.
+ * @param {boolean} props.isUpdating - Whether a privacy update is in progress.
+ * @param {() => void} props.onToggle - Toggles the account privacy mode.
+ * @param {(key: string, values?: Object|null) => string} props.translate - Translation function.
+ * @returns {JSX.Element} Account visibility settings card.
+ */
+function PrivacyModeSection({ isPrivate, isUpdating, onToggle, translate }) {
+    const consequenceKeys = isPrivate ? PRIVATE_CONSEQUENCE_KEYS : PUBLIC_CONSEQUENCE_KEYS;
+    const badgeClass = isPrivate
+        ? "privacy-status-badge privacy-status-badge--private"
+        : "privacy-status-badge privacy-status-badge--public";
+
+    return (
+        <section className="privacy-settings-section">
+            <div className="privacy-account-header">
+                <h3>{translate("privacy.accountTitle")}</h3>
+                <span className={badgeClass}>
+                    {translate(isPrivate ? "privacy.statusPrivate" : "privacy.statusPublic")}
+                </span>
+            </div>
+            <p>
+                {translate(isPrivate
+                    ? "privacy.privateDescription"
+                    : "privacy.publicDescription")}
+            </p>
+            <ul
+                className="privacy-consequences-list"
+                aria-label={translate("privacy.consequences.listLabel")}
+            >
+                {consequenceKeys.map((key) => (
+                    <li key={key}>{translate(key)}</li>
+                ))}
+            </ul>
+            <button
+                type="button"
+                className="privacy-action"
+                disabled={isUpdating}
+                onClick={onToggle}
+            >
+                {translate(isPrivate ? "privacy.makePublic" : "privacy.makePrivate")}
+            </button>
+        </section>
+    );
+}
+
+/**
+ * Renders the collapsible privacy notice and data handling summary (NFR-PRI-002).
+ *
+ * @param {Object} props - Component props.
+ * @param {(key: string, values?: Object|null) => string} props.translate - Translation function.
+ * @returns {JSX.Element} Collapsible privacy notice section.
+ */
+function PrivacyNoticeSection({ translate }) {
+    const [isOpen, setIsOpen] = useState(false);
+
+    return (
+        <section
+            className="privacy-settings-section"
+            aria-labelledby="privacy-notice-title"
+        >
+            <div className="privacy-account-header">
+                <h3 id="privacy-notice-title">{translate("privacy.notice.title")}</h3>
+                <button
+                    type="button"
+                    className="privacy-action privacy-action--secondary privacy-notice-toggle"
+                    aria-expanded={isOpen}
+                    aria-controls={PRIVACY_NOTICE_PANEL_ID}
+                    onClick={() => setIsOpen((previous) => !previous)}
+                >
+                    {translate(isOpen ? "privacy.notice.hide" : "privacy.notice.show")}
+                </button>
+            </div>
+            <p>{translate("privacy.notice.summary")}</p>
+            <div
+                id={PRIVACY_NOTICE_PANEL_ID}
+                className="privacy-notice-panel"
+                hidden={!isOpen}
+            >
+                <dl className="privacy-notice-list">
+                    {NOTICE_ITEM_KEYS.map((itemKey) => (
+                        <div className="privacy-notice-item" key={itemKey}>
+                            <dt>{translate(`privacy.notice.items.${itemKey}.label`)}</dt>
+                            <dd>{translate(`privacy.notice.items.${itemKey}.detail`)}</dd>
+                        </div>
+                    ))}
+                </dl>
+            </div>
+        </section>
+    );
+}
+
+/**
+ * Renders privacy controls, incoming follow requests, blocked accounts, and the privacy notice.
  *
  * @param {Object} props - Component props.
  * @param {(key: string, values?: Object|null) => string} props.translate - Translation function.
@@ -38,6 +153,7 @@ function AccountPrivacySection({
     const [isLoadingMore, setIsLoadingMore] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [isUpdating, setIsUpdating] = useState(false);
+    const [statusKey, setStatusKey] = useState(null);
     const [errorKey, setErrorKey] = useState(null);
 
     useEffect(() => {
@@ -80,9 +196,11 @@ function AccountPrivacySection({
     async function handlePrivacyToggle() {
         setIsUpdating(true);
         setErrorKey(null);
+        setStatusKey(null);
         try {
             const saved = await updatePrivacy(!isPrivate);
             setIsPrivate(saved.isPrivate);
+            setStatusKey(saved.isPrivate ? "privacy.savedPrivate" : "privacy.savedPublic");
         } catch (error) {
             handleError(error);
         } finally {
@@ -93,12 +211,16 @@ function AccountPrivacySection({
     async function handleRequest(requesterId, action) {
         setIsUpdating(true);
         setErrorKey(null);
+        setStatusKey(null);
         try {
             await resolveFollowRequest(requesterId, action);
             setRequests((previous) => previous.filter((user) => user.id_user !== requesterId));
             setRequestTotal((previous) => Math.max(0, previous - 1));
             if (action === "accept") {
                 onRequestAccepted();
+                setStatusKey("privacy.requestAccepted");
+            } else {
+                setStatusKey("privacy.requestRejected");
             }
         } catch (error) {
             handleError(error);
@@ -110,11 +232,13 @@ function AccountPrivacySection({
     async function handleUnblock(userId) {
         setIsUpdating(true);
         setErrorKey(null);
+        setStatusKey(null);
         try {
             await unblockUser(userId);
             setBlockedUsers((previous) => previous.filter((user) => user.id_user !== userId));
             setBlockedTotal((previous) => Math.max(0, previous - 1));
             setConfirmUnblockId(null);
+            setStatusKey("privacy.userUnblocked");
         } catch (error) {
             handleError(error);
         } finally {
@@ -164,22 +288,23 @@ function AccountPrivacySection({
             <h2 id="privacy-settings-title" className="privacy-settings-title">
                 {translate("privacy.title")}
             </h2>
-            <section className="privacy-settings-section">
-                <h3>{translate("privacy.accountTitle")}</h3>
-                <p>
-                    {translate(isPrivate
-                        ? "privacy.privateDescription"
-                        : "privacy.publicDescription")}
-                </p>
-                <button
-                    type="button"
-                    className="privacy-action"
-                    disabled={isUpdating}
-                    onClick={handlePrivacyToggle}
-                >
-                    {translate(isPrivate ? "privacy.makePublic" : "privacy.makePrivate")}
-                </button>
-            </section>
+            <p
+                className="privacy-status"
+                role="status"
+                aria-live="polite"
+                hidden={statusKey === null}
+            >
+                {statusKey !== null ? translate(statusKey) : ""}
+            </p>
+            {errorKey !== null && (
+                <p className="privacy-error" role="alert">{translate(errorKey)}</p>
+            )}
+            <PrivacyModeSection
+                isPrivate={isPrivate}
+                isUpdating={isUpdating}
+                onToggle={handlePrivacyToggle}
+                translate={translate}
+            />
 
             <section className="privacy-settings-section">
                 <h3>{translate("privacy.requestsTitle", { count: requestTotal })}</h3>
@@ -194,9 +319,11 @@ function AccountPrivacySection({
                                     className="privacy-account-identity"
                                     onClick={() => onOpenUserProfile(user.id_user)}
                                 >
-                                    <span className="privacy-account-avatar" aria-hidden="true">
-                                        {getProfileInitials(user.display_name || user.username)}
-                                    </span>
+                                    <UserAvatar
+                                        name={user.display_name || user.username}
+                                        photoUrl={user.profile_photo_url}
+                                        className="privacy-account-avatar"
+                                    />
                                     <span>
                                         <strong>{user.display_name || user.username}</strong>
                                         <small>@{user.username}</small>
@@ -237,7 +364,7 @@ function AccountPrivacySection({
             </section>
 
             <section className="privacy-settings-section">
-                <h3>{translate("privacy.blockedTitle")}</h3>
+                <h3>{translate("privacy.blockedTitleWithCount", { count: blockedTotal })}</h3>
                 {blockedUsers.length === 0 ? (
                     <p>{translate("privacy.noBlockedUsers")}</p>
                 ) : (
@@ -245,9 +372,11 @@ function AccountPrivacySection({
                         {blockedUsers.map((user) => (
                             <div className="privacy-account-row" key={user.id_user}>
                                 <div className="privacy-account-identity">
-                                    <span className="privacy-account-avatar" aria-hidden="true">
-                                        {getProfileInitials(user.display_name || user.username)}
-                                    </span>
+                                    <UserAvatar
+                                        name={user.display_name || user.username}
+                                        photoUrl={user.profile_photo_url}
+                                        className="privacy-account-avatar"
+                                    />
                                     <span>
                                         <strong>{user.display_name || user.username}</strong>
                                         <small>@{user.username}</small>
@@ -299,9 +428,8 @@ function AccountPrivacySection({
                     </button>
                 )}
             </section>
-            {errorKey !== null && (
-                <p className="privacy-error" role="alert">{translate(errorKey)}</p>
-            )}
+
+            <PrivacyNoticeSection translate={translate} />
         </section>
     );
 }

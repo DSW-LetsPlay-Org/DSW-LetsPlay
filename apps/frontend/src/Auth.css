@@ -273,12 +273,23 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 2px 8px 2px 2px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.app-user-info:hover {
+  background-color: var(--lp-primary-tint, #f7eeee);
 }
 
 .app-user-avatar {
   width: 32px;
   height: 32px;
   border-radius: 50%;
+  overflow: hidden;
   background-color: var(--auth-color-primary);
   color: #ffffff;
   font-size: 0.875rem;
@@ -287,6 +298,7 @@
   align-items: center;
   justify-content: center;
   text-transform: uppercase;
+  flex-shrink: 0;
 }
 
 .app-user-name {

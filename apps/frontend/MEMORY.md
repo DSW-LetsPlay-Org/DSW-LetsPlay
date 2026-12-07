@@ -6,7 +6,7 @@ Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 - Follows públicos: commit `bcc8e43`. Privacidad y bloqueos (2026-11-27, sin commit): `AccountPrivacySection` en ProfileForm, solicitudes entrantes, toggler privado/público; `UserProfile` con bloquear/desbloquear junto a Follow. LFG, listas, perfil, posts y comentarios consultan estados remotos sin localStorage.
 - Los autores de tarjetas de convocatoria LFG abren perfil con el mismo botón de accesibilidad que los compañeros compatibles.
 - `npm run lint`, `npm run build` y paridad i18n limpios (518 claves por idioma).
-- Auth (fase 2, 2026-11-28): `LoginForm`, `RegisterForm` y `AuthBrand` llaman a `/api/auth/*` con cookie de sesión. La sesión se consulta al arrancar (`fetchCurrentUser`). Recuperación de contraseña retirada hasta el flujo por correo.
+- Auth (fase 2, 2026-11-28): `LoginForm`, `RegisterForm` y `AuthBrand` llaman a `/api/auth/*` con cookie de sesión. La sesión se consulta al arrancar (`fetchCurrentUser`). Recuperación de contraseña restaurada con `RecoveryForm`, enlace en `LoginForm`, i18n y soporte en `authService`.
 - Preferencias por cuenta: `welcomeSurveyService` usa `/api/me/gamer-preferences`. `WelcomeSurvey` sirve para bienvenida (`mode="onboarding"`) y edición (`mode="edit"`), y `components/GamerPreferencesSection` la abre desde `ProfileForm`.
 - Errores de la encuesta: `loadWelcomeSurvey` lanza error con `status`. 401 cierra sesión; otros fallos muestran reintento.
 - `App.jsx` (merge resuelto 2026-11-27): sin sesión → auth. Con sesión sin encuesta → `WelcomeSurvey`. Con encuesta completa → shell con `ExploreGames` por defecto. `/admin` también exige sesión y encuesta. Logout en el header del shell y del admin.
@@ -16,6 +16,10 @@ Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 - Componentes nuevos: `PostComments`, `ReportModal`, `ProfileFormPanels`, `SelectableChip`.
 - `videogameService` (incluye uploads), `commentService`, `reportService` y `lfgService` consumen `/api/*` por el proxy de Vite a `:3001`. `authService`, `profileService` y `welcomeSurveyService` siguen en localStorage.
 - `npm run lint` limpio el 2026-11-27.
+- Pendiente (2026-11-30): el dueño de la imagen se valida por el patrón de la URL, no consultando la sesión del upload. Los uploads que no se publican quedan huérfanos en `uploads/posts/`; falta limpieza.
+- Crear publicación (2026-11-30, sin commit): `.app-create-post-button` abre `components/CreatePostModal` en cualquier vista. Hasta 3 imágenes, spoiler y borrador de texto en `letsPlay.postDraft` (`services/postDraftService.js`). Al publicar navega al perfil, que lista las publicaciones con `components/ProfilePosts`. i18n: 568 claves por idioma.
+- Avatares de usuario (2026-12-06, sin commit): `components/UserAvatar` centraliza foto de perfil con iniciales de respaldo; se usa en header, perfil, follows, LFG, mensajes (bandeja y cabecera), posts, comentarios y compositores. Son decorativos (`aria-hidden`, `alt=""`). `getProfileInitials` vive en `UserAvatar.jsx`. i18n: 640 claves por idioma.
+- Pendiente: el borrador se guarda al cerrar, no en cada tecla. Las imágenes del borrador no se conservan.
 - Mensajería (2026-11-28, sin commit): vista `Messages` desde la barra lateral y desde "Enviar mensaje" del perfil y de LFG. Archivos: `pages/Messages.jsx`, `components/ConversationList`, `components/MessageThread`, `components/MessageComposer`, `hooks/useMessaging.js`, `hooks/useMessageSocket.js`, `services/messageService.js`, `data/messageRules.js`. `vite.config.js` añade el proxy `/ws`.
 - `npm run lint` y `npm run build` limpios; paridad i18n 540 claves por idioma.
 - Mensajes (2026-11-28, sin commit, layout): `.messages-page` ocupa el ancho del workspace con tope de 1280px. Escritorio: `.messages-layout` mide `calc(100svh - 240px)` para que el bloque quepa sin scroll. Entre 720 y 960px la barra lateral se apila: alto `min(72vh, 680px)`. Móvil: alto auto.

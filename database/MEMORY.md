@@ -3,8 +3,10 @@
 Memoria de PostgreSQL. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 
 ## Estado actual
-- 24 tablas con `FollowRequests` (2026-11-27) y `ActiveSessions` (token_hash, id_user, created_at, expires_at), ambas con FK a `User`.
+- 25 tablas con `PostImages` (2026-12-06), `FollowRequests` (2026-11-27) y `ActiveSessions` (token_hash, id_user, created_at, expires_at), ambas con FK a `User`.
 - Fase social (2026-11-27, schema/migración sin aplicar a DB compartida): `User.is_private DEFAULT false`, `FollowRequests` con PK dirigida y `idx_follow_requests_followed_requested_at`; `Follows` indexada por seguido.
+- `database/migrations/addPostImagesAndGeneralPosts.sql` (2026-11-30): `Post.id_videogame` pasa a opcional y crea `PostImages` (hasta 3 por post, FK con borrado en cascada). Aplicada a la DB de desarrollo el 2026-12-06.
+- `database/migrations/cascadePostDeletion.sql` (2026-12-06): borrar una cuenta elimina sus posts, y con ellos comentarios, reacciones, encuesta, opciones y votos. Aplicada a la DB de desarrollo.
 - `database/migrations/addPrivateAccountsAndFollowRequests.sql` mantiene cuentas existentes públicas y elimina follows únicamente entre cuentas previamente bloqueadas. Validada en DB PostgreSQL temporal; temporal eliminada.
 - `gender` admite `UNDEFINED`, `MALE`, `FEMALE`, `NON_BINARY` y `OTHER` (2026-11-28). `username` admite letras, números y guion bajo.
 - Base recreada con `init-db.sh` el 2026-11-28 (se aceptó perder datos de prueba). Semilla: 20 usuarios.
@@ -26,7 +28,7 @@ Memoria de PostgreSQL. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 línea
 - `CREATE DATABASE` va fuera de transacción.
 - `GRANT` y `REVOKE` solo afectan objetos existentes: `tables.sql` debe ir antes que `permissions.sql`.
 - Con Docker usa `-e POSTGRES_DB=postgres` antes de la imagen y `-d`. No existe `database/init.sql`.
-- No usar `init-db.sh` para esta migración; respaldar y aplicar el archivo una vez como `letsplay_admin`.
+- No usar `init-db.sh` para las migraciones; respaldar y aplicar el archivo una vez con `psql`. El dueño de las tablas es `postgres`, no `letsplay_admin`: usar `docker exec -i letsplay psql -U postgres -d letsplay -f ...`.
 
 ## Próximos pasos
 - Revisar índices de las FK.

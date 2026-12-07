@@ -24,7 +24,7 @@
 }
 
 .user-profile-card {
-    overflow: hidden;
+    overflow: visible;
     border: 1px solid var(--lp-border);
     border-radius: 16px;
     background: var(--lp-surface);
@@ -32,6 +32,7 @@
 
 .user-profile-cover {
     height: 160px;
+    border-radius: 16px 16px 0 0;
     background: linear-gradient(135deg, var(--lp-primary-tint), var(--lp-primary));
 }
 
@@ -50,6 +51,7 @@
     margin-top: -48px;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
     border: 4px solid var(--lp-surface);
     border-radius: 50%;
     background: var(--lp-primary-tint);
@@ -101,6 +103,74 @@
 .user-profile-cancel:disabled {
     cursor: not-allowed;
     opacity: 0.6;
+}
+
+.user-profile-menu-wrapper {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.user-profile-menu-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 14px;
+    border: 1px solid var(--lp-border);
+    border-radius: 999px;
+    background: var(--lp-surface);
+    color: var(--lp-text-secondary);
+    cursor: pointer;
+    font-family: var(--lp-font-body);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.user-profile-menu-trigger:hover {
+    background: var(--lp-primary-tint);
+    border-color: var(--lp-primary);
+    color: var(--lp-primary);
+}
+
+.user-profile-menu-trigger:focus-visible,
+.user-profile-menu-item:focus-visible {
+    outline: 2px solid var(--lp-primary);
+    outline-offset: 2px;
+}
+
+.user-profile-menu-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 20;
+    min-width: 180px;
+    padding: 6px;
+    border: 1px solid var(--lp-border);
+    border-radius: 12px;
+    background: var(--lp-surface);
+    box-shadow: 0 8px 24px rgba(20, 20, 20, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.user-profile-menu-item {
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--lp-text-primary);
+    font-family: var(--lp-font-body);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.user-profile-menu-item:hover {
+    background: var(--lp-primary-tint);
+    color: var(--lp-primary);
 }
 
 .user-profile-info {

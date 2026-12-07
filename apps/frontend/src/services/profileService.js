@@ -1,78 +1,79 @@
-import { APPROVED_VIDEOGAMES, createEmptyProfile } from "../data/profileFormData.js";
+import { createEmptyProfile } from "../data/profileFormData.js";
+import { uploadPostImage } from "./videogameService.js";
 
-const STORAGE_KEY = "letsPlay.userProfile";
+export const uploadProfileAvatar = uploadPostImage;
 
 /**
- * Validates that a parsed profile has the expected shape: text fields and a
- * list of selected videogames taken from the approved catalogue.
+ * Loads the signed-in user's profile from the backend API.
  *
- * @param {unknown} profile - The parsed profile to validate.
- * @returns {boolean} True when the profile can be used to seed the form.
+ * @param {Object} [options] - Optional fetch options.
+ * @param {AbortSignal} [options.signal] - Signal to cancel the request.
+ * @returns {Promise<Object>} The stored profile from the server.
  */
-function isValidProfile(profile) {
-  if (profile === null || typeof profile !== "object") {
-    return false;
-  }
-  const isTextField = (value) => typeof value === "string";
-  const approvedIds = APPROVED_VIDEOGAMES.map((videogame) => videogame.id);
-  const { visibleName, bio, avatarUrl, selectedVideogames } = profile;
-  return isTextField(visibleName)
-    && isTextField(bio)
-    && isTextField(avatarUrl)
-    && Array.isArray(selectedVideogames)
-    && selectedVideogames.every((videogameId) => approvedIds.includes(videogameId));
+export async function loadProfile(options = {}) {
+    const response = await fetch("/api/me/profile", {
+        credentials: "include",
+        signal: options.signal,
+    });
+
+    if (!response.ok) {
+        const error = new Error(`Failed to load profile (${response.status})`);
+        error.status = response.status;
+        throw error;
+    }
+
+    const data = await response.json();
+    return data.profile ?? createEmptyProfile();
 }
 
 /**
- * Loads the saved user profile from local storage.
- *
- * @returns {Promise<Object|null>} The stored profile, or null when there is
- * nothing saved or the stored data is corrupted.
- */
-export async function loadProfile() {
-  try {
-    const storedValue = window.localStorage.getItem(STORAGE_KEY);
-    if (storedValue === null) {
-      return null;
-    }
-    // Old or corrupted data must not block the form, so it is treated as absent.
-    const parsedValue = JSON.parse(storedValue);
-    if (!isValidProfile(parsedValue)) {
-      return null;
-    }
-    return parsedValue;
-  } catch {
-    // localStorage and JSON.parse failures degrade to "no saved profile".
-    return null;
-  }
-}
-
-/**
- * Saves the user profile in local storage.
+ * Saves the signed-in user's profile to the backend API.
  *
  * @param {Object} profile - The profile draft to persist.
- * @returns {Promise<boolean>} True when the profile was saved successfully.
+ * @returns {Promise<Object>} The persisted profile returned by the server.
  */
 export async function saveProfile(profile) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-    return true;
-  } catch {
-    // Storage can be full or blocked (private mode); the caller must show an error.
-    return false;
-  }
+    const response = await fetch("/api/me/profile", {
+        method: "PUT",
+        credentials: "include",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+            visibleName: profile.visibleName,
+            bio: profile.bio,
+            avatarUrl: profile.avatarUrl,
+            selectedVideogames: profile.selectedVideogames,
+        }),
+    });
+
+    if (!response.ok) {
+        let payload = null;
+        try {
+            payload = await response.json();
+        } catch {
+            // Non-JSON error body; fall back to status error.
+        }
+        const serverMessage = typeof payload?.error === "string" ? payload.error : "";
+        const error = new Error(serverMessage || `Failed to save profile (${response.status})`);
+        error.status = response.status;
+        error.errorKey = typeof payload?.errorKey === "string" ? payload.errorKey : "";
+        throw error;
+    }
+
+    const data = await response.json();
+    return data.profile;
 }
 
 /**
- * Builds an empty profile merged with a stored one, so missing fields from
- * older versions of the form still render correctly.
+ * Builds an empty profile merged with a stored one, so missing fields still render safely.
  *
  * @param {Object|null} storedProfile - The stored profile, or null.
  * @returns {Object} A complete profile draft.
  */
 export function mergeStoredProfile(storedProfile) {
-  if (storedProfile === null) {
-    return createEmptyProfile();
-  }
-  return { ...createEmptyProfile(), ...storedProfile };
+    if (!storedProfile) {
+        return createEmptyProfile();
+    }
+    return { ...createEmptyProfile(), ...storedProfile };
 }

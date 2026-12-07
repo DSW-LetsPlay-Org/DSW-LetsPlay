@@ -278,20 +278,3 @@ export async function fetchFollowedIds(userIds, options = {}) {
         pendingIds: new Set(Array.isArray(data.pendingIds) ? data.pendingIds : [])
     };
 }
-
-/**
- * Returns the initials shown in an avatar placeholder.
- *
- * @param {string} name - Display name or username.
- * @returns {string} One or two uppercase initials.
- */
-export function getProfileInitials(name) {
-    if (typeof name !== "string" || name.trim() === "") {
-        return "?";
-    }
-    const words = name.trim().split(/\s+/);
-    if (words.length === 1) {
-        return words[0].slice(0, 2).toUpperCase();
-    }
-    return `${words[0][0]}${words[1][0]}`.toUpperCase();
-}

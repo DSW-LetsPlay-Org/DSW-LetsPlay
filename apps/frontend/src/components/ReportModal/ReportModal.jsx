@@ -28,24 +28,35 @@ function formatExcerpt(text) {
 }
 
 /**
- * Reusable moderation report modal aligned with Figma (75:745).
+ * Resolves the localized preview header label for a reported item.
  *
- * @param {Object} props - Component props.
- * @param {boolean} props.isOpen - Whether the modal is visible.
- * @param {Object|null} props.target - Reported content metadata.
- * @param {"POST"|"COMMENT"} [props.target.contentType] - Kind of reported content.
- * @param {string|number} [props.target.reportedContentId] - Identifier of the reported item.
- * @param {string} [props.target.author] - Author display name or handle.
- * @param {string} [props.target.excerpt] - Content snippet shown in the preview box.
- * @param {string} props.language - Active UI language code ("es" | "en").
- * @param {Function} props.onClose - Callback invoked when the modal is dismissed.
- * @param {Function} [props.onSubmitted] - Optional callback invoked after successful submission.
- * @returns {JSX.Element|null} The rendered modal dialog or null when closed.
+ * @param {"POST"|"COMMENT"|"USER"} contentType - Kind of reported content.
+ * @param {string} author - Display name or handle of the author/user.
+ * @param {(key: string, values?: Object) => string} translate - Translation function.
+ * @returns {string} Localized preview header string.
  */
+function getPreviewHeader(contentType, author, translate) {
+    if (contentType === REPORT_CONTENT_TYPES.USER) {
+        return translate("report.previewUser", { author });
+    }
+    if (contentType === REPORT_CONTENT_TYPES.COMMENT) {
+        return translate("report.previewComment", { author });
+    }
+    return translate("report.previewPost", { author });
+}
+
 /**
  * Inner dialog body mounted only while open so form state resets cleanly per target.
  *
  * @param {Object} props - Component props.
+ * @param {Object} props.target - Reported content metadata.
+ * @param {"POST"|"COMMENT"|"USER"} [props.target.contentType] - Kind of reported content.
+ * @param {string|number} [props.target.reportedContentId] - Identifier of the reported item.
+ * @param {string} [props.target.author] - Author or user display name or handle.
+ * @param {string} [props.target.excerpt] - Content snippet or bio shown in the preview box.
+ * @param {string} props.language - Active UI language code ("es" | "en").
+ * @param {Function} props.onClose - Callback invoked when the modal is dismissed.
+ * @param {Function} [props.onSubmitted] - Optional callback invoked after successful submission.
  * @returns {JSX.Element} The rendered modal dialog.
  */
 function ReportModalContent({ target, language, onClose, onSubmitted }) {
@@ -140,9 +151,14 @@ function ReportModalContent({ target, language, onClose, onSubmitted }) {
         }
     }
 
-    const previewHeader = contentType === REPORT_CONTENT_TYPES.COMMENT
-        ? translate("report.previewComment", { author })
-        : translate("report.previewPost", { author });
+    const isUserReport = contentType === REPORT_CONTENT_TYPES.USER;
+    const modalTitle = isUserReport
+        ? translate("report.titleUser")
+        : translate("report.title");
+    const previewHeader = getPreviewHeader(contentType, author, translate);
+    const emptyPreviewText = isUserReport
+        ? translate("report.previewUserEmpty")
+        : translate("report.previewEmpty");
 
     return (
         <div
@@ -158,7 +174,7 @@ function ReportModalContent({ target, language, onClose, onSubmitted }) {
             >
                 <header className="report-modal-header">
                     <h2 id={titleId} className="report-modal-title">
-                        {translate("report.title")}
+                        {modalTitle}
                     </h2>
                     <button
                         type="button"
@@ -174,7 +190,7 @@ function ReportModalContent({ target, language, onClose, onSubmitted }) {
                 <div className="report-modal-preview">
                     <span className="report-modal-preview-meta">{previewHeader}</span>
                     <p className="report-modal-preview-excerpt">
-                        {excerpt ? `"${excerpt}"` : translate("report.previewEmpty")}
+                        {excerpt ? `"${excerpt}"` : emptyPreviewText}
                     </p>
                 </div>
 
@@ -277,10 +293,10 @@ function ReportModalContent({ target, language, onClose, onSubmitted }) {
  * @param {Object} props - Component props.
  * @param {boolean} props.isOpen - Whether the modal is visible.
  * @param {Object|null} props.target - Reported content metadata.
- * @param {"POST"|"COMMENT"} [props.target.contentType] - Kind of reported content.
+ * @param {"POST"|"COMMENT"|"USER"} [props.target.contentType] - Kind of reported content.
  * @param {string|number} [props.target.reportedContentId] - Identifier of the reported item.
- * @param {string} [props.target.author] - Author display name or handle.
- * @param {string} [props.target.excerpt] - Content snippet shown in the preview box.
+ * @param {string} [props.target.author] - Author or user display name or handle.
+ * @param {string} [props.target.excerpt] - Content snippet or bio shown in the preview box.
  * @param {string} props.language - Active UI language code ("es" | "en").
  * @param {Function} props.onClose - Callback invoked when the modal is dismissed.
  * @param {Function} [props.onSubmitted] - Optional callback invoked after successful submission.
