@@ -31,7 +31,7 @@ const POST_SELECT = {
     created_at: true,
     Videogames: { select: { name: true } },
     Communities: { select: { name: true } },
-    User: { select: { username: true, display_name: true } },
+    User: { select: { username: true, display_name: true, profile_photo_url: true } },
     _count: { select: { Reaction: true, Comment: true } }
 };
 
@@ -63,6 +63,7 @@ function mapPublicPost(post) {
         created_at: post.created_at,
         author_username: post.User.username,
         author_display_name: post.User.display_name,
+        author_profile_photo_url: post.User.profile_photo_url ?? null,
         reaction_count: post._count.Reaction,
         comment_count: post._count.Comment
     };

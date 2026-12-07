@@ -8,10 +8,10 @@ import {
     fetchBlockState,
     followUser,
     blockUser,
-    getProfileInitials,
     unfollowUser,
     unblockUser
 } from "../services/followService.js";
+import UserAvatar from "../components/UserAvatar/UserAvatar.jsx";
 import "./UserProfile.css";
 
 const UNAUTHORIZED_STATUS = 401;
@@ -53,7 +53,6 @@ function UserProfile({
     const [showUnfollowConfirm, setShowUnfollowConfirm] = useState(false);
     const [showBlockConfirm, setShowBlockConfirm] = useState(false);
     const [openList, setOpenList] = useState(null);
-    const [failedAvatarUrl, setFailedAvatarUrl] = useState("");
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [reportTarget, setReportTarget] = useState(null);
     const menuWrapperRef = useRef(null);
@@ -247,18 +246,11 @@ function UserProfile({
             <article className="user-profile-card">
                 <div className="user-profile-cover" aria-hidden="true" />
                 <div className="user-profile-heading">
-                    <div className="user-profile-avatar">
-                        {profile.profile_photo_url && failedAvatarUrl !== profile.profile_photo_url ? (
-                            <img
-                                src={profile.profile_photo_url}
-                                alt={displayName}
-                                className="user-profile-avatar-img"
-                                onError={() => setFailedAvatarUrl(profile.profile_photo_url)}
-                            />
-                        ) : (
-                            <span aria-hidden="true">{getProfileInitials(displayName)}</span>
-                        )}
-                    </div>
+                    <UserAvatar
+                        name={displayName}
+                        photoUrl={profile.profile_photo_url}
+                        className="user-profile-avatar"
+                    />
                     <div className="user-profile-actions">
                         {!isSelf && (
                             <button

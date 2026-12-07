@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getProfileInitials } from "../services/followService.js";
+import UserAvatar from "./UserAvatar/UserAvatar.jsx";
 import "./MessageThreadHeader.css";
 
 /**
@@ -66,9 +66,11 @@ function MessageThreadHeader({
 
     return (
         <header className="message-thread-header">
-            <span className="message-thread-avatar" aria-hidden="true">
-                {getProfileInitials(peerName)}
-            </span>
+            <UserAvatar
+                name={peerName}
+                photoUrl={peer.profile_photo_url}
+                className="message-thread-avatar"
+            />
             <div className="message-thread-identity">
                 <h2 className="message-thread-name">{peerName}</h2>
                 <p className="message-thread-handle">@{peer.username}</p>

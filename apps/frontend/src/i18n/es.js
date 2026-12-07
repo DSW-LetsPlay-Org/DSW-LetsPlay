@@ -20,7 +20,6 @@ const es = {
   createPost: {
     title: "Crear publicación",
     close: "Cerrar",
-    avatar: "LP",
     textLabel: "Texto de la publicación",
     placeholder: "¿Qué quieres compartir con la comunidad?",
     charCount: "{current}/{max} caracteres",

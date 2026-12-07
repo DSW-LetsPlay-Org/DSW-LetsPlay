@@ -9,6 +9,7 @@ import {
     isRetryablePostError,
     uploadPostImage,
 } from "../../services/postService.js";
+import UserAvatar from "../UserAvatar/UserAvatar.jsx";
 import "./CreatePostModal.css";
 
 const RETRY_ATTEMPTS = 2;
@@ -57,11 +58,12 @@ async function runWithRetry(operation) {
  *
  * @param {Object} props - Component props.
  * @param {string} props.language - Active UI language code.
+ * @param {Object} props.user - Signed-in account used for the composer avatar.
  * @param {Function} props.onClose - Callback invoked when the modal is dismissed.
  * @param {Function} props.onCreated - Callback invoked with the created post.
  * @returns {JSX.Element} The rendered modal dialog.
  */
-function CreatePostModalContent({ language, onClose, onCreated }) {
+function CreatePostModalContent({ language, user, onClose, onCreated }) {
     const translate = useTranslation(language);
     const titleId = useId();
     const contentId = useId();
@@ -243,9 +245,11 @@ function CreatePostModalContent({ language, onClose, onCreated }) {
 
                 <form className="create-post-form" onSubmit={handleSubmit}>
                     <div className="create-post-author">
-                        <span className="create-post-avatar" aria-hidden="true">
-                            {translate("createPost.avatar")}
-                        </span>
+                        <UserAvatar
+                            name={user.displayName || user.username}
+                            photoUrl={user.avatarUrl}
+                            className="create-post-avatar"
+                        />
                         <label htmlFor={contentId} className="create-post-sr-only">
                             {translate("createPost.textLabel")}
                         </label>
@@ -367,11 +371,12 @@ function CreatePostModalContent({ language, onClose, onCreated }) {
  * @param {Object} props - Component props.
  * @param {boolean} props.isOpen - Whether the modal is visible.
  * @param {string} props.language - Active UI language code.
+ * @param {Object} props.user - Signed-in account used for the composer avatar.
  * @param {Function} props.onClose - Callback invoked when the modal is dismissed.
  * @param {Function} props.onCreated - Callback invoked with the created post.
  * @returns {JSX.Element|null} The rendered modal dialog or null when closed.
  */
-function CreatePostModal({ isOpen, language, onClose, onCreated }) {
+function CreatePostModal({ isOpen, language, user, onClose, onCreated }) {
     if (!isOpen) {
         return null;
     }
@@ -379,6 +384,7 @@ function CreatePostModal({ isOpen, language, onClose, onCreated }) {
     return (
         <CreatePostModalContent
             language={language}
+            user={user}
             onClose={onClose}
             onCreated={onCreated}
         />

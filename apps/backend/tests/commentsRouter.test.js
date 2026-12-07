@@ -124,7 +124,8 @@ describe("commentsRouter", () => {
                 is_spoiler: false,
                 created_at: "2026-01-01T00:00:00.000Z",
                 author_username: "gamer1",
-                author_display_name: "Gamer One"
+                author_display_name: "Gamer One",
+                author_profile_photo_url: "/uploads/gamer1.png"
             }
         ];
 
@@ -229,7 +230,8 @@ describe("commentsRouter", () => {
             is_spoiler: true,
             created_at: "2026-01-01T00:00:00.000Z",
             author_username: "demo",
-            author_display_name: "Demo Player"
+            author_display_name: "Demo Player",
+            author_profile_photo_url: "/uploads/demo.png"
         };
 
         const repository = createMockCommentRepository({
@@ -276,7 +278,11 @@ describe("commentRepository", () => {
                             content: "Nice!",
                             is_spoiler: false,
                             created_at: "2026-01-01T00:00:00.000Z",
-                            User: { username: "gamer1", display_name: "Gamer One" }
+                            User: {
+                                username: "gamer1",
+                                display_name: "Gamer One",
+                                profile_photo_url: "/uploads/gamer1.png"
+                            }
                         }
                     ];
                 }
@@ -294,7 +300,8 @@ describe("commentRepository", () => {
                 is_spoiler: false,
                 created_at: "2026-01-01T00:00:00.000Z",
                 author_username: "gamer1",
-                author_display_name: "Gamer One"
+                author_display_name: "Gamer One",
+                author_profile_photo_url: "/uploads/gamer1.png"
             }
         ]);
         assert.equal(calls.length, 1);
@@ -357,7 +364,11 @@ describe("commentRepository", () => {
                         content: "GG!",
                         is_spoiler: false,
                         created_at: "2026-01-01T00:00:00.000Z",
-                        User: { username: "demo", display_name: "Demo Player" }
+                        User: {
+                            username: "demo",
+                            display_name: "Demo Player",
+                            profile_photo_url: "/uploads/demo.png"
+                        }
                     };
                 }
             }
@@ -376,7 +387,8 @@ describe("commentRepository", () => {
             is_spoiler: false,
             created_at: "2026-01-01T00:00:00.000Z",
             author_username: "demo",
-            author_display_name: "Demo Player"
+            author_display_name: "Demo Player",
+            author_profile_photo_url: "/uploads/demo.png"
         });
         assert.equal(creates.length, 1);
         assert.match(creates[0].data.id_comment, UUID_REGEX);

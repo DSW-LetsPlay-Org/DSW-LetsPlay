@@ -17,6 +17,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - WebSocket `/ws/messages` (paquete `ws`): autentica con la cookie de sesión en el upgrade, exige `Origin` igual a `CORS_ORIGIN` y solo envía `message.created` a los dos participantes.
 - Publicaciones (2026-11-30, sin commit): `POST /api/posts` (id del cliente, autor desde la sesión, texto opcional, hasta 3 imágenes, spoiler) y `GET /api/posts/user/:userId`. Archivos: `routes/postsRouter.js`, `repositories/postRepository.js`. Uploads: `POST /api/uploads/posts/:postId/image` exige sesión y nombra `uploads/posts/<uuid>-<utc>-<sufijo>.<ext>`.
 - Publicaciones (2026-12-06): `addPostImagesAndGeneralPosts.sql` y `cascadePostDeletion.sql` aplicadas a la DB de desarrollo; cliente Prisma regenerado. Suite: 328/328. Al borrar una cuenta se borran sus posts, y con ellos comentarios, reacciones, encuesta, opciones y votos.
+- Fotos de autor (2026-12-06): los posts y comentarios públicos devuelven `author_profile_photo_url` desde `User.profile_photo_url`. Sin migración: la columna ya existía. Suite 328/328.
 
 ## Decisiones (y por qué)
 - Prisma 6.19.3 y no 7.x: Prisma 7 genera TypeScript. Ejecutar la app en CommonJS exigiría un paso de `tsc`, que no fue aprobado. Migrar a 7 cuando haya build aprobado.

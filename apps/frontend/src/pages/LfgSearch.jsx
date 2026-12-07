@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "../hooks/useTranslation.js";
 import ReportModal from "../components/ReportModal/ReportModal.jsx";
+import UserAvatar from "../components/UserAvatar/UserAvatar.jsx";
 import { REPORT_CONTENT_TYPES } from "../services/reportService.js";
 import { fetchVideogames } from "../services/videogameService.js";
 import { createLfgPost, fetchLfgPlayers, fetchLfgPosts } from "../services/lfgService.js";
@@ -30,23 +31,6 @@ const UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}"
 const UUID_REGEX = new RegExp(`^${UUID_PATTERN}$`, "i");
 
 /**
- * Computes up to two uppercase initials from a player or author name.
- *
- * @param {string} name - Display name or username.
- * @returns {string} One or two uppercase initials.
- */
-function getInitials(name) {
-    if (typeof name !== "string" || name.trim() === "") {
-        return "?";
-    }
-    const words = name.trim().split(/\s+/);
-    if (words.length === 1) {
-        return words[0].slice(0, 2).toUpperCase();
-    }
-    return `${words[0][0]}${words[1][0]}`.toUpperCase();
-}
-
-/**
  * Renders a pill badge following the Let's Play Game Pill pattern.
  *
  * @param {Object} props - Component props.
@@ -59,34 +43,6 @@ function GamePill({ label }) {
             <span className="lfg-game-pill-dot" aria-hidden="true" />
             <span>{label}</span>
         </span>
-    );
-}
-
-/**
- * Renders a circular 40px avatar using photo URL when available or initials fallback.
- *
- * @param {Object} props - Component props.
- * @param {string|null|undefined} props.avatarUrl - Optional profile photo URL.
- * @param {string} props.name - Player name for alt text and initials fallback.
- * @returns {JSX.Element} The rendered avatar.
- */
-function PlayerAvatar({ avatarUrl, name }) {
-    const [hasImageError, setHasImageError] = useState(false);
-    const showImage = Boolean(avatarUrl) && !hasImageError;
-
-    return (
-        <div className="lfg-avatar" aria-hidden={!showImage}>
-            {showImage ? (
-                <img
-                    src={avatarUrl}
-                    alt={name}
-                    loading="lazy"
-                    onError={() => setHasImageError(true)}
-                />
-            ) : (
-                <span>{getInitials(name)}</span>
-            )}
-        </div>
     );
 }
 
@@ -981,7 +937,11 @@ function LfgSearch({
                             <article key={playerId} className="lfg-card">
                                 <div className="lfg-card-header">
                                     <div className="lfg-card-user">
-                                        <PlayerAvatar avatarUrl={player.profile_photo_url} name={displayName} />
+                                        <UserAvatar
+                                            name={displayName}
+                                            photoUrl={player.profile_photo_url}
+                                            className="lfg-avatar"
+                                        />
                                         <div className="lfg-user-meta">
                                             <button
                                                 type="button"
@@ -1108,7 +1068,11 @@ function LfgSearch({
                             <article key={postId} className="lfg-card">
                                 <div className="lfg-card-header">
                                     <div className="lfg-card-user">
-                                        <PlayerAvatar avatarUrl={post.author_profile_photo_url} name={authorName} />
+                                        <UserAvatar
+                                            name={authorName}
+                                            photoUrl={post.author_profile_photo_url}
+                                            className="lfg-avatar"
+                                        />
                                         <div className="lfg-user-meta">
                                             <button
                                                 type="button"

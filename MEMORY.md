@@ -4,6 +4,7 @@ Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `
 
 ## Estado actual
 - `feat/posts-creation` (2026-11-30, sin commit): modal global "Crear publicación" (texto + hasta 3 imágenes + spoiler), borrador solo de texto en localStorage y feed propio en el perfil. Incluye `PostImages`, `Post.id_videogame` opcional, `POST /api/posts` y `GET /api/posts/user/:userId`.
+- Avatares (2026-12-06, sin commit): toda referencia de usuario muestra la foto de perfil con iniciales de respaldo mediante `components/UserAvatar`. `author_profile_photo_url` es el nombre canónico en posts, comentarios y LFG. Composiciones usan el usuario de la sesión, no "LP".
 - Migración del backend a Prisma 6 completa en `refactor/quality-fixes` (2026-11-28, commits por repositorio). Detalle en `apps/backend/MEMORY.md`. Sin push.
 - Rama `feat/user-follows`; follows públicos están en `bcc8e43`. Fase actual de privacidad y bloqueos sin commit ni push.
 - Fase privada en el árbol actual: backend + frontend + migración, 166 pruebas backend, lint/build frontend, 518 claves i18n iguales. La DB de desarrollo tiene `User.is_private` y `FollowRequests`.

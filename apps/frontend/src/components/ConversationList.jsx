@@ -1,4 +1,4 @@
-import { getProfileInitials } from "../services/followService.js";
+import UserAvatar from "./UserAvatar/UserAvatar.jsx";
 import "./ConversationList.css";
 
 /**
@@ -51,9 +51,11 @@ function ConversationList({
                             aria-current={isActive ? "true" : undefined}
                             onClick={() => onSelect(conversation.id_user)}
                         >
-                            <span className="conversation-avatar" aria-hidden="true">
-                                {getProfileInitials(name)}
-                            </span>
+                            <UserAvatar
+                                name={name}
+                                photoUrl={conversation.profile_photo_url}
+                                className="conversation-avatar"
+                            />
                             <span className="conversation-body">
                                 <span className="conversation-header">
                                     <span className="conversation-name">{name}</span>

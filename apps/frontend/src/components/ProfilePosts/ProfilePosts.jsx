@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "../../hooks/useTranslation.js";
+import UserAvatar from "../UserAvatar/UserAvatar.jsx";
 import { fetchUserPosts } from "../../services/postService.js";
 import "./ProfilePosts.css";
 
@@ -40,9 +41,11 @@ function ProfilePostHeader({ post, language, fallbackName }) {
     const formattedDate = formatPostDate(post.created_at, language);
     return (
         <header className="profile-post-header">
-            <span className="profile-post-avatar" aria-hidden="true">
-                {displayName.slice(0, 1).toUpperCase()}
-            </span>
+            <UserAvatar
+                name={displayName}
+                photoUrl={post.author_profile_photo_url}
+                className="profile-post-avatar"
+            />
             <div className="profile-post-author">
                 <span className="profile-post-author-name">{displayName}</span>
                 <span className="profile-post-date">{formattedDate}</span>

@@ -26,7 +26,7 @@ function buildPostRow(overrides = {}) {
         created_at: new Date("2026-12-06T00:00:00.000Z"),
         Videogames: null,
         Communities: null,
-        User: { username: "sam", display_name: "Sam" },
+        User: { username: "sam", display_name: "Sam", profile_photo_url: "/uploads/sam.png" },
         PostImages: [],
         _count: { Reaction: 0, Comment: 0 },
         ...overrides
@@ -127,5 +127,6 @@ describe("postRepository.createPost", () => {
         const post = await repository.createPost(createPayload());
 
         assert.equal(post.author_username, "sam");
+        assert.equal(post.author_profile_photo_url, "/uploads/sam.png");
     });
 });

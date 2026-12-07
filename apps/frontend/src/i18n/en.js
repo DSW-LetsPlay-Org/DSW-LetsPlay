@@ -20,7 +20,6 @@ const en = {
   createPost: {
     title: "Create post",
     close: "Close",
-    avatar: "LP",
     textLabel: "Post text",
     placeholder: "What do you want to share with the community?",
     charCount: "{current}/{max} characters",
