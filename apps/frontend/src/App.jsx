@@ -6,6 +6,7 @@ import GameDetail from "./pages/GameDetail.jsx";
 import LfgSearch from "./pages/LfgSearch.jsx";
 import UserProfile from "./pages/UserProfile.jsx";
 import Messages from "./pages/Messages.jsx";
+import Feed from "./pages/Feed.jsx";
 import ModerationPanel from "./pages/ModerationPanel.jsx";
 import CreatePostModal from "./components/CreatePostModal/CreatePostModal.jsx";
 import UserAvatar from "./components/UserAvatar/UserAvatar.jsx";
@@ -21,6 +22,7 @@ import "./App.css";
 import "./Auth.css";
 
 const VIEWS = {
+    FEED: "feed",
     EXPLORE: "explore",
     LFG: "lfg",
     PROFILE: "profile",
@@ -31,6 +33,7 @@ const VIEWS = {
 const VIEW_VALUES = new Set(Object.values(VIEWS));
 
 const PROFILE_RETURN_VIEWS = new Set([
+    VIEWS.FEED,
     VIEWS.EXPLORE,
     VIEWS.LFG,
     VIEWS.PROFILE,
@@ -38,7 +41,7 @@ const PROFILE_RETURN_VIEWS = new Set([
 ]);
 
 const DEFAULT_VIEW_STATE = Object.freeze({
-    activeView: VIEWS.EXPLORE,
+    activeView: VIEWS.FEED,
     selectedGameId: null,
     selectedUserId: null,
     messagePeerId: null,
@@ -54,7 +57,7 @@ const UNAUTHORIZED_STATUS = 401;
 const LIBRARY_STORAGE_KEY = "letsPlay.gameLibrary";
 
 const EXPLORE_NAV_ITEMS = [
-    { key: "home", view: null },
+    { key: "home", view: VIEWS.FEED },
     { key: "discover", view: null },
     { key: "lfg", view: VIEWS.LFG },
     { key: "games", view: VIEWS.EXPLORE },
@@ -144,10 +147,10 @@ function normalizeViewState(savedState) {
     }
     const requestedView = VIEW_VALUES.has(savedState.activeView)
         ? savedState.activeView
-        : VIEWS.EXPLORE;
+        : VIEWS.FEED;
     const selectedUserId = readNavigationId(savedState.selectedUserId);
     const activeView = requestedView === VIEWS.USER_PROFILE && selectedUserId === null
-        ? VIEWS.EXPLORE
+        ? VIEWS.FEED
         : requestedView;
     return {
         activeView,
@@ -201,7 +204,7 @@ function App() {
         setCurrentUser(null);
         setSurveyCompleted(null);
         setAuthView("login");
-        setActiveView(VIEWS.EXPLORE);
+        setActiveView(VIEWS.FEED);
         setSelectedGameId(null);
         setSelectedUserId(null);
         setMessagePeerId(null);
@@ -491,6 +494,14 @@ function App() {
     }
 
     function renderWorkspaceContent() {
+        if (activeView === VIEWS.FEED) {
+            return (
+                <Feed
+                    language={language}
+                    onSessionExpired={handleSessionExpired}
+                />
+            );
+        }
         if (activeView === VIEWS.MESSAGES) {
             return (
                 <Messages
@@ -630,7 +641,7 @@ function App() {
                 <button
                     type="button"
                     className="app-brand"
-                    onClick={() => handleSelectView(VIEWS.EXPLORE)}
+                    onClick={() => handleSelectView(VIEWS.FEED)}
                 >
                     <span className="app-brand-avatar" aria-hidden="true">L</span>
                     <span className="app-brand-name">{translate("header.title")}</span>

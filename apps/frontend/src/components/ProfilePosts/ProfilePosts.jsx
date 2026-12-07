@@ -2,31 +2,14 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import UserAvatar from "../UserAvatar/UserAvatar.jsx";
 import EditPostModal from "../EditPostModal/EditPostModal.jsx";
-import { fetchUserPosts, isPostEditable } from "../../services/postService.js";
+import {
+    fetchUserPosts,
+    formatPostDate,
+    isPostEditable,
+} from "../../services/postService.js";
 import "./ProfilePosts.css";
 
 const UNAUTHORIZED_STATUS = 401;
-
-/**
- * Formats an ISO timestamp into a localized date and time string.
- *
- * @param {string|null|undefined} isoDate - Timestamp returned by the API.
- * @param {string} language - Active UI language code.
- * @returns {string} Localized date, or an empty string when invalid.
- */
-function formatPostDate(isoDate, language) {
-    if (!isoDate) {
-        return "";
-    }
-    const parsed = new Date(isoDate);
-    if (Number.isNaN(parsed.getTime())) {
-        return "";
-    }
-    return new Intl.DateTimeFormat(language, {
-        dateStyle: "medium",
-        timeStyle: "short",
-    }).format(parsed);
-}
 
 /**
  * Renders the author line of a post card.

@@ -20,6 +20,7 @@ Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 - Avatares de usuario (2026-12-06, sin commit): `components/UserAvatar` centraliza foto de perfil con iniciales de respaldo; se usa en header, perfil, follows, LFG, mensajes (bandeja y cabecera), posts, comentarios y compositores. Son decorativos (`aria-hidden`, `alt=""`). `getProfileInitials` vive en `UserAvatar.jsx`. i18n: 640 claves por idioma.
 - Edición de publicaciones (2026-12-06, sin commit): `components/EditPostModal` reutiliza `CreatePostModal.css`; `ProfilePosts` muestra "Editar" solo en el perfil propio y dentro de 15 min, y el badge "Editado" cuando hay `updated_at`. `postService.updatePost` y `isPostEditable`. i18n: 660 claves por idioma.
 - Persistencia de vista (2026-12-06, sin commit): al recargar (F5, Cmd+R) se mantienen `activeView` y sus ids en `sessionStorage` (`letsPlay.viewState`, `services/viewStateService.js`). No se persisten búsqueda, borradores ni modales. Logout, 401 y arranque sin sesión limpian la clave; el siguiente login empieza en `ExploreGames`. En Mensajes se restaura la bandeja salvo que se haya llegado con un peer (desde perfil o LFG), que reabre ese hilo.
+- Inicio (2026-12-06, sin commit): `pages/Feed.jsx` es la vista por defecto y "Inicio" de la barra lateral. `hooks/useFeedPosts.js` pagina con cursor y `IntersectionObserver` (scroll infinito). Tarjeta en `components/FeedPostCard/`. `services/feedService.js` llama a `/api/feed`. `formatPostDate` ahora vive en `postService.js`. i18n: 668 claves por idioma.
 - Pendiente: el borrador se guarda al cerrar, no en cada tecla. Las imágenes del borrador no se conservan.
 - Mensajería (2026-11-28, sin commit): vista `Messages` desde la barra lateral y desde "Enviar mensaje" del perfil y de LFG. Archivos: `pages/Messages.jsx`, `components/ConversationList`, `components/MessageThread`, `components/MessageComposer`, `hooks/useMessaging.js`, `hooks/useMessageSocket.js`, `services/messageService.js`, `data/messageRules.js`. `vite.config.js` añade el proxy `/ws`.
 - `npm run lint` y `npm run build` limpios; paridad i18n 540 claves por idioma.
@@ -58,7 +59,8 @@ Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 - No guardar en `letsPlay.viewState` el modal de publicar, la búsqueda ni el borrador. No sincronizar la conversación de Mensajes desde `App` mientras exista `key={messagePeerId}`, porque remonta la página.
 
 ## Próximos pasos
-- Notificaciones/cambios al feed y CU-31/32 (mute) siguen fuera de alcance. Alinear perfil/settings con Figma en una auditoría visual ejecutada.
+- Feed (Figma `21-14`): faltan la pestaña "Para ti / Explorar", la columna derecha y las comunidades reales de la barra lateral (hoy placeholders). Auditoría `figma-parity` pendiente con la app en ejecución.
+- CU-31/32 (mute) siguen fuera de alcance. Alinear perfil/settings con Figma en una auditoría visual ejecutada.
 - Conectar `profileService` (perfil, foto y biblioteca) al backend.
 - Revisar `ModerationPanel`: sus endpoints responden 401/403 hasta definir permisos.
 - Documentar la encuesta en RF y ajustar `ProfileForm` según esa decisión.
