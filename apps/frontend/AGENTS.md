@@ -12,6 +12,8 @@ Aplican también las reglas de `/AGENTS.md`. Este archivo añade las específica
 
 ## Estructura
 - `components/`: componentes reutilizables. Cada componente con su CSS junto a él.
+- `components/EditPostModal/`: edición de publicaciones desde `ProfilePosts` (solo perfil propio). Reutiliza `CreatePostModal.css`, permite texto, spoiler e imágenes, y solo aparece dentro de la ventana de 15 minutos indicada por `updated_at`/`created_at`. El backend es la fuente de verdad.
+- La lista de publicaciones del perfil se recarga con `postsReloadTick` (`App` → `ProfileForm` → `ProfilePosts`) tras publicar. No recargues la ventana ni remontes `ProfileForm` para refrescar posts.
 - `pages/`: pantallas completas.
 - `services/`: acceso a datos, API y localStorage.
 - `hooks/`: hooks personalizados (`useNombre.js`).

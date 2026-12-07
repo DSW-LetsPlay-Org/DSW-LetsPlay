@@ -18,6 +18,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - Publicaciones (2026-11-30, sin commit): `POST /api/posts` (id del cliente, autor desde la sesión, texto opcional, hasta 3 imágenes, spoiler) y `GET /api/posts/user/:userId`. Archivos: `routes/postsRouter.js`, `repositories/postRepository.js`. Uploads: `POST /api/uploads/posts/:postId/image` exige sesión y nombra `uploads/posts/<uuid>-<utc>-<sufijo>.<ext>`.
 - Publicaciones (2026-12-06): `addPostImagesAndGeneralPosts.sql` y `cascadePostDeletion.sql` aplicadas a la DB de desarrollo; cliente Prisma regenerado. Suite: 328/328. Al borrar una cuenta se borran sus posts, y con ellos comentarios, reacciones, encuesta, opciones y votos.
 - Fotos de autor (2026-12-06): los posts y comentarios públicos devuelven `author_profile_photo_url` desde `User.profile_photo_url`. Sin migración: la columna ya existía. Suite 328/328.
+- Edición de publicaciones (2026-12-06, sin commit): `PATCH /api/posts/:postId` edita texto, spoiler e imágenes. Ventana deslizante de 15 minutos desde `updated_at ?? created_at`; cada edición la reinicia vía `trg_post_updated_at`. 404 para ajeno/inexistente, 403 vencida, 400 vacía o imagen inválida. Suite: 357/357.
 
 ## Decisiones (y por qué)
 - Prisma 6.19.3 y no 7.x: Prisma 7 genera TypeScript. Ejecutar la app en CommonJS exigiría un paso de `tsc`, que no fue aprobado. Migrar a 7 cuando haya build aprobado.
@@ -37,6 +38,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - Preferencias: los IDs de la encuesta se guardan como etiquetas de LFG (`GENRE_LABELS`, `PLATFORM_LABELS`, `AVAILABILITY_LABELS`). Si una lista no tiene ninguna etiqueta conocida, `GET` devuelve `null` y la encuesta se vuelve a mostrar.
 
 - 2026-12-06: las imágenes subidas viven en `apps/backend/uploads/` (resuelto como `../uploads` desde `src/app.js`). Antes `../../uploads` apuntaba a `apps/uploads`, fuera del backend. La carpeta está en `.gitignore`.
+- 2026-12-06: la ventana de edición se ancla en `updated_at` porque `trg_post_updated_at` solo se dispara en `UPDATE` (en creación queda `NULL`). Las imágenes se reemplazan en una transacción (`deleteMany` + `create`); el repositorio acepta rutas ya guardadas (incluida la `image_url` legacy) además del patrón del post.
 
 ## Errores a evitar
 - Cambiar `prisma/schema.prisma` y no ejecutar `prisma generate`: el cliente queda viejo y el error apunta al payload (`Argument User is missing`) en lugar de al cliente. Script: `npm run prisma:generate`.
@@ -44,6 +46,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - El rol `letsplay_admin` no es dueño de las tablas y no puede hacer `ALTER TABLE`. Las migraciones se aplican como `postgres`: `docker exec -i letsplay psql -U postgres -d letsplay < archivo.sql`.
 - Prisma compila `mode: "insensitive"` a `ILIKE`: `_` y `%` del usuario actúan como comodines. Usar `caseInsensitiveEquals` en igualdades. Las búsquedas `contains` conservan su comportamiento anterior.
 - Un `update` o `delete` sin registro lanza `P2025`; el código de unicidad es `P2002` (no `23505`). `authRouter` usa `P2002`.
+- En `PATCH /api/posts/:postId` la ruta no valida el uuid de cada imagen: el repositorio acepta las rutas ya guardadas (incluida `image_url` legacy). Si validas solo el patrón en la ruta, rechazas imágenes legacy al reeditar.
 - `count()` devuelve número, no texto: `COUNT` de `pg` era string.
 - `new Date(birthDate)` para `birth_date`; las rutas esperan `YYYY-MM-DD`, así que el repositorio lo convierte.
 - `POST /api/videogames/:id/posts` toma `userId` del cuerpo y, sin él, escribe como el usuario demo. Es comportamiento previo; no lo cambies sin decidirlo.
