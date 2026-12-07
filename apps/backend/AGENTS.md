@@ -15,6 +15,7 @@ Aplican también las reglas de `/AGENTS.md`. Este archivo añade las específica
 - Excepción aprobada: `SELECT ... FOR UPDATE` con `tx.$queryRaw` en plantilla etiquetada (`userPairLock.js`, `updatePrivacy`). Nunca concatenes entrada del usuario en SQL crudo.
 - Igualdad sin distinguir mayúsculas: usa `caseInsensitiveEquals`. Prisma la compila a `ILIKE`, donde `_` y `%` son comodines.
 - Visibilidad y bloqueos: usa `visibilityFilters.js`, no repitas filtros.
+- La búsqueda global (`/api/search`) solo expone la identidad pública de cuentas privadas; no devuelve su biografía ni conteos.
 - El esquema vive en `prisma/schema.prisma` y se genera con `db pull` desde la base de `database/`. No uses `prisma migrate`: las migraciones son de `database/`.
 - Las imágenes de publicaciones se guardan en disco local en `apps/uploads/posts/`, no en PostgreSQL. La base solo guarda la ruta.
 - El nombre del archivo es `<uuid_de_la_publicación>-<fecha_utc>-<sufijo>.<ext>`; el uuid lo genera el cliente al abrir el modal y el backend lo valida.

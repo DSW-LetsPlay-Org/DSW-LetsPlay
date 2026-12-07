@@ -19,6 +19,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - Publicaciones (2026-12-06): `addPostImagesAndGeneralPosts.sql` y `cascadePostDeletion.sql` aplicadas a la DB de desarrollo; cliente Prisma regenerado. Suite: 328/328. Al borrar una cuenta se borran sus posts, y con ellos comentarios, reacciones, encuesta, opciones y votos.
 - Fotos de autor (2026-12-06): los posts y comentarios públicos devuelven `author_profile_photo_url` desde `User.profile_photo_url`. Sin migración: la columna ya existía. Suite 328/328.
 - Edición de publicaciones (2026-12-06, sin commit): `PATCH /api/posts/:postId` edita texto, spoiler e imágenes. Ventana deslizante de 15 minutos desde `updated_at ?? created_at`; cada edición la reinicia vía `trg_post_updated_at`. 404 para ajeno/inexistente, 403 vencida, 400 vacía o imagen inválida. Suite: 357/357.
+- Búsqueda global (2026-12-07, sin commit): `GET /api/search?q&type&limit&offset` con sesión; `routes/searchRouter.js` valida y `repositories/searchRepository.js` reutiliza `visibilityFilters` y `POST_SELECT`. Devuelve conteos y grupos `users/games/communities/posts`. Suite: 391/391.
 
 ## Decisiones (y por qué)
 - Prisma 6.19.3 y no 7.x: Prisma 7 genera TypeScript. Ejecutar la app en CommonJS exigiría un paso de `tsc`, que no fue aprobado. Migrar a 7 cuando haya build aprobado.
@@ -46,6 +47,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - Con escrituras anidadas de Prisma (`PostImages: { create }`) usa relaciones (`User: { connect }`); no mezcles FKs escalares (`id_user`, `id_videogame`) con el input checked.
 - El rol `letsplay_admin` no es dueño de las tablas y no puede hacer `ALTER TABLE`. Las migraciones se aplican como `postgres`: `docker exec -i letsplay psql -U postgres -d letsplay < archivo.sql`.
 - Prisma compila `mode: "insensitive"` a `ILIKE`: `_` y `%` del usuario actúan como comodines. Usar `caseInsensitiveEquals` en igualdades. Las búsquedas `contains` conservan su comportamiento anterior.
+- En `/api/search` escapa `%`, `_` y `\` antes de `contains` con `escapeLikePattern`: sin eso, los comodines del usuario alteran la búsqueda. Los perfiles privados solo devuelven identidad pública (sin `description`).
 - Un `update` o `delete` sin registro lanza `P2025`; el código de unicidad es `P2002` (no `23505`). `authRouter` usa `P2002`.
 - En `PATCH /api/posts/:postId` la ruta no valida el uuid de cada imagen: el repositorio acepta las rutas ya guardadas (incluida `image_url` legacy). Si validas solo el patrón en la ruta, rechazas imágenes legacy al reeditar.
 - `count()` devuelve número, no texto: `COUNT` de `pg` era string.
