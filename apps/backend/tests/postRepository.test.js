@@ -2,7 +2,8 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const {
     MAX_POST_IMAGES,
-    createPostRepository
+    createPostRepository,
+    isWithinPostEditWindow
 } = require("../src/repositories/postRepository");
 
 const POST_ID = "11111111-1111-4111-8111-111111111111";
@@ -24,6 +25,7 @@ function buildPostRow(overrides = {}) {
         image_url: null,
         is_spoiler: false,
         created_at: new Date("2026-12-06T00:00:00.000Z"),
+        updated_at: null,
         Videogames: null,
         Communities: null,
         User: { username: "sam", display_name: "Sam", profile_photo_url: "/uploads/sam.png" },
@@ -33,26 +35,61 @@ function buildPostRow(overrides = {}) {
     };
 }
 
-function createFakePrisma({ videogame = { id_videogame: VIDEOGAME_ID } } = {}) {
+function createFakePrisma({
+    videogame = { id_videogame: VIDEOGAME_ID },
+    existingPost = null,
+    updatedPost = null
+} = {}) {
     const createArgs = [];
+    const updateArgs = [];
+    const findFirstArgs = [];
+    const deleteManyArgs = [];
     const prisma = {
         videogames: {
             async findFirst() {
                 return videogame;
             }
         },
+        post: {
+            async findFirst(args) {
+                findFirstArgs.push(args);
+                return existingPost;
+            }
+        },
         async $transaction(callback) {
             return callback({
+                postImages: {
+                    async deleteMany(args) {
+                        deleteManyArgs.push(args);
+                        return { count: 0 };
+                    }
+                },
                 post: {
                     async create(args) {
                         createArgs.push(args);
                         return buildPostRow();
+                    },
+                    async update(args) {
+                        updateArgs.push(args);
+                        return updatedPost ?? buildPostRow();
                     }
                 }
             });
         }
     };
-    return { prisma, createArgs };
+    return { prisma, createArgs, updateArgs, findFirstArgs, deleteManyArgs };
+}
+
+function buildExistingPost(overrides = {}) {
+    return {
+        id_user: USER_ID,
+        content: "First post",
+        image_url: null,
+        created_at: new Date(Date.now() - 60 * 1000),
+        updated_at: null,
+        PostImages: [],
+        ...overrides
+    };
 }
 
 function createPayload(overrides = {}) {
@@ -128,5 +165,245 @@ describe("postRepository.createPost", () => {
 
         assert.equal(post.author_username, "sam");
         assert.equal(post.author_profile_photo_url, "/uploads/sam.png");
+    });
+});
+
+describe("isWithinPostEditWindow", () => {
+    it("should return true when the last edit is exactly fifteen minutes old", () => {
+        const now = new Date("2026-12-06T12:00:00.000Z");
+        const lastEditAt = new Date("2026-12-06T11:45:00.000Z");
+
+        assert.equal(isWithinPostEditWindow(lastEditAt, now), true);
+    });
+
+    it("should return false when the last edit is older than fifteen minutes", () => {
+        const now = new Date("2026-12-06T12:00:01.000Z");
+        const lastEditAt = new Date("2026-12-06T11:45:00.000Z");
+
+        assert.equal(isWithinPostEditWindow(lastEditAt, now), false);
+    });
+});
+
+describe("postRepository.updatePost", () => {
+    function createUpdatePayload(overrides = {}) {
+        return {
+            postId: POST_ID,
+            userId: USER_ID,
+            ...overrides
+        };
+    }
+
+    it("should update content and spoiler when the author edits within the window", async () => {
+        const { prisma, updateArgs } = createFakePrisma({
+            existingPost: buildExistingPost()
+        });
+        const repository = createPostRepository(prisma);
+
+        const result = await repository.updatePost(createUpdatePayload({
+            content: "  Edited text  ",
+            isSpoiler: true
+        }));
+
+        assert.equal(result.outcome, "updated");
+        assert.equal(updateArgs[0].data.content, "Edited text");
+        assert.equal(updateArgs[0].data.is_spoiler, true);
+    });
+
+    it("should replace images when the payload includes image URLs", async () => {
+        const firstImageUrl = `/uploads/posts/${POST_ID}-20261206T120000123Z-aa11bb22.png`;
+        const secondImageUrl = `/uploads/posts/${POST_ID}-20261206T120001123Z-cc33dd44.png`;
+        const { prisma, updateArgs, deleteManyArgs } = createFakePrisma({
+            existingPost: buildExistingPost({
+                image_url: "/uploads/posts/old.jpg",
+                PostImages: [{ image_url: "/uploads/posts/old.jpg" }]
+            })
+        });
+        const repository = createPostRepository(prisma);
+
+        const result = await repository.updatePost(createUpdatePayload({
+            imageUrls: [firstImageUrl, secondImageUrl]
+        }));
+
+        assert.equal(result.outcome, "updated");
+        assert.deepEqual(deleteManyArgs[0], { where: { id_post: POST_ID } });
+        assert.equal(updateArgs[0].data.image_url, firstImageUrl);
+        assert.equal(updateArgs[0].data.PostImages.create.length, 2);
+        assert.equal(updateArgs[0].data.PostImages.create[1].position, 1);
+    });
+
+    it("should reject images that belong to another post", async () => {
+        const { prisma, updateArgs } = createFakePrisma({
+            existingPost: buildExistingPost()
+        });
+        const repository = createPostRepository(prisma);
+
+        const result = await repository.updatePost(createUpdatePayload({
+            imageUrls: [IMAGE_URLS[0]]
+        }));
+
+        assert.deepEqual(result, { outcome: "invalidImage" });
+        assert.equal(updateArgs.length, 0);
+    });
+
+    it("should accept a newly uploaded image whose path uses the post id", async () => {
+        const newImageUrl = `/uploads/posts/${POST_ID}-20261206T120000123Z-aa11bb22.png`;
+        const { prisma, updateArgs } = createFakePrisma({
+            existingPost: buildExistingPost()
+        });
+        const repository = createPostRepository(prisma);
+
+        const result = await repository.updatePost(createUpdatePayload({
+            imageUrls: [newImageUrl]
+        }));
+
+        assert.equal(result.outcome, "updated");
+        assert.equal(updateArgs[0].data.image_url, newImageUrl);
+    });
+
+    it("should keep an existing legacy image when the payload resends it", async () => {
+        const legacyImageUrl = "/uploads/posts/legacy.jpg";
+        const { prisma, updateArgs } = createFakePrisma({
+            existingPost: buildExistingPost({
+                content: "Text",
+                image_url: legacyImageUrl,
+                PostImages: [{ image_url: legacyImageUrl }]
+            })
+        });
+        const repository = createPostRepository(prisma);
+
+        const result = await repository.updatePost(createUpdatePayload({
+            imageUrls: [legacyImageUrl]
+        }));
+
+        assert.equal(result.outcome, "updated");
+        assert.equal(updateArgs[0].data.image_url, legacyImageUrl);
+    });
+
+    it("should remove every image when the payload sends an empty list", async () => {
+        const { prisma, updateArgs, deleteManyArgs } = createFakePrisma({
+            existingPost: buildExistingPost({
+                content: "Text",
+                image_url: "/uploads/posts/old.jpg",
+                PostImages: [{ image_url: "/uploads/posts/old.jpg" }]
+            })
+        });
+        const repository = createPostRepository(prisma);
+
+        const result = await repository.updatePost(createUpdatePayload({ imageUrls: [] }));
+
+        assert.equal(result.outcome, "updated");
+        assert.deepEqual(deleteManyArgs[0], { where: { id_post: POST_ID } });
+        assert.equal(updateArgs[0].data.image_url, null);
+        assert.equal("PostImages" in updateArgs[0].data, false);
+    });
+
+    it("should keep content when only the spoiler flag changes", async () => {
+        const { prisma, updateArgs } = createFakePrisma({
+            existingPost: buildExistingPost()
+        });
+        const repository = createPostRepository(prisma);
+
+        await repository.updatePost(createUpdatePayload({ isSpoiler: true }));
+
+        assert.equal("content" in updateArgs[0].data, false);
+        assert.equal(updateArgs[0].data.is_spoiler, true);
+    });
+
+    it("should return notFound when the post belongs to another account", async () => {
+        const { prisma, updateArgs } = createFakePrisma({
+            existingPost: buildExistingPost({ id_user: "99999999-9999-4999-8999-999999999999" })
+        });
+        const repository = createPostRepository(prisma);
+
+        const result = await repository.updatePost(createUpdatePayload());
+
+        assert.deepEqual(result, { outcome: "notFound" });
+        assert.equal(updateArgs.length, 0);
+    });
+
+    it("should return notFound when the post does not exist", async () => {
+        const { prisma } = createFakePrisma({ existingPost: null });
+        const repository = createPostRepository(prisma);
+
+        const result = await repository.updatePost(createUpdatePayload());
+
+        assert.deepEqual(result, { outcome: "notFound" });
+    });
+
+    it("should return expired when the last edit is older than fifteen minutes", async () => {
+        const { prisma, updateArgs } = createFakePrisma({
+            existingPost: buildExistingPost({
+                created_at: new Date(Date.now() - 20 * 60 * 1000),
+                updated_at: new Date(Date.now() - 16 * 60 * 1000)
+            })
+        });
+        const repository = createPostRepository(prisma);
+
+        const result = await repository.updatePost(createUpdatePayload({ content: "Late" }));
+
+        assert.deepEqual(result, { outcome: "expired" });
+        assert.equal(updateArgs.length, 0);
+    });
+
+    it("should allow the edit when a previous edit reset the window", async () => {
+        const { prisma, updateArgs } = createFakePrisma({
+            existingPost: buildExistingPost({
+                created_at: new Date(Date.now() - 60 * 60 * 1000),
+                updated_at: new Date(Date.now() - 60 * 1000)
+            })
+        });
+        const repository = createPostRepository(prisma);
+
+        const result = await repository.updatePost(createUpdatePayload({ content: "Again" }));
+
+        assert.equal(result.outcome, "updated");
+        assert.equal(updateArgs.length, 1);
+    });
+
+    it("should return empty when content is blank and no images remain", async () => {
+        const { prisma, updateArgs } = createFakePrisma({
+            existingPost: buildExistingPost({
+                content: "Text",
+                image_url: "/uploads/posts/old.jpg",
+                PostImages: [{ image_url: "/uploads/posts/old.jpg" }]
+            })
+        });
+        const repository = createPostRepository(prisma);
+
+        const result = await repository.updatePost(createUpdatePayload({
+            content: "   ",
+            imageUrls: []
+        }));
+
+        assert.deepEqual(result, { outcome: "empty" });
+        assert.equal(updateArgs.length, 0);
+    });
+
+    it("should accept blank content when the post keeps an image", async () => {
+        const { prisma, updateArgs } = createFakePrisma({
+            existingPost: buildExistingPost({
+                content: "Text",
+                image_url: "/uploads/posts/old.jpg"
+            })
+        });
+        const repository = createPostRepository(prisma);
+
+        const result = await repository.updatePost(createUpdatePayload({ content: "" }));
+
+        assert.equal(result.outcome, "updated");
+        assert.equal(updateArgs[0].data.content, null);
+    });
+
+    it("should map updated_at when the updated post is returned", async () => {
+        const updatedAt = new Date("2026-12-06T12:05:00.000Z");
+        const { prisma } = createFakePrisma({
+            existingPost: buildExistingPost(),
+            updatedPost: buildPostRow({ updated_at: updatedAt })
+        });
+        const repository = createPostRepository(prisma);
+
+        const result = await repository.updatePost(createUpdatePayload({ content: "Edited" }));
+
+        assert.equal(result.post.updated_at, updatedAt);
     });
 });

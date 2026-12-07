@@ -43,6 +43,9 @@ function createMockPostRepository(overrides = {}) {
         async findPostsByUserId() {
             return [];
         },
+        async updatePost() {
+            return { outcome: "updated", post: { id_post: SAMPLE_POST_ID } };
+        },
         ...overrides
     };
 }
@@ -72,6 +75,17 @@ async function withServer(postRepository, callback, authRepository) {
 function postRequest(baseUrl, body) {
     return fetch(`${baseUrl}/api/posts`, {
         method: "POST",
+        headers: {
+            Cookie: "letsplay_session=valid-token",
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+    });
+}
+
+function patchRequest(baseUrl, postId, body) {
+    return fetch(`${baseUrl}/api/posts/${postId}`, {
+        method: "PATCH",
         headers: {
             Cookie: "letsplay_session=valid-token",
             "Content-Type": "application/json"
@@ -251,6 +265,194 @@ describe("postsRouter", () => {
 
             assert.equal(response.status, 400);
             assert.deepEqual(body, { error: "Invalid user id" });
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should require a session when updating a post", async () => {
+        await withServer(createMockPostRepository(), async (baseUrl) => {
+            const response = await fetch(`${baseUrl}/api/posts/${SAMPLE_POST_ID}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ content: "Edited" })
+            });
+            assert.equal(response.status, 401);
+        }, {
+            async findActiveSessionUser() {
+                return null;
+            }
+        });
+    });
+
+    it("should update a post when the payload is valid", async () => {
+        let submittedPayload;
+        const updatedPost = { id_post: SAMPLE_POST_ID, content: "Edited" };
+        await withServer(createMockPostRepository({
+            async updatePost(payload) {
+                submittedPayload = payload;
+                return { outcome: "updated", post: updatedPost };
+            }
+        }), async (baseUrl) => {
+            const response = await patchRequest(baseUrl, SAMPLE_POST_ID, {
+                content: "  Edited  ",
+                isSpoiler: true,
+                imageUrls: [SAMPLE_IMAGE_URL]
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 200);
+            assert.equal(submittedPayload.userId, SAMPLE_USER_ID);
+            assert.equal(submittedPayload.content, "Edited");
+            assert.equal(submittedPayload.isSpoiler, true);
+            assert.deepEqual(submittedPayload.imageUrls, [SAMPLE_IMAGE_URL]);
+            assert.deepEqual(body, { post: updatedPost });
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should reject an invalid post id when updating", async () => {
+        await withServer(createMockPostRepository(), async (baseUrl) => {
+            const response = await patchRequest(baseUrl, "not-a-uuid", { content: "Edited" });
+            const body = await response.json();
+
+            assert.equal(response.status, 400);
+            assert.deepEqual(body, { error: "Invalid post id" });
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should reject an update without editable fields", async () => {
+        await withServer(createMockPostRepository(), async (baseUrl) => {
+            const response = await patchRequest(baseUrl, SAMPLE_POST_ID, {});
+            const body = await response.json();
+
+            assert.equal(response.status, 400);
+            assert.deepEqual(body, { error: "At least one field is required" });
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should reject content longer than 2000 characters when updating", async () => {
+        await withServer(createMockPostRepository(), async (baseUrl) => {
+            const response = await patchRequest(baseUrl, SAMPLE_POST_ID, {
+                content: "a".repeat(2001)
+            });
+            assert.equal(response.status, 400);
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should reject a non-boolean spoiler flag when updating", async () => {
+        await withServer(createMockPostRepository(), async (baseUrl) => {
+            const response = await patchRequest(baseUrl, SAMPLE_POST_ID, {
+                isSpoiler: "yes"
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 400);
+            assert.deepEqual(body, { error: "Invalid spoiler flag" });
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should reject more than three images when updating", async () => {
+        const fourImages = Array.from({ length: 4 }, (_, index) =>
+            `/uploads/posts/${SAMPLE_POST_ID}-20261130T15300${index}123Z-a1b2c3d4.png`
+        );
+        await withServer(createMockPostRepository(), async (baseUrl) => {
+            const response = await patchRequest(baseUrl, SAMPLE_POST_ID, {
+                imageUrls: fourImages
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 400);
+            assert.deepEqual(body, { error: "A post can include up to 3 images" });
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should return 400 when the repository rejects an image from another post", async () => {
+        await withServer(createMockPostRepository({
+            async updatePost() {
+                return { outcome: "invalidImage" };
+            }
+        }), async (baseUrl) => {
+            const response = await patchRequest(baseUrl, SAMPLE_POST_ID, {
+                imageUrls: [SAMPLE_IMAGE_URL.replace(SAMPLE_POST_ID, SAMPLE_USER_ID)]
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 400);
+            assert.deepEqual(body, { error: "Invalid post image" });
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should accept an empty image list when updating", async () => {
+        let submittedPayload;
+        await withServer(createMockPostRepository({
+            async updatePost(payload) {
+                submittedPayload = payload;
+                return { outcome: "updated", post: { id_post: SAMPLE_POST_ID } };
+            }
+        }), async (baseUrl) => {
+            const response = await patchRequest(baseUrl, SAMPLE_POST_ID, {
+                imageUrls: []
+            });
+
+            assert.equal(response.status, 200);
+            assert.deepEqual(submittedPayload.imageUrls, []);
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should return 404 when the post is not owned by the session account", async () => {
+        await withServer(createMockPostRepository({
+            async updatePost() {
+                return { outcome: "notFound" };
+            }
+        }), async (baseUrl) => {
+            const response = await patchRequest(baseUrl, SAMPLE_POST_ID, { content: "Edited" });
+            const body = await response.json();
+
+            assert.equal(response.status, 404);
+            assert.deepEqual(body, { error: "Post not found" });
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should return 403 when the edit window has expired", async () => {
+        await withServer(createMockPostRepository({
+            async updatePost() {
+                return { outcome: "expired" };
+            }
+        }), async (baseUrl) => {
+            const response = await patchRequest(baseUrl, SAMPLE_POST_ID, { content: "Edited" });
+            const body = await response.json();
+
+            assert.equal(response.status, 403);
+            assert.deepEqual(body, { error: "Post edit window has expired" });
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should return 400 when the update leaves the post empty", async () => {
+        await withServer(createMockPostRepository({
+            async updatePost() {
+                return { outcome: "empty" };
+            }
+        }), async (baseUrl) => {
+            const response = await patchRequest(baseUrl, SAMPLE_POST_ID, {
+                content: "",
+                imageUrls: []
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 400);
+            assert.deepEqual(body, { error: "Post content or image is required" });
+        }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should return 404 when the post disappears before the update", async () => {
+        await withServer(createMockPostRepository({
+            async updatePost() {
+                const error = new Error("Record not found");
+                error.code = "P2025";
+                throw error;
+            }
+        }), async (baseUrl) => {
+            const response = await patchRequest(baseUrl, SAMPLE_POST_ID, { content: "Edited" });
+
+            assert.equal(response.status, 404);
         }, VALID_SESSION_REPOSITORY);
     });
 });

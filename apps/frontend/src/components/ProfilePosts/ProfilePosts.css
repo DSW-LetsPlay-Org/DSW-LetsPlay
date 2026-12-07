@@ -74,6 +74,38 @@
     color: var(--lp-text-secondary);
 }
 
+.profile-post-edited {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--lp-primary-tint);
+    color: var(--lp-primary);
+    font-family: var(--lp-font-body);
+    font-size: 0.6875rem;
+    font-weight: 700;
+}
+
+.profile-post-edit {
+    margin-left: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--lp-primary);
+    font-family: var(--lp-font-body);
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.profile-post-edit:hover {
+    text-decoration: underline;
+}
+
+.profile-post-edit:focus-visible {
+    outline: 2px solid var(--lp-primary);
+    outline-offset: 2px;
+}
+
 .profile-post-spoiler {
     align-self: flex-start;
     margin: 0;

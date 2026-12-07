@@ -5,6 +5,10 @@ const {
 } = require("./visibilityFilters");
 
 const MAX_POST_IMAGES = 3;
+const POST_EDIT_WINDOW_MINUTES = 15;
+const POST_EDIT_WINDOW_MS = POST_EDIT_WINDOW_MINUTES * 60 * 1000;
+const POST_IMAGE_URL_PATTERN =
+    /^\/uploads\/posts\/([0-9a-f-]{36})-([0-9]{8}T[0-9]{9}Z)-([0-9a-f]+)\.(png|jpg|gif|webp)$/i;
 
 const POST_SELECT = {
     id_post: true,
@@ -14,6 +18,7 @@ const POST_SELECT = {
     image_url: true,
     is_spoiler: true,
     created_at: true,
+    updated_at: true,
     Videogames: { select: { name: true } },
     Communities: { select: { name: true } },
     User: { select: { username: true, display_name: true, profile_photo_url: true } },
@@ -45,6 +50,7 @@ function mapPublicPost(post) {
         image_urls: storedImages.length > 0 ? storedImages : legacyImage,
         is_spoiler: post.is_spoiler,
         created_at: post.created_at,
+        updated_at: post.updated_at,
         author_username: post.User.username,
         author_display_name: post.User.display_name,
         author_profile_photo_url: post.User.profile_photo_url ?? null,
@@ -87,12 +93,39 @@ function normalizeText(value) {
 }
 
 /**
- * Creates a repository for creating posts and reading an account's posts.
+ * Checks whether a post is still inside its sliding edit window.
+ *
+ * @param {Date} lastEditAt - Creation time or the time of the latest edit.
+ * @param {Date} [now] - Current instant.
+ * @returns {boolean} True while the post can still be edited.
+ */
+function isWithinPostEditWindow(lastEditAt, now = new Date()) {
+    return now.getTime() - lastEditAt.getTime() <= POST_EDIT_WINDOW_MS;
+}
+
+/**
+ * Checks whether an image URL belongs to the given post and upload layout.
+ *
+ * @param {unknown} imageUrl - Candidate image URL.
+ * @param {string} postId - Post UUID the image must belong to.
+ * @returns {boolean} True when the URL is a valid upload path for that post.
+ */
+function isOwnedImageUrl(imageUrl, postId) {
+    if (typeof imageUrl !== "string") {
+        return false;
+    }
+    const match = POST_IMAGE_URL_PATTERN.exec(imageUrl);
+    return match !== null && match[1].toLowerCase() === postId.toLowerCase();
+}
+
+/**
+ * Creates a repository for creating, reading and updating posts.
  *
  * @param {import("@prisma/client").PrismaClient} prisma - Prisma client instance.
  * @returns {{
  *   createPost: Function,
- *   findPostsByUserId: Function
+ *   findPostsByUserId: Function,
+ *   updatePost: Function
  * }} Post repository methods.
  */
 function createPostRepository(prisma) {
@@ -167,14 +200,109 @@ function createPostRepository(prisma) {
         return posts.map(mapPublicPost);
     }
 
+    /**
+     * Updates the editable fields of an active post owned by the given account.
+     *
+     * @param {{
+     *   postId: string,
+     *   userId: string,
+     *   content?: string,
+     *   isSpoiler?: boolean,
+     *   imageUrls?: Array<string>
+     * }} params - Update payload. Omitted fields keep their current value.
+     * @returns {Promise<
+     *   { outcome: "updated", post: object }
+     *   | { outcome: "notFound" }
+     *   | { outcome: "expired" }
+     *   | { outcome: "invalidImage" }
+     *   | { outcome: "empty" }
+     * >} Update result.
+     */
+    async function updatePost({ postId, userId, content, isSpoiler, imageUrls }) {
+        const existing = await prisma.post.findFirst({
+            where: { id_post: postId, status: "ACTIVE" },
+            select: {
+                id_user: true,
+                content: true,
+                image_url: true,
+                created_at: true,
+                updated_at: true,
+                PostImages: { select: { image_url: true } }
+            }
+        });
+
+        if (!existing || existing.id_user !== userId) {
+            return { outcome: "notFound" };
+        }
+
+        const lastEditAt = existing.updated_at ?? existing.created_at;
+        if (!isWithinPostEditWindow(lastEditAt)) {
+            return { outcome: "expired" };
+        }
+
+        if (imageUrls !== undefined) {
+            const existingImageUrls = new Set([
+                ...(existing.image_url ? [existing.image_url] : []),
+                ...existing.PostImages.map((image) => image.image_url)
+            ]);
+            const hasInvalidImage = imageUrls.some((imageUrl) => (
+                !existingImageUrls.has(imageUrl) && !isOwnedImageUrl(imageUrl, postId)
+            ));
+            if (hasInvalidImage) {
+                return { outcome: "invalidImage" };
+            }
+        }
+
+        const finalContent = content !== undefined ? normalizeText(content) : existing.content;
+        const finalImageCount = imageUrls !== undefined
+            ? imageUrls.length
+            : (existing.image_url ? 1 : existing.PostImages.length);
+        if (finalContent === null && finalImageCount === 0) {
+            return { outcome: "empty" };
+        }
+
+        const updated = await prisma.$transaction(async (tx) => {
+            if (imageUrls !== undefined) {
+                await tx.postImages.deleteMany({ where: { id_post: postId } });
+            }
+
+            return tx.post.update({
+                where: { id_post: postId },
+                data: {
+                    ...(content !== undefined ? { content: normalizeText(content) } : {}),
+                    ...(isSpoiler !== undefined ? { is_spoiler: isSpoiler } : {}),
+                    ...(imageUrls !== undefined ? {
+                        image_url: imageUrls[0] ?? null,
+                        ...(imageUrls.length > 0 ? {
+                            PostImages: {
+                                create: imageUrls.map((imageUrl, index) => ({
+                                    id_image: crypto.randomUUID(),
+                                    image_url: imageUrl,
+                                    position: index
+                                }))
+                            }
+                        } : {})
+                    } : {})
+                },
+                select: POST_SELECT
+            });
+        });
+
+        return { outcome: "updated", post: mapPublicPost(updated) };
+    }
+
     return {
         createPost,
-        findPostsByUserId
+        findPostsByUserId,
+        updatePost
     };
 }
 
 module.exports = {
     MAX_POST_IMAGES,
+    POST_EDIT_WINDOW_MINUTES,
     createPostRepository,
+    isOwnedImageUrl,
+    isWithinPostEditWindow,
     mapPublicPost
 };

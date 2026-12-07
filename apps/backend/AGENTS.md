@@ -18,6 +18,7 @@ Aplican también las reglas de `/AGENTS.md`. Este archivo añade las específica
 - El esquema vive en `prisma/schema.prisma` y se genera con `db pull` desde la base de `database/`. No uses `prisma migrate`: las migraciones son de `database/`.
 - Las imágenes de publicaciones se guardan en disco local en `apps/uploads/posts/`, no en PostgreSQL. La base solo guarda la ruta.
 - El nombre del archivo es `<uuid_de_la_publicación>-<fecha_utc>-<sufijo>.<ext>`; el uuid lo genera el cliente al abrir el modal y el backend lo valida.
+- La edición de una publicación (`PATCH /api/posts/:postId`) solo la permite el autor, con la publicación activa y dentro de una ventana deslizante de 15 minutos desde `created_at` o `updated_at`. La ventana se reinicia en cada edición. Las imágenes se reemplazan por la lista enviada, nunca se acumulan.
 - No guardes binarios en PostgreSQL. Los uploads validan el tipo por magic bytes.
 
 ## Entrada y archivos
