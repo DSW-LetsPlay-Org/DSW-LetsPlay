@@ -13,6 +13,7 @@ import LoginForm from "./components/LoginForm.jsx";
 import RegisterForm from "./components/RegisterForm.jsx";
 import RecoveryForm from "./components/RecoveryForm.jsx";
 import { fetchCurrentUser, logout } from "./services/authService.js";
+import { clearViewState, loadViewState, saveViewState } from "./services/viewStateService.js";
 import ProfileForm from "./ProfileForm.jsx";
 import WelcomeSurvey from "./WelcomeSurvey.jsx";
 import { loadWelcomeSurvey } from "./services/welcomeSurveyService.js";
@@ -26,6 +27,24 @@ const VIEWS = {
     USER_PROFILE: "userProfile",
     MESSAGES: "messages",
 };
+
+const VIEW_VALUES = new Set(Object.values(VIEWS));
+
+const PROFILE_RETURN_VIEWS = new Set([
+    VIEWS.EXPLORE,
+    VIEWS.LFG,
+    VIEWS.PROFILE,
+    VIEWS.MESSAGES,
+]);
+
+const DEFAULT_VIEW_STATE = Object.freeze({
+    activeView: VIEWS.EXPLORE,
+    selectedGameId: null,
+    selectedUserId: null,
+    messagePeerId: null,
+    profileReturnView: VIEWS.LFG,
+    lfgPreselectedGameId: "",
+});
 
 const ADMIN_ROUTES = new Set(["/admin", "/admin/moderation"]);
 
@@ -100,6 +119,49 @@ function saveLibraryGames(games) {
 }
 
 /**
+ * Normalizes an optional navigation id, returning null for empty values.
+ *
+ * @param {unknown} value - Candidate id read from the persisted snapshot.
+ * @returns {string|null} The trimmed id, or null when it is not a valid id.
+ */
+function readNavigationId(value) {
+    if (typeof value !== "string") {
+        return null;
+    }
+    const trimmedValue = value.trim();
+    return trimmedValue === "" ? null : trimmedValue;
+}
+
+/**
+ * Validates a persisted navigation snapshot and falls back to safe defaults.
+ *
+ * @param {Object|null} savedState - Snapshot read from sessionStorage.
+ * @returns {Object} A complete snapshot with valid views and ids.
+ */
+function normalizeViewState(savedState) {
+    if (!savedState) {
+        return DEFAULT_VIEW_STATE;
+    }
+    const requestedView = VIEW_VALUES.has(savedState.activeView)
+        ? savedState.activeView
+        : VIEWS.EXPLORE;
+    const selectedUserId = readNavigationId(savedState.selectedUserId);
+    const activeView = requestedView === VIEWS.USER_PROFILE && selectedUserId === null
+        ? VIEWS.EXPLORE
+        : requestedView;
+    return {
+        activeView,
+        selectedGameId: readNavigationId(savedState.selectedGameId),
+        selectedUserId,
+        messagePeerId: readNavigationId(savedState.messagePeerId),
+        profileReturnView: PROFILE_RETURN_VIEWS.has(savedState.profileReturnView)
+            ? savedState.profileReturnView
+            : VIEWS.LFG,
+        lfgPreselectedGameId: readNavigationId(savedState.lfgPreselectedGameId) ?? "",
+    };
+}
+
+/**
  * Application root: gates access behind authentication and the welcome survey,
  * then renders the Figma-aligned Top Header, Left Sidebar, and active workspace
  * view (Explore Games, Game Detail, Profile, LFG, or the admin moderation shell).
@@ -117,17 +179,35 @@ function App() {
     const [isAdminRoute, setIsAdminRoute] = useState(() =>
         isAdminPathname(window.location.pathname)
     );
-    const [activeView, setActiveView] = useState(VIEWS.EXPLORE);
-    const [selectedUserId, setSelectedUserId] = useState(null);
-    const [profileReturnView, setProfileReturnView] = useState(VIEWS.LFG);
-    const [selectedGameId, setSelectedGameId] = useState(null);
-    const [messagePeerId, setMessagePeerId] = useState(null);
-    const [lfgPreselectedGameId, setLfgPreselectedGameId] = useState("");
+    const [initialViewState] = useState(() => normalizeViewState(loadViewState()));
+    const [activeView, setActiveView] = useState(initialViewState.activeView);
+    const [selectedUserId, setSelectedUserId] = useState(initialViewState.selectedUserId);
+    const [profileReturnView, setProfileReturnView] = useState(
+        initialViewState.profileReturnView
+    );
+    const [selectedGameId, setSelectedGameId] = useState(initialViewState.selectedGameId);
+    const [messagePeerId, setMessagePeerId] = useState(initialViewState.messagePeerId);
+    const [lfgPreselectedGameId, setLfgPreselectedGameId] = useState(
+        initialViewState.lfgPreselectedGameId
+    );
     const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
     const [postsReloadTick, setPostsReloadTick] = useState(0);
     const [searchQuery, setSearchQuery] = useState("");
     const [libraryGames, setLibraryGames] = useState(loadLibraryGames);
     const translate = useTranslation(language);
+
+    const handleSessionExpired = useCallback(() => {
+        clearViewState();
+        setCurrentUser(null);
+        setSurveyCompleted(null);
+        setAuthView("login");
+        setActiveView(VIEWS.EXPLORE);
+        setSelectedGameId(null);
+        setSelectedUserId(null);
+        setMessagePeerId(null);
+        setProfileReturnView(VIEWS.LFG);
+        setLfgPreselectedGameId("");
+    }, []);
 
     useEffect(() => {
         function handlePopState() {
@@ -143,13 +223,18 @@ function App() {
         const restoreSession = async () => {
             try {
                 const user = await fetchCurrentUser();
-                if (isActive) {
-                    setCurrentUser(user);
+                if (!isActive) {
+                    return;
                 }
+                if (user) {
+                    setCurrentUser(user);
+                    return;
+                }
+                handleSessionExpired();
             } catch (error) {
                 console.error("App.restoreSession", error);
                 if (isActive) {
-                    setCurrentUser(null);
+                    handleSessionExpired();
                 }
             }
         };
@@ -157,7 +242,29 @@ function App() {
         return () => {
             isActive = false;
         };
-    }, []);
+    }, [handleSessionExpired]);
+
+    useEffect(() => {
+        if (!currentUser) {
+            return;
+        }
+        saveViewState({
+            activeView,
+            selectedGameId,
+            selectedUserId,
+            messagePeerId,
+            profileReturnView,
+            lfgPreselectedGameId,
+        });
+    }, [
+        currentUser,
+        activeView,
+        selectedGameId,
+        selectedUserId,
+        messagePeerId,
+        profileReturnView,
+        lfgPreselectedGameId,
+    ]);
 
     useEffect(() => {
         if (!currentUser) {
@@ -176,7 +283,7 @@ function App() {
                     return;
                 }
                 if (error.status === UNAUTHORIZED_STATUS) {
-                    setCurrentUser(null);
+                    handleSessionExpired();
                     return;
                 }
                 setSurveyCompleted(SURVEY_CHECK_FAILED);
@@ -186,7 +293,7 @@ function App() {
         return () => {
             isActive = false;
         };
-    }, [currentUser, surveyRetryCount]);
+    }, [currentUser, surveyRetryCount, handleSessionExpired]);
 
     function handleLoginSuccess(user) {
         setCurrentUser(user);
@@ -200,15 +307,6 @@ function App() {
         setSurveyCompleted(null);
         setSurveyRetryCount((count) => count + 1);
     }
-
-    const handleSessionExpired = useCallback(() => {
-        setCurrentUser(null);
-        setSurveyCompleted(null);
-        setAuthView("login");
-        setActiveView(VIEWS.EXPLORE);
-        setSelectedGameId(null);
-        setSelectedUserId(null);
-    }, []);
 
     async function handleLogout() {
         await logout();
