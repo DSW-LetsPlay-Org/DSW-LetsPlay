@@ -17,6 +17,8 @@ import RegisterForm from "./components/RegisterForm.jsx";
 import RecoveryForm from "./components/RecoveryForm.jsx";
 import { fetchCurrentUser, logout } from "./services/authService.js";
 import { MIN_SEARCH_LENGTH } from "./services/searchService.js";
+import { EMPTY_SEARCH_FILTERS, hasActiveFilters } from "./data/searchFilters.js";
+import { useVideogameFilterOptions } from "./hooks/useVideogameFilterOptions.js";
 import { clearViewState, loadViewState, saveViewState } from "./services/viewStateService.js";
 import ProfileForm from "./ProfileForm.jsx";
 import WelcomeSurvey from "./WelcomeSurvey.jsx";
@@ -205,8 +207,12 @@ function App() {
     const [searchDraft, setSearchDraft] = useState("");
     const [searchQuery, setSearchQuery] = useState("");
     const [searchTab, setSearchTab] = useState("all");
+    const [searchFilters, setSearchFilters] = useState(EMPTY_SEARCH_FILTERS);
     const [libraryGames, setLibraryGames] = useState(loadLibraryGames);
     const translate = useTranslation(language);
+    const videogameFilterOptions = useVideogameFilterOptions({
+        enabled: Boolean(currentUser)
+    });
 
     const handleSessionExpired = useCallback(() => {
         clearViewState();
@@ -219,6 +225,10 @@ function App() {
         setMessagePeerId(null);
         setProfileReturnView(VIEWS.LFG);
         setLfgPreselectedGameId("");
+        setSearchDraft("");
+        setSearchQuery("");
+        setSearchTab("all");
+        setSearchFilters(EMPTY_SEARCH_FILTERS);
     }, []);
 
     useEffect(() => {
@@ -366,13 +376,14 @@ function App() {
         setActiveView(VIEWS.LFG);
     }
 
-    function handleOpenSearchResults(query, tab = "all") {
+    function handleOpenSearchResults(query, tab = "all", filters = EMPTY_SEARCH_FILTERS) {
         const trimmedQuery = query.trim();
-        if (trimmedQuery.length < MIN_SEARCH_LENGTH) {
+        if (trimmedQuery.length < MIN_SEARCH_LENGTH && !hasActiveFilters(filters)) {
             return;
         }
         setSearchDraft(trimmedQuery);
         setSearchQuery(trimmedQuery);
+        setSearchFilters(filters);
         setSearchTab(tab);
         setActiveView(VIEWS.SEARCH);
         setSelectedGameId(null);
@@ -560,13 +571,19 @@ function App() {
                 />
             );
         }
-        if (activeView === VIEWS.SEARCH && searchQuery !== "") {
+        if (activeView === VIEWS.SEARCH) {
             return (
                 <SearchResults
                     language={language}
                     query={searchQuery}
                     tab={searchTab}
                     onTabChange={setSearchTab}
+                    filters={searchFilters}
+                    onFiltersChange={setSearchFilters}
+                    onClearFilters={() => setSearchFilters(EMPTY_SEARCH_FILTERS)}
+                    filterOptions={videogameFilterOptions}
+                    isLoadingFilterOptions={videogameFilterOptions.isLoading}
+                    filterOptionsError={videogameFilterOptions.hasError}
                     onOpenProfile={handleOpenUserProfile}
                     onSelectGame={handleSelectGame}
                     onSessionExpired={handleSessionExpired}
@@ -680,6 +697,9 @@ function App() {
                         onSelectUser={handleOpenUserProfile}
                         onSelectGame={handleSelectGame}
                         onOpenResults={handleOpenSearchResults}
+                        filterOptions={videogameFilterOptions}
+                        isLoadingFilterOptions={videogameFilterOptions.isLoading}
+                        filterOptionsError={videogameFilterOptions.hasError}
                         onSessionExpired={handleSessionExpired}
                     />
                 </div>

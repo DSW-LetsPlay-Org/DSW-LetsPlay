@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { EMPTY_SEARCH_FILTERS, hasActiveFilters } from "../../data/searchFilters.js";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import { useSearchSuggestions } from "../../hooks/useSearchSuggestions.js";
 import { MIN_SEARCH_LENGTH } from "../../services/searchService.js";
+import SearchFilters from "../SearchFilters/SearchFilters.jsx";
 import UserAvatar from "../UserAvatar/UserAvatar.jsx";
 import "./Omnibox.css";
 
@@ -110,10 +112,13 @@ function SuggestionContent({ group, entry, translate }) {
  * @param {string} props.language - Active UI language code.
  * @param {string} props.value - Controlled input text.
  * @param {Function} props.onChange - Called with the next input text.
- * @param {Function} props.onSearch - Called with the submitted query.
+ * @param {Function} props.onSearch - Called with the submitted query and filters.
  * @param {Function} props.onSelectUser - Opens a user profile.
  * @param {Function} props.onSelectGame - Opens a videogame detail page.
  * @param {Function} props.onOpenResults - Opens the results page on a given tab.
+ * @param {Object} [props.filterOptions] - Available genres and platforms.
+ * @param {boolean} [props.isLoadingFilterOptions] - Whether the options are loading.
+ * @param {boolean} [props.filterOptionsError] - Whether the options failed to load.
  * @param {Function} [props.onSessionExpired] - Called when the session is rejected.
  * @returns {JSX.Element} The omnibox.
  */
@@ -125,27 +130,35 @@ function Omnibox({
     onSelectUser,
     onSelectGame,
     onOpenResults,
+    filterOptions = {},
+    isLoadingFilterOptions = false,
+    filterOptionsError = false,
     onSessionExpired
 }) {
     const translate = useTranslation(language);
     const containerRef = useRef(null);
     const [isOpen, setIsOpen] = useState(false);
     const [activeIndex, setActiveIndex] = useState(-1);
+    const [filters, setFilters] = useState(EMPTY_SEARCH_FILTERS);
+    const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
     const trimmedValue = value.trim();
-    const canSearch = trimmedValue.length >= MIN_SEARCH_LENGTH;
+    const canSearch = trimmedValue.length >= MIN_SEARCH_LENGTH || hasActiveFilters(filters);
     const { suggestions, isLoading } = useSearchSuggestions({
         query: value,
-        enabled: isOpen,
+        enabled: isOpen || isFilterMenuOpen,
+        filters,
         onSessionExpired
     });
     const items = flattenSuggestions(suggestions);
-    const isPanelVisible = isOpen && canSearch;
+    const isPanelVisible = isOpen && canSearch && !isFilterMenuOpen;
 
     useEffect(() => {
         function handlePointerDown(event) {
             if (containerRef.current && !containerRef.current.contains(event.target)) {
                 setIsOpen(false);
                 setActiveIndex(-1);
+                setIsFilterMenuOpen(false);
+                setFilters(EMPTY_SEARCH_FILTERS);
             }
         }
 
@@ -156,6 +169,8 @@ function Omnibox({
     function closePanel() {
         setIsOpen(false);
         setActiveIndex(-1);
+        setIsFilterMenuOpen(false);
+        setFilters(EMPTY_SEARCH_FILTERS);
     }
 
     function handleSelect(item) {
@@ -168,9 +183,9 @@ function Omnibox({
         } else if (group === "games") {
             onSelectGame(entry.id_videogame);
         } else if (group === "communities") {
-            onOpenResults(trimmedValue, "communities");
+            onOpenResults(trimmedValue, "communities", filters);
         } else {
-            onOpenResults(trimmedValue, "posts");
+            onOpenResults(trimmedValue, "posts", filters);
         }
         closePanel();
     }
@@ -183,6 +198,13 @@ function Omnibox({
 
     function handleFocus() {
         if (canSearch) {
+            setIsOpen(true);
+        }
+    }
+
+    function handleFilterMenuChange(nextOpen) {
+        setIsFilterMenuOpen(nextOpen);
+        if (!nextOpen && hasActiveFilters(filters)) {
             setIsOpen(true);
         }
     }
@@ -225,13 +247,13 @@ function Omnibox({
         if (!canSearch) {
             return;
         }
+        onSearch(trimmedValue, "all", filters);
         closePanel();
-        onSearch(trimmedValue);
     }
 
     function handleViewAll() {
+        onOpenResults(trimmedValue, "all", filters);
         closePanel();
-        onOpenResults(trimmedValue, "all");
     }
 
     function renderGroup(group) {
@@ -278,29 +300,44 @@ function Omnibox({
 
     return (
         <div className="omnibox" ref={containerRef}>
-            <form className="omnibox-form" role="search" onSubmit={handleSubmit}>
-                <label htmlFor="app-global-search" className="app-sr-only">
-                    {translate("omnibox.label")}
-                </label>
-                <input
-                    id="app-global-search"
-                    type="search"
-                    className="app-search-input omnibox-input"
-                    value={value}
-                    onChange={handleChange}
-                    onFocus={handleFocus}
-                    onKeyDown={handleKeyDown}
-                    placeholder={translate("omnibox.placeholder")}
-                    autoComplete="off"
-                    role="combobox"
-                    aria-expanded={isPanelVisible}
-                    aria-controls={LISTBOX_ID}
-                    aria-autocomplete="list"
-                    aria-activedescendant={
-                        activeIndex >= 0 ? `${OPTION_ID_PREFIX}${activeIndex}` : undefined
-                    }
+            <div className="omnibox-controls">
+                <form className="omnibox-form" role="search" onSubmit={handleSubmit}>
+                    <label htmlFor="app-global-search" className="app-sr-only">
+                        {translate("omnibox.label")}
+                    </label>
+                    <input
+                        id="app-global-search"
+                        type="search"
+                        className="app-search-input omnibox-input"
+                        value={value}
+                        onChange={handleChange}
+                        onFocus={handleFocus}
+                        onKeyDown={handleKeyDown}
+                        placeholder={translate("omnibox.placeholder")}
+                        autoComplete="off"
+                        role="combobox"
+                        aria-expanded={isPanelVisible}
+                        aria-controls={LISTBOX_ID}
+                        aria-autocomplete="list"
+                        aria-activedescendant={
+                            activeIndex >= 0 ? `${OPTION_ID_PREFIX}${activeIndex}` : undefined
+                        }
+                    />
+                </form>
+
+                <SearchFilters
+                    language={language}
+                    variant="panel"
+                    filters={filters}
+                    options={filterOptions}
+                    isLoadingOptions={isLoadingFilterOptions}
+                    optionsError={filterOptionsError}
+                    onChange={setFilters}
+                    onClear={() => setFilters(EMPTY_SEARCH_FILTERS)}
+                    onOpenChange={handleFilterMenuChange}
+                    open={isFilterMenuOpen}
                 />
-            </form>
+            </div>
 
             {isPanelVisible && (
                 <div className="omnibox-panel">
@@ -312,7 +349,9 @@ function Omnibox({
 
                     {!isLoading && items.length === 0 && (
                         <p className="omnibox-status" role="status">
-                            {translate("omnibox.noResults", { query: trimmedValue })}
+                            {trimmedValue === ""
+                                ? translate("omnibox.noFilterResults")
+                                : translate("omnibox.noResults", { query: trimmedValue })}
                         </p>
                     )}
 

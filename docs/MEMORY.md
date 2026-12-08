@@ -8,6 +8,7 @@ Memoria de la documentación. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50
 - Sueltos antiguos (`Requisitos funcionales.md`, `Casos de uso.md`, etc.) duplican el contenido de los numerados. No los edites.
 - `EstandarDeCodigo.md` está en versión 1.1 (2026-11-27), adaptado al código actual.
 - Fase social (2026-11-27): privacidad, solicitudes y CU-29/30 implementados en código; CU-31/32 (mute), notificaciones y feed siguen fuera.
+- Búsqueda global (2026-12-07): CU-36 actualizado con filtros contextuales por género/plataforma (solo videojuegos), visibilidad de perfiles y de comunidades, y búsqueda solo con filtros (FA04). RF-114 sin cambios.
 
 ## Decisiones (y por qué)
 - IDs canónicos RF-01…RF-136, CU-01…CU-51, RN-01…RN-30. Actores: Visitante, Usuario, Moderador, Administrador.
