@@ -67,12 +67,27 @@ function belongsToPeer(message, peerId) {
  *
  * @param {Object} options - Hook options.
  * @param {string|null} options.initialPeerId - Account to open first, if any.
+ * @param {string} options.currentUserId - Signed-in account uuid.
  * @param {() => void} options.onSessionExpired - Handles an expired session.
+ * @param {(peerId: string) => void} options.onPeerUnread - Marks a peer as unread.
+ * @param {(peerId: string) => void} options.onPeerRead - Clears the unread state of a peer.
  * @returns {Object} Page state and actions.
  * @example
- * const messaging = useMessaging({ initialPeerId: null, onSessionExpired });
+ * const messaging = useMessaging({
+ *     initialPeerId: null,
+ *     currentUserId: user.id,
+ *     onSessionExpired,
+ *     onPeerUnread,
+ *     onPeerRead
+ * });
  */
-export function useMessaging({ initialPeerId, onSessionExpired }) {
+export function useMessaging({
+    initialPeerId,
+    currentUserId,
+    onSessionExpired,
+    onPeerUnread,
+    onPeerRead
+}) {
     const [conversations, setConversations] = useState([]);
     const [conversationsState, setConversationsState] = useState(LOAD_STATE.LOADING);
     const [activePeerId, setActivePeerId] = useState(initialPeerId);
@@ -173,10 +188,21 @@ export function useMessaging({ initialPeerId, onSessionExpired }) {
         refreshConversations();
         if (belongsToPeer(event.message, activePeerId)) {
             appendToThread([event.message]);
+            return;
         }
-    }, [activePeerId, appendToThread, refreshConversations]);
+        if (event.message.id_recipient === currentUserId) {
+            onPeerUnread(event.message.id_sender);
+        }
+    }, [activePeerId, appendToThread, currentUserId, onPeerUnread, refreshConversations]);
 
     useMessageSocket(handleSocketEvent);
+
+    useEffect(() => {
+        if (activePeerId === null) {
+            return;
+        }
+        onPeerRead(activePeerId);
+    }, [activePeerId, onPeerRead]);
 
     function selectPeer(peerId) {
         setActivePeerId(peerId);
@@ -190,6 +216,7 @@ export function useMessaging({ initialPeerId, onSessionExpired }) {
         setBlockErrorKey(null);
         try {
             await blockUser(activePeerId);
+            onPeerRead(activePeerId);
             selectPeer(null);
             refreshConversations();
         } catch (error) {

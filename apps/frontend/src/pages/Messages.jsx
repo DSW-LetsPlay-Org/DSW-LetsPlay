@@ -15,12 +15,29 @@ import "./Messages.css";
  * @param {string} props.language - Current application language code.
  * @param {string} props.currentUserId - Signed-in account uuid.
  * @param {string|null} props.initialPeerId - Account whose conversation opens first.
+ * @param {Set<string>} props.unreadPeerIds - Conversations with unread messages.
+ * @param {(peerId: string) => void} props.onPeerUnread - Marks a peer as unread.
+ * @param {(peerId: string) => void} props.onPeerRead - Clears the unread state of a peer.
  * @param {() => void} props.onSessionExpired - Handles an expired session.
  * @returns {JSX.Element} The rendered messages page.
  */
-function Messages({ language, currentUserId, initialPeerId, onSessionExpired }) {
+function Messages({
+    language,
+    currentUserId,
+    initialPeerId,
+    unreadPeerIds,
+    onPeerUnread,
+    onPeerRead,
+    onSessionExpired
+}) {
     const translate = useTranslation(language);
-    const messaging = useMessaging({ initialPeerId, onSessionExpired });
+    const messaging = useMessaging({
+        initialPeerId,
+        currentUserId,
+        onSessionExpired,
+        onPeerUnread,
+        onPeerRead
+    });
     const [reportTarget, setReportTarget] = useState(null);
 
     function handleReportPeer(peer) {
@@ -60,6 +77,7 @@ function Messages({ language, currentUserId, initialPeerId, onSessionExpired }) 
             <ConversationList
                 conversations={messaging.conversations}
                 activePeerId={messaging.activePeerId}
+                unreadPeerIds={unreadPeerIds}
                 currentUserId={currentUserId}
                 language={language}
                 translate={translate}

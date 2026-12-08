@@ -289,6 +289,15 @@
     background: var(--lp-primary);
 }
 
+.app-sidebar-unread-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--lp-primary);
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
 .app-sidebar-label {
     white-space: nowrap;
     overflow: hidden;

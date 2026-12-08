@@ -29,6 +29,8 @@ Aplican también las reglas de `/AGENTS.md`. Este archivo añade las específica
 ## Estado y almacenamiento
 - Para localStorage usa async/await con try/catch. Si falla, devuelve `null` o `false`.
 - La vista activa se conserva al recargar con `sessionStorage` (`letsPlay.viewState`, `services/viewStateService.js`). Guarda solo la vista y los ids de navegación; nunca datos de sesión, formularios ni modales. Se borra al cerrar sesión. Sin estado guardado, la vista por defecto es `Feed` (Inicio, `pages/Feed.jsx`).
+- El aviso de mensajes no leídos es estado en memoria de `App` (`hooks/useUnreadMessages.js`). Fuera de Mensajes, el socket global añade el peer remitente; dentro, `useMessaging` lo hace solo para conversaciones no abiertas. La barra lateral muestra un punto si hay cualquier peer no leído y `ConversationList` muestra un punto por conversación. Abrir una conversación limpia solo ese peer. No se persiste, no se guarda en `viewState` y el backend no tiene estado de leído.
+- `useMessaging` recibe `currentUserId`, `onPeerUnread` y `onPeerRead`. No abras un segundo socket en `App` cuando `Messages` ya tiene el suyo; `useMessageSocket` acepta `{ enabled }`.
 - El buscador del header es un omnibox global (`components/Omnibox` + `GET /api/search`); no filtra directamente `ExploreGames`. La búsqueda no se persiste en `sessionStorage`; al recargar, la vista vuelve a `Feed`. Los filtros del omnibox viven en memoria y se limpian cada vez que se cierra el omnibox. Los filtros de `SearchResults` viven en `App`, no se persisten y se limpian al cerrar sesión. El cliente envía el conjunto completo de filtros para que los conteos no cambien al cambiar de pestaña.
 
 ## Estilos y diseño

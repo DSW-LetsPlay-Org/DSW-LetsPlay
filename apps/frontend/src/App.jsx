@@ -19,6 +19,7 @@ import { fetchCurrentUser, logout } from "./services/authService.js";
 import { MIN_SEARCH_LENGTH } from "./services/searchService.js";
 import { EMPTY_SEARCH_FILTERS, hasActiveFilters } from "./data/searchFilters.js";
 import { useVideogameFilterOptions } from "./hooks/useVideogameFilterOptions.js";
+import { useUnreadMessages } from "./hooks/useUnreadMessages.js";
 import { clearViewState, loadViewState, saveViewState } from "./services/viewStateService.js";
 import ProfileForm from "./ProfileForm.jsx";
 import WelcomeSurvey from "./WelcomeSurvey.jsx";
@@ -213,9 +214,20 @@ function App() {
     const videogameFilterOptions = useVideogameFilterOptions({
         enabled: Boolean(currentUser)
     });
+    const {
+        unreadPeerIds,
+        hasUnreadMessages,
+        markPeerUnread,
+        clearPeerUnread,
+        clearAllUnread
+    } = useUnreadMessages({
+        currentUserId: currentUser?.id ?? null,
+        isMessagesView: activeView === VIEWS.MESSAGES
+    });
 
     const handleSessionExpired = useCallback(() => {
         clearViewState();
+        clearAllUnread();
         setCurrentUser(null);
         setSurveyCompleted(null);
         setAuthView("login");
@@ -229,7 +241,7 @@ function App() {
         setSearchQuery("");
         setSearchTab("all");
         setSearchFilters(EMPTY_SEARCH_FILTERS);
-    }, []);
+    }, [clearAllUnread]);
 
     useEffect(() => {
         function handlePopState() {
@@ -533,6 +545,9 @@ function App() {
                     language={language}
                     currentUserId={currentUser.id}
                     initialPeerId={messagePeerId}
+                    unreadPeerIds={unreadPeerIds}
+                    onPeerUnread={markPeerUnread}
+                    onPeerRead={clearPeerUnread}
                     onSessionExpired={handleSessionExpired}
                 />
             );
@@ -740,6 +755,7 @@ function App() {
                         {EXPLORE_NAV_ITEMS.map((item) => {
                             const isEnabled = item.view !== null;
                             const isActive = isEnabled && activeView === item.view;
+                            const isUnread = item.view === VIEWS.MESSAGES && hasUnreadMessages;
                             return (
                                 <button
                                     key={item.key}
@@ -757,6 +773,14 @@ function App() {
                                     <span className="app-sidebar-label">
                                         {translate(`sidebar.items.${item.key}`)}
                                     </span>
+                                    {isUnread && (
+                                        <span className="app-sidebar-unread-dot" aria-hidden="true" />
+                                    )}
+                                    {isUnread && (
+                                        <span className="app-sr-only">
+                                            {translate("sidebar.unreadMessages")}
+                                        </span>
+                                    )}
                                 </button>
                             );
                         })}
