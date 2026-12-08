@@ -1,6 +1,7 @@
 const { WebSocket, WebSocketServer } = require("ws");
 const { readSessionToken } = require("../auth/sessionCookie");
 const { hashSessionToken } = require("../auth/sessionToken");
+const { parseAllowedOrigins } = require("../auth/authMiddleware");
 
 const MESSAGE_SOCKET_PATH = "/ws/messages";
 
@@ -33,7 +34,10 @@ async function findUpgradeUser(authRepository, cookieHeader) {
  * Connections are authenticated with the session cookie during the WebSocket
  * upgrade and only receive events of the accounts they belong to.
  *
- * @param {{authRepository: object, allowedOrigin: string}} options - Session repository and frontend origin.
+ * @param {{
+ *   authRepository: object,
+ *   allowedOrigin: string|Array<string>|Set<string>
+ * }} options - Session repository and allowed frontend origin(s).
  * @returns {{
  *   handleUpgrade: Function,
  *   publishToUsers: Function
@@ -45,6 +49,7 @@ async function findUpgradeUser(authRepository, cookieHeader) {
 function createMessageHub({ authRepository, allowedOrigin }) {
     const socketServer = new WebSocketServer({ noServer: true });
     const socketsByUser = new Map();
+    const allowedOrigins = new Set(parseAllowedOrigins(allowedOrigin));
 
     /**
      * Stores an authenticated socket under its account and removes it on close.
@@ -78,7 +83,8 @@ function createMessageHub({ authRepository, allowedOrigin }) {
                 socket.destroy();
                 return;
             }
-            if (request.headers.origin !== allowedOrigin) {
+            const requestOrigin = request.headers.origin;
+            if (typeof requestOrigin !== "string" || !allowedOrigins.has(requestOrigin)) {
                 rejectUpgrade(socket, 403, "Forbidden");
                 return;
             }

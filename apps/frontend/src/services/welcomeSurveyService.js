@@ -1,3 +1,5 @@
+import { apiFetch } from "./apiConfig.js";
+
 const GAMER_PREFERENCES_PATH = "/api/me/gamer-preferences";
 
 /**
@@ -22,7 +24,7 @@ function createRequestError(message, status) {
  * @throws {Error} When the request fails. Its status property is 401 when the session has expired.
  */
 export async function loadWelcomeSurvey() {
-  const response = await fetch(GAMER_PREFERENCES_PATH);
+  const response = await apiFetch(GAMER_PREFERENCES_PATH);
   if (!response.ok) {
     throw createRequestError(`Failed to load gamer preferences (${response.status})`, response.status);
   }
@@ -38,7 +40,7 @@ export async function loadWelcomeSurvey() {
  * @throws {Error} When the request fails. Its status property is 401 when the session has expired.
  */
 export async function saveWelcomeSurvey(selection) {
-  const response = await fetch(GAMER_PREFERENCES_PATH, {
+  const response = await apiFetch(GAMER_PREFERENCES_PATH, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(selection),

@@ -50,16 +50,49 @@ function createRequireModerator(authRepository) {
 }
 
 /**
+ * Trims whitespace and removes trailing slashes from a single origin entry.
+ *
+ * @param {string} origin - Raw origin entry.
+ * @returns {string} Normalized origin string.
+ */
+function normalizeOriginEntry(origin) {
+    return origin.trim().replace(/\/+$/, "");
+}
+
+/**
+ * Parses one or more allowed origins from a comma-separated string, array, or Set.
+ *
+ * @param {string|Array<string>|Set<string>|undefined} rawOrigins - Configured origins.
+ * @returns {Array<string>} Unique, non-empty normalized origin strings.
+ */
+function parseAllowedOrigins(rawOrigins) {
+    let entries = [];
+    if (typeof rawOrigins === "string") {
+        entries = rawOrigins.split(",");
+    } else if (Array.isArray(rawOrigins) || rawOrigins instanceof Set) {
+        entries = [...rawOrigins]
+            .filter((entry) => typeof entry === "string")
+            .flatMap((entry) => entry.split(","));
+    }
+    return [...new Set(entries.map(normalizeOriginEntry).filter(Boolean))];
+}
+
+/**
  * Creates middleware that rejects state-changing requests coming from another origin,
  * which blocks cross-site form posts against the session cookie.
  *
- * @param {string} allowedOrigin - Origin of the frontend application.
+ * @param {string|Array<string>|Set<string>} allowedOrigin - Allowed frontend origin(s).
  * @returns {import("express").RequestHandler} Express middleware.
  */
 function createOriginGuard(allowedOrigin) {
+    const allowedOrigins = new Set(parseAllowedOrigins(allowedOrigin));
     return function originGuard(req, res, next) {
         const origin = req.headers.origin;
-        if (SAFE_HTTP_METHODS.includes(req.method) || origin === undefined || origin === allowedOrigin) {
+        if (
+            SAFE_HTTP_METHODS.includes(req.method)
+            || origin === undefined
+            || allowedOrigins.has(origin)
+        ) {
             next();
             return;
         }
@@ -68,6 +101,7 @@ function createOriginGuard(allowedOrigin) {
 }
 
 module.exports = {
+    parseAllowedOrigins,
     createRequireSession,
     createRequireModerator,
     createOriginGuard

@@ -1,3 +1,4 @@
+import { apiFetch } from "./apiConfig.js";
 import { createHttpError } from "./postService.js";
 
 export const DEFAULT_FEED_PAGE_SIZE = 20;
@@ -23,7 +24,7 @@ export async function fetchFeedPage({ cursor = null, limit = DEFAULT_FEED_PAGE_S
         params.set("cursor", cursor);
     }
 
-    const response = await fetch(`/api/feed?${params.toString()}`, { signal: options.signal });
+    const response = await apiFetch(`/api/feed?${params.toString()}`, { signal: options.signal });
     if (!response.ok) {
         const errorPayload = await response.json().catch(() => null);
         throw createHttpError(
