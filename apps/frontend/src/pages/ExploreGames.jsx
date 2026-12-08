@@ -3,8 +3,6 @@ import { useTranslation } from "../hooks/useTranslation.js";
 import { fetchVideogameFilters, fetchVideogames } from "../services/videogameService.js";
 import "./ExploreGames.css";
 
-const SEARCH_DEBOUNCE_MS = 250;
-
 /**
  * Computes up to two uppercase initials from a videogame name for avatar fallback.
  *
@@ -76,8 +74,6 @@ function GamePill({ label }) {
  *
  * @param {Object} props - Component props.
  * @param {string} props.language - Active UI language code.
- * @param {string} [props.searchQuery] - Search query controlled by the shell header.
- * @param {Function} [props.onClearSearch] - Callback to clear the shell search input.
  * @param {Function} [props.onSelectGame] - Callback invoked with a videogame ID when a card is opened.
  * @param {Set<string>} [props.libraryGameIds] - Set of videogame IDs saved in the local library.
  * @param {Function} [props.onToggleLibrary] - Callback to add/remove a videogame from the local library.
@@ -85,14 +81,11 @@ function GamePill({ label }) {
  */
 function ExploreGames({
     language,
-    searchQuery = "",
-    onClearSearch,
     onSelectGame,
     libraryGameIds = new Set(),
     onToggleLibrary,
 }) {
     const translate = useTranslation(language);
-    const [debouncedSearch, setDebouncedSearch] = useState(searchQuery.trim());
     const [selectedGenre, setSelectedGenre] = useState("");
     const [selectedPlatform, setSelectedPlatform] = useState("");
     const [genres, setGenres] = useState([]);
@@ -101,13 +94,6 @@ function ExploreGames({
     const [isLoading, setIsLoading] = useState(true);
     const [hasError, setHasError] = useState(false);
     const [retryCounter, setRetryCounter] = useState(0);
-
-    useEffect(() => {
-        const timeoutId = window.setTimeout(() => {
-            setDebouncedSearch(searchQuery.trim());
-        }, SEARCH_DEBOUNCE_MS);
-        return () => window.clearTimeout(timeoutId);
-    }, [searchQuery]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -142,7 +128,6 @@ function ExploreGames({
                     {
                         genre: selectedGenre,
                         platform: selectedPlatform,
-                        search: debouncedSearch,
                     },
                     { signal: controller.signal }
                 );
@@ -158,18 +143,13 @@ function ExploreGames({
 
         loadVideogames();
         return () => controller.abort();
-    }, [selectedGenre, selectedPlatform, debouncedSearch, retryCounter]);
+    }, [selectedGenre, selectedPlatform, retryCounter]);
 
-    const hasActiveFilters =
-        searchQuery.trim() !== "" || selectedGenre !== "" || selectedPlatform !== "";
+    const hasActiveFilters = selectedGenre !== "" || selectedPlatform !== "";
 
     function handleClearFilters() {
         setSelectedGenre("");
         setSelectedPlatform("");
-        setDebouncedSearch("");
-        if (onClearSearch) {
-            onClearSearch();
-        }
     }
 
     function handleToggleGenre(genre) {

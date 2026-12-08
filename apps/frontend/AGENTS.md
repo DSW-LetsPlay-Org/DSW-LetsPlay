@@ -13,6 +13,7 @@ Aplican también las reglas de `/AGENTS.md`. Este archivo añade las específica
 ## Estructura
 - `components/`: componentes reutilizables. Cada componente con su CSS junto a él.
 - `components/EditPostModal/`: edición de publicaciones desde `ProfilePosts` (solo perfil propio). Reutiliza `CreatePostModal.css`, permite texto, spoiler e imágenes, y solo aparece dentro de la ventana de 15 minutos indicada por `updated_at`/`created_at`. El backend es la fuente de verdad.
+- `components/SearchFilters/`: combo box "Filtros" reutilizado por `Omnibox` y `SearchResults`. Expande un menú de pills con géneros/plataformas (selección múltiple) y visibilidad de perfiles/comunidades (selección única). Usa tokens `--lp-*` y no `<select>`.
 - La lista de publicaciones del perfil se recarga con `postsReloadTick` (`App` → `ProfileForm` → `ProfilePosts`) tras publicar. No recargues la ventana ni remontes `ProfileForm` para refrescar posts.
 - `pages/`: pantallas completas.
 - `services/`: acceso a datos, API y localStorage.
@@ -28,6 +29,7 @@ Aplican también las reglas de `/AGENTS.md`. Este archivo añade las específica
 ## Estado y almacenamiento
 - Para localStorage usa async/await con try/catch. Si falla, devuelve `null` o `false`.
 - La vista activa se conserva al recargar con `sessionStorage` (`letsPlay.viewState`, `services/viewStateService.js`). Guarda solo la vista y los ids de navegación; nunca datos de sesión, formularios ni modales. Se borra al cerrar sesión. Sin estado guardado, la vista por defecto es `Feed` (Inicio, `pages/Feed.jsx`).
+- El buscador del header es un omnibox global (`components/Omnibox` + `GET /api/search`); no filtra directamente `ExploreGames`. La búsqueda no se persiste en `sessionStorage`; al recargar, la vista vuelve a `Feed`. Los filtros del omnibox viven en memoria y se limpian cada vez que se cierra el omnibox. Los filtros de `SearchResults` viven en `App`, no se persisten y se limpian al cerrar sesión. El cliente envía el conjunto completo de filtros para que los conteos no cambien al cambiar de pestaña.
 
 ## Estilos y diseño
 - El tema es claro. Las variables `--lp-*` (`App.css`) son las canónicas. No habrá tema oscuro.

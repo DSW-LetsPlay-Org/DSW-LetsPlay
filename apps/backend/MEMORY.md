@@ -19,6 +19,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - Publicaciones (2026-12-06): `addPostImagesAndGeneralPosts.sql` y `cascadePostDeletion.sql` aplicadas a la DB de desarrollo; cliente Prisma regenerado. Suite: 328/328. Al borrar una cuenta se borran sus posts, y con ellos comentarios, reacciones, encuesta, opciones y votos.
 - Fotos de autor (2026-12-06): los posts y comentarios públicos devuelven `author_profile_photo_url` desde `User.profile_photo_url`. Sin migración: la columna ya existía. Suite 328/328.
 - Edición de publicaciones (2026-12-06, sin commit): `PATCH /api/posts/:postId` edita texto, spoiler e imágenes. Ventana deslizante de 15 minutos desde `updated_at ?? created_at`; cada edición la reinicia vía `trg_post_updated_at`. 404 para ajeno/inexistente, 403 vencida, 400 vacía o imagen inválida. Suite: 357/357.
+- Búsqueda global (2026-12-07, sin commit): `GET /api/search?q&type&limit&offset` con sesión; `routes/searchRouter.js` valida y `repositories/searchRepository.js` reutiliza `visibilityFilters` y `POST_SELECT`. Devuelve conteos y grupos `users/games/communities/posts`. Filtros: `genre`/`platform` repetibles (videojuegos), `accountVisibility` (usuarios) y `communityVisibility` (comunidades); `q` puede ir vacío si hay filtros. Suite: 412/412.
 
 ## Decisiones (y por qué)
 - Prisma 6.19.3 y no 7.x: Prisma 7 genera TypeScript. Ejecutar la app en CommonJS exigiría un paso de `tsc`, que no fue aprobado. Migrar a 7 cuando haya build aprobado.
@@ -40,12 +41,15 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - 2026-12-06: las imágenes subidas viven en `apps/backend/uploads/` (resuelto como `../uploads` desde `src/app.js`). Antes `../../uploads` apuntaba a `apps/uploads`, fuera del backend. La carpeta está en `.gitignore`.
 - 2026-12-06 feed: fuentes = seguidos + comunidades propias + comunidades públicas. Sin follows ni comunidades: posts de preferencias de la encuesta y, si no hay coincidencias, públicos generales. Orden cronológico (`created_at`, `id_post`) para ser determinista. Cursor opaco `<ISO>|<uuid>`. Privacidad con `buildVisibleAccountFilter`, bloqueos con `buildNotBlockedFilter`.
 - 2026-12-06: la ventana de edición se ancla en `updated_at` porque `trg_post_updated_at` solo se dispara en `UPDATE` (en creación queda `NULL`). Las imágenes se reemplazan en una transacción (`deleteMany` + `create`); el repositorio acepta rutas ya guardadas (incluida la `image_url` legacy) además del patrón del post.
+- 2026-12-07: los filtros de `/api/search` son contextuales. Géneros/plataformas se comparan con `caseInsensitiveEquals` dentro de un `OR` por grupo; la visibilidad usa `User.is_private` y `Communities.type`. Los conteos aplican los mismos filtros y `q` vacío solo se acepta si hay al menos un filtro. Sin texto, solo se consultan los grupos con un filtro activo (los demás devuelven 0 y listas vacías).
 
 ## Errores a evitar
 - Cambiar `prisma/schema.prisma` y no ejecutar `prisma generate`: el cliente queda viejo y el error apunta al payload (`Argument User is missing`) en lugar de al cliente. Script: `npm run prisma:generate`.
 - Con escrituras anidadas de Prisma (`PostImages: { create }`) usa relaciones (`User: { connect }`); no mezcles FKs escalares (`id_user`, `id_videogame`) con el input checked.
 - El rol `letsplay_admin` no es dueño de las tablas y no puede hacer `ALTER TABLE`. Las migraciones se aplican como `postgres`: `docker exec -i letsplay psql -U postgres -d letsplay < archivo.sql`.
 - Prisma compila `mode: "insensitive"` a `ILIKE`: `_` y `%` del usuario actúan como comodines. Usar `caseInsensitiveEquals` en igualdades. Las búsquedas `contains` conservan su comportamiento anterior.
+- En `/api/search` escapa `%`, `_` y `\` antes de `contains` con `escapeLikePattern`: sin eso, los comodines del usuario alteran la búsqueda. Los perfiles privados solo devuelven identidad pública (sin `description`).
+- En los filtros de género/plataforma no uses `contains`: son igualdades exactas con `caseInsensitiveEquals`. Para varios valores, agrupa un `OR` por filtro dentro de `AND`; no apliques un filtro a un grupo que no le corresponde.
 - Un `update` o `delete` sin registro lanza `P2025`; el código de unicidad es `P2002` (no `23505`). `authRouter` usa `P2002`.
 - En `PATCH /api/posts/:postId` la ruta no valida el uuid de cada imagen: el repositorio acepta las rutas ya guardadas (incluida `image_url` legacy). Si validas solo el patrón en la ruta, rechazas imágenes legacy al reeditar.
 - `count()` devuelve número, no texto: `COUNT` de `pg` era string.

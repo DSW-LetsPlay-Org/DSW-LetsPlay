@@ -14,6 +14,7 @@ const { createMessagesRouter } = require("./routes/messagesRouter");
 const { createPostsRouter } = require("./routes/postsRouter");
 const { createFeedRouter } = require("./routes/feedRouter");
 const { createProfileRouter } = require("./routes/profileRouter");
+const { createSearchRouter } = require("./routes/searchRouter");
 const {
     createRequireModerator,
     createOriginGuard,
@@ -128,6 +129,7 @@ function resolveRepositories(dependencies) {
             postRepository: dependencies.postRepository,
             feedRepository: dependencies.feedRepository,
             profileRepository: dependencies.profileRepository,
+            searchRepository: dependencies.searchRepository,
             messageHub: dependencies.messageHub,
             requireModerator: dependencies.requireModerator,
             uploadDir: dependencies.uploadDir
@@ -147,6 +149,7 @@ function resolveRepositories(dependencies) {
         postRepository: undefined,
         feedRepository: undefined,
         profileRepository: undefined,
+        searchRepository: undefined,
         messageHub: undefined,
         requireModerator: undefined,
         uploadDir: undefined
@@ -174,6 +177,7 @@ function createApp(dependencies) {
         postRepository,
         feedRepository,
         profileRepository,
+        searchRepository,
         messageHub,
         requireModerator,
         uploadDir
@@ -258,6 +262,9 @@ function createApp(dependencies) {
                 originGuard,
                 createProfileRouter(authRepository, profileRepository, reportRepository)
             );
+        }
+        if (searchRepository) {
+            app.use("/api/search", createSearchRouter(searchRepository, authRepository));
         }
     }
 
