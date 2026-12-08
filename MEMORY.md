@@ -3,6 +3,7 @@
 Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `apps/frontend/MEMORY.md`, `apps/backend/MEMORY.md`, `database/MEMORY.md`.
 
 ## Estado actual
+- Vista de configuración y preferencias (2026-12-08, sin commit): `pages/Settings.jsx` (Figma `78:989`) con privacidad y cuenta a la izquierda y preferencias de juego a la derecha. Se entra por el ítem "Configuración" de la barra lateral y por un botón junto a "Editar perfil". El perfil ya no muestra esas dos secciones. Detalle en `apps/frontend/MEMORY.md`.
 - Feed de inicio (2026-12-06, sin commit, rama `feat/feed-main-page`): vista por defecto con publicaciones de seguidos y comunidades; sin seguidos ni comunidades, posts de la encuesta y luego generales. Scroll infinito. Detalle en `apps/backend/MEMORY.md` y `apps/frontend/MEMORY.md`.
 - Búsqueda global / omnibox (2026-12-07, sin commit, rama `feat/omnibox-search-bar`): header con sugerencias agrupadas (`components/Omnibox`) y página `SearchResults`; `GET /api/search` devuelve conteos y hasta 4 grupos (usuarios, juegos, comunidades, publicaciones). Incluye filtros contextuales: géneros/plataformas (múltiples) solo para juegos, visibilidad de perfiles y de comunidades. No se persiste en `viewState`; recargar vuelve a `Feed`.
 - `feat/posts-creation` (2026-11-30, sin commit): modal global "Crear publicación" (texto + hasta 3 imágenes + spoiler), borrador solo de texto en localStorage y feed propio en el perfil. Incluye `PostImages`, `Post.id_videogame` opcional, `POST /api/posts` y `GET /api/posts/user/:userId`.
@@ -14,6 +15,7 @@ Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `
 - Nodos Figma `78:989`, `80:725` y `81:1051` inspeccionados con Chrome DevTools. No se auditó visualmente la implementación en ejecución.
 - Mensajería privada (2026-11-28, sin commit): CU-33, CU-34 y CU-35 implementados en backend y frontend. Nodo Figma `75:639` (Mensajes / Conversaciones privadas) inspeccionado con Chrome DevTools. Pendiente la auditoría visual con `figma-parity` y la prueba en navegador con dos cuentas.
 - Aviso de mensajes no leídos (2026-12-08, rama `feat/notifications`): punto en la barra lateral y en cada conversación de la bandeja; estado en memoria, sin backend ni persistencia. Detalle en `apps/frontend/MEMORY.md`.
+- Tarjeta de notificaciones de mensajes (2026-12-08, rama `feat/notification-management`, sin commit): en la columna derecha de Configuración, con switch; preferencia por cuenta en `localStorage` que solo oculta el punto de la barra lateral. No existe en Figma `78:989` ni hay RF en `docs/`. Detalle en `apps/frontend/MEMORY.md`.
 - Rama `main` al día con `origin/main` (2026-11-27). PR #11 (AGENTS/MEMORY por carpeta) y PR #12 (LFG) fusionados.
 - Cambio sin commit el 2026-11-27: una línea nueva en `AGENTS.md` (Comentarios: priorizar no usar comentarios). Los commits los hace el usuario.
 - Tarea Trello #48 (registro, login y logout) completada en frontend.
@@ -24,6 +26,10 @@ Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `
 - `node_modules` y `dist` dejaron de estar versionados (2026-11-27, `git rm --cached`); ahora están en `.gitignore`.
 
 ## Decisiones (y por qué)
+- 2026-12-08: la vista de configuración mueve solo las preferencias de juego y privacidad/cuenta; "Datos del perfil" sigue en el perfil (el usuario lo decidió así, aunque Figma `78:989` los muestra juntos).
+- 2026-12-08: se omiten el toggle "Looking to Play", "Modalidad preferida", "Cambiar contraseña" y "Eliminar cuenta" de Figma: `looking_to_play` y `preferred_style` existen en la base pero ningún endpoint los expone, y los otros dos no existen. YAGNI; quedan como ticket aparte.
+- 2026-12-08: la preferencia de avisos de mensajes se guarda en `localStorage` por cuenta, no en backend (decisión del usuario): sin migración, sin endpoint y sin pruebas de servidor. Solo afecta al punto de la barra lateral; los puntos por conversación de la bandeja no cambian. Falta RF en `docs/` y la tarjeta en Figma `78:989`.
+- 2026-12-08: las preferencias se siguen editando con la encuesta en modo edición, no con los campos de texto de Figma, para no cambiar la interacción. Aceptar una solicitud ya no incrementa el conteo de seguidores en vivo: el perfil lo vuelve a pedir al montarse.
 - 2026-12-06: el inicio (vista por defecto) es el feed. Incluye posts de comunidades públicas aunque el usuario no pertenezca, para conectar con más personas (decisión del usuario). Cronológico y determinista.
 - 2026-12-07: la búsqueda global no se guarda en `letsPlay.viewState`; el omnibox muestra sugerencias y abre una página de resultados. Las cuentas privadas aparecen solo con identidad pública (sin bio ni conteos).
 - 2026-12-07: los filtros de búsqueda son contextuales (cada uno afecta solo a su grupo) y no se persisten. Los del omnibox se limpian al cerrarlo; los de `SearchResults` viven en `App` hasta limpiarlos o cerrar sesión. El cliente envía el conjunto completo para que los conteos no salten al cambiar de pestaña.
@@ -50,6 +56,9 @@ Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `
 - No fusiones `feat/gaming-survey` ni toques código, localStorage o `node_modules` sin aprobación.
 
 ## Próximos pasos
+- Ticket aparte para los controles de Figma `78:989` sin backend: toggle "Looking to Play", "Modalidad preferida", "Cambiar contraseña" y "Eliminar cuenta". Requiere endpoint, validación y pruebas.
+- Ticket aparte para las notificaciones de mensajes: añadir la tarjeta al prototipo de Figma `78:989` y el RF de preferencias de notificación en `docs/`.
+- Auditoría `figma-parity` de la vista de configuración con la app en ejecución (pendiente).
 - Terminar CU-29 (bloquear usuario) y CU-30 (desbloquear usuario): revisar flujos end-to-end y paridad visual de los controles de bloqueo en el perfil.
 - Fase 2 (2026-11-28, sin commit): autenticación con sesiones en `ActiveSessions`, preferencias por cuenta y edición desde perfil. Pendiente: `.env` local debe usar `PGUSER=letsplay_admin`; decidir el contraste de `#bb8484` (no cumple AA); alinear etiquetas de horario con LFG; `POST /api/reports` debe usar la sesión.
 - Recuperación de contraseña restaurada en rama `feat/password-recovery`: UI con RecoveryForm, enlace en login, claves i18n, servicio y endpoint en backend con pruebas. Moderación bloqueada hasta definir permisos.

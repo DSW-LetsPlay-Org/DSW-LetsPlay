@@ -223,9 +223,10 @@ export function ProfileSummary({ profile, videogames, translate }) {
  * @param {Object[]} props.videogames - Active videogame catalog.
  * @param {(key: string) => string} props.translate - The translation function.
  * @param {() => void} props.onEdit - Edit action.
+ * @param {() => void} props.onOpenSettings - Opens the settings and preferences view.
  * @returns {JSX.Element} The rendered profile overview panel.
  */
-export function ConfirmedProfilePanel({ profile, videogames, translate, onEdit }) {
+export function ConfirmedProfilePanel({ profile, videogames, translate, onEdit, onOpenSettings }) {
     const displayName = profile.visibleName || profile.username || "";
 
     return (
@@ -237,13 +238,22 @@ export function ConfirmedProfilePanel({ profile, videogames, translate, onEdit }
                     photoUrl={profile.avatarUrl}
                     className="profile-avatar-circle"
                 />
-                <button
-                    type="button"
-                    className="profile-button profile-button--primary"
-                    onClick={onEdit}
-                >
-                    {translate("profile.confirmed.edit")}
-                </button>
+                <div className="profile-overview-actions">
+                    <button
+                        type="button"
+                        className="profile-button profile-button--secondary"
+                        onClick={onOpenSettings}
+                    >
+                        {translate("settings.actions.open")}
+                    </button>
+                    <button
+                        type="button"
+                        className="profile-button profile-button--primary"
+                        onClick={onEdit}
+                    >
+                        {translate("profile.confirmed.edit")}
+                    </button>
+                </div>
             </div>
             <div className="profile-overview-body">
                 <h2 id="profile-confirmed-title" className="profile-section-title">
