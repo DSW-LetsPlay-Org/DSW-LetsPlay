@@ -29,6 +29,11 @@
     font-size: 0.8125rem;
 }
 
+.search-filter-bar {
+    display: flex;
+    width: 100%;
+}
+
 .search-tabs {
     display: flex;
     gap: 20px;

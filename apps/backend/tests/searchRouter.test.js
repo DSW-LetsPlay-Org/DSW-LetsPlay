@@ -59,7 +59,13 @@ describe("parseSearchQuery", () => {
             query: "coop",
             type: "all",
             limit: 10,
-            offset: 0
+            offset: 0,
+            filters: {
+                genres: [],
+                platforms: [],
+                accountVisibility: "all",
+                communityVisibility: "all"
+            }
         });
     });
 
@@ -81,6 +87,78 @@ describe("parseSearchQuery", () => {
 
     it("should reject an offset when searching every group", () => {
         assert.ok(parseSearchQuery({ q: "coop", type: "all", offset: "10" }).error);
+    });
+
+    it("should accept genre and platform filters when the query is valid", () => {
+        const parsed = parseSearchQuery({
+            q: "coop",
+            genre: "  RPG  ",
+            platform: "PC"
+        });
+
+        assert.deepEqual(parsed.value.filters, {
+            genres: ["RPG"],
+            platforms: ["PC"],
+            accountVisibility: "all",
+            communityVisibility: "all"
+        });
+    });
+
+    it("should accept repeated genre parameters without duplicates", () => {
+        const parsed = parseSearchQuery({
+            q: "coop",
+            genre: ["RPG", "Action", "RPG"]
+        });
+
+        assert.deepEqual(parsed.value.filters.genres, ["RPG", "Action"]);
+    });
+
+    it("should allow a filter-only search when q is absent", () => {
+        const parsed = parseSearchQuery({ accountVisibility: "private" });
+
+        assert.equal(parsed.value.query, "");
+        assert.equal(parsed.value.filters.accountVisibility, "private");
+    });
+
+    it("should normalize visibility values to lowercase", () => {
+        const parsed = parseSearchQuery({
+            communityVisibility: "PUBLIC"
+        });
+
+        assert.equal(parsed.value.filters.communityVisibility, "public");
+    });
+
+    it("should reject a request without q or filters", () => {
+        assert.ok(parseSearchQuery({}).error);
+    });
+
+    it("should reject a one-character q even when a filter is present", () => {
+        assert.ok(parseSearchQuery({ q: " a ", genre: "RPG" }).error);
+    });
+
+    it("should accept at most ten genre values", () => {
+        const parsed = parseSearchQuery({
+            q: "coop",
+            genre: Array.from({ length: 10 }, (_, index) => `Genre ${index}`)
+        });
+
+        assert.equal(parsed.value.filters.genres.length, 10);
+        assert.ok(parseSearchQuery({
+            q: "coop",
+            genre: Array.from({ length: 11 }, (_, index) => `Genre ${index}`)
+        }).error);
+    });
+
+    it("should reject an overlong genre filter", () => {
+        assert.ok(parseSearchQuery({ q: "coop", genre: "a".repeat(101) }).error);
+    });
+
+    it("should reject an unknown account visibility", () => {
+        assert.ok(parseSearchQuery({ q: "coop", accountVisibility: "followers" }).error);
+    });
+
+    it("should reject an unknown community visibility", () => {
+        assert.ok(parseSearchQuery({ q: "coop", communityVisibility: "members" }).error);
     });
 });
 
@@ -132,8 +210,57 @@ describe("searchRouter", () => {
                 query: "coop",
                 type: "users",
                 limit: 5,
-                offset: 0
+                offset: 0,
+                filters: {
+                    genres: [],
+                    platforms: [],
+                    accountVisibility: "all",
+                    communityVisibility: "all"
+                }
             });
         });
+    });
+
+    it("should pass the parsed filters to the repository", async () => {
+        const calls = [];
+        const repository = createMockSearchRepository({
+            async search(params) {
+                calls.push(params);
+                return {
+                    counts: { users: 1, games: 0, communities: 0, posts: 0 },
+                    users: [],
+                    games: [],
+                    communities: [],
+                    posts: []
+                };
+            }
+        });
+
+        await withServer(repository, VALID_SESSION_REPOSITORY, async (baseUrl) => {
+            const response = await searchRequest(
+                baseUrl,
+                "?genre=RPG&genre=Action&platform=PC&accountVisibility=private"
+                    + "&communityVisibility=public"
+            );
+
+            assert.equal(response.status, 200);
+            assert.deepEqual(calls[0].filters, {
+                genres: ["RPG", "Action"],
+                platforms: ["PC"],
+                accountVisibility: "private",
+                communityVisibility: "public"
+            });
+        });
+    });
+
+    it("should return an empty query when searching only with filters", async () => {
+        await withServer(createMockSearchRepository(), VALID_SESSION_REPOSITORY,
+            async (baseUrl) => {
+                const response = await searchRequest(baseUrl, "?accountVisibility=private");
+                const body = await response.json();
+
+                assert.equal(response.status, 200);
+                assert.equal(body.query, "");
+            });
     });
 });
