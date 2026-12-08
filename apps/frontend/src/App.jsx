@@ -9,6 +9,7 @@ import Messages from "./pages/Messages.jsx";
 import Feed from "./pages/Feed.jsx";
 import ModerationPanel from "./pages/ModerationPanel.jsx";
 import SearchResults from "./pages/SearchResults.jsx";
+import Settings from "./pages/Settings.jsx";
 import CreatePostModal from "./components/CreatePostModal/CreatePostModal.jsx";
 import Omnibox from "./components/Omnibox/Omnibox.jsx";
 import UserAvatar from "./components/UserAvatar/UserAvatar.jsx";
@@ -20,6 +21,7 @@ import { MIN_SEARCH_LENGTH } from "./services/searchService.js";
 import { EMPTY_SEARCH_FILTERS, hasActiveFilters } from "./data/searchFilters.js";
 import { useVideogameFilterOptions } from "./hooks/useVideogameFilterOptions.js";
 import { useUnreadMessages } from "./hooks/useUnreadMessages.js";
+import { useMessageNotificationsPreference } from "./hooks/useMessageNotificationsPreference.js";
 import { clearViewState, loadViewState, saveViewState } from "./services/viewStateService.js";
 import ProfileForm from "./ProfileForm.jsx";
 import WelcomeSurvey from "./WelcomeSurvey.jsx";
@@ -35,6 +37,7 @@ const VIEWS = {
     USER_PROFILE: "userProfile",
     MESSAGES: "messages",
     SEARCH: "search",
+    SETTINGS: "settings",
 };
 
 const VIEW_VALUES = new Set(Object.values(VIEWS));
@@ -46,6 +49,7 @@ const PROFILE_RETURN_VIEWS = new Set([
     VIEWS.PROFILE,
     VIEWS.MESSAGES,
     VIEWS.SEARCH,
+    VIEWS.SETTINGS,
 ]);
 
 const DEFAULT_VIEW_STATE = Object.freeze({
@@ -73,6 +77,7 @@ const EXPLORE_NAV_ITEMS = [
     { key: "createCommunity", view: null },
     { key: "messages", view: VIEWS.MESSAGES },
     { key: "profile", view: VIEWS.PROFILE },
+    { key: "settings", view: VIEWS.SETTINGS },
 ];
 
 const PLACEHOLDER_COMMUNITIES = ["CoopGames", "IndieGames", "SetupGamer"];
@@ -224,6 +229,12 @@ function App() {
         currentUserId: currentUser?.id ?? null,
         isMessagesView: activeView === VIEWS.MESSAGES
     });
+    const {
+        areMessageNotificationsEnabled,
+        isSaving: isSavingMessageNotifications,
+        hasSaveError: hasMessageNotificationsSaveError,
+        toggleMessageNotifications
+    } = useMessageNotificationsPreference(currentUser?.id ?? null);
 
     const handleSessionExpired = useCallback(() => {
         clearViewState();
@@ -559,6 +570,7 @@ function App() {
                     currentUserId={currentUser.id}
                     postsReloadTick={postsReloadTick}
                     onOpenUserProfile={handleOpenUserProfile}
+                    onOpenSettings={() => handleSelectView(VIEWS.SETTINGS)}
                     onProfileUpdated={(updatedProfile) => {
                         setCurrentUser((prev) => (prev
                             ? {
@@ -583,6 +595,19 @@ function App() {
                     onOpenProfile={handleOpenUserProfile}
                     onOpenMessages={handleOpenMessages}
                     onSessionExpired={handleSessionExpired}
+                />
+            );
+        }
+        if (activeView === VIEWS.SETTINGS) {
+            return (
+                <Settings
+                    language={language}
+                    onOpenUserProfile={handleOpenUserProfile}
+                    onSessionExpired={handleSessionExpired}
+                    areMessageNotificationsEnabled={areMessageNotificationsEnabled}
+                    isSavingMessageNotifications={isSavingMessageNotifications}
+                    hasMessageNotificationsSaveError={hasMessageNotificationsSaveError}
+                    onToggleMessageNotifications={toggleMessageNotifications}
                 />
             );
         }
@@ -755,7 +780,9 @@ function App() {
                         {EXPLORE_NAV_ITEMS.map((item) => {
                             const isEnabled = item.view !== null;
                             const isActive = isEnabled && activeView === item.view;
-                            const isUnread = item.view === VIEWS.MESSAGES && hasUnreadMessages;
+                            const isUnread = item.view === VIEWS.MESSAGES
+                                && hasUnreadMessages
+                                && areMessageNotificationsEnabled;
                             return (
                                 <button
                                     key={item.key}

@@ -55,6 +55,13 @@
     padding: 0 24px;
 }
 
+.profile-overview-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
 .profile-avatar-circle {
     display: flex;
     align-items: center;

@@ -1,0 +1,64 @@
+.toggle-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--lp-text-primary);
+    font-family: var(--lp-font-display);
+    font-size: 14px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+}
+
+.toggle-switch:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.toggle-switch:focus-visible {
+    outline: 2px solid var(--lp-primary);
+    outline-offset: 4px;
+}
+
+.toggle-switch-track {
+    position: relative;
+    flex-shrink: 0;
+    width: 34px;
+    height: 20px;
+    border: 1px solid var(--lp-border);
+    border-radius: 999px;
+    background: var(--lp-input-bg);
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.toggle-switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    background: var(--lp-surface);
+    box-shadow: 0 1px 2px rgba(20, 20, 20, 0.2);
+    transition: transform 0.15s ease;
+}
+
+.toggle-switch--on .toggle-switch-track {
+    border-color: var(--lp-primary);
+    background: var(--lp-primary);
+}
+
+.toggle-switch--on .toggle-switch-thumb {
+    transform: translateX(14px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toggle-switch-track,
+    .toggle-switch-thumb {
+        transition: none;
+    }
+}

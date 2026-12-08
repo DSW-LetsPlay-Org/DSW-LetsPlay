@@ -15,9 +15,7 @@ import {
     VideogameGrid,
     ConfirmedProfilePanel,
 } from "./components/ProfileFormPanels.jsx";
-import GamerPreferencesSection from "./components/GamerPreferencesSection.jsx";
 import FollowListModal from "./components/FollowListModal.jsx";
-import AccountPrivacySection from "./components/AccountPrivacySection.jsx";
 import ProfilePosts from "./components/ProfilePosts/ProfilePosts.jsx";
 import { fetchUserProfile } from "./services/followService.js";
 import "./ProfileForm.css";
@@ -58,6 +56,7 @@ function getProfileError(profile, translate) {
  * @param {string} props.currentUserId - The signed-in account uuid.
  * @param {number} [props.postsReloadTick] - Counter that triggers a posts refresh after publishing.
  * @param {(userId: string) => void} props.onOpenUserProfile - Opens another account's profile.
+ * @param {() => void} props.onOpenSettings - Opens the settings and preferences view.
  * @param {(profile: Object) => void} [props.onProfileUpdated] - Called after the profile is saved.
  * @param {() => void} [props.onSessionExpired] - Called when the server reports that the session has expired.
  * @returns {JSX.Element} The rendered profile form.
@@ -67,6 +66,7 @@ function ProfileForm({
     currentUserId,
     postsReloadTick = 0,
     onOpenUserProfile,
+    onOpenSettings,
     onProfileUpdated,
     onSessionExpired
 }) {
@@ -257,6 +257,7 @@ function ProfileForm({
                     videogames={catalogVideogames}
                     translate={translate}
                     onEdit={handleEdit}
+                    onOpenSettings={onOpenSettings}
                 />
             ) : (
                 <section className="profile-card" aria-labelledby="profile-form-title">
@@ -357,16 +358,6 @@ function ProfileForm({
                     })}
                 </button>
             </div>
-            <GamerPreferencesSection language={language} onSessionExpired={onSessionExpired} />
-            <AccountPrivacySection
-                translate={translate}
-                onSessionExpired={onSessionExpired}
-                onOpenUserProfile={onOpenUserProfile}
-                onRequestAccepted={() => setConnections((previous) => ({
-                    ...previous,
-                    followers: previous.followers + 1,
-                }))}
-            />
             {openConnectionList !== null && (
                 <FollowListModal
                     userId={currentUserId}

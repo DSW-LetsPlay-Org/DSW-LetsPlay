@@ -1,0 +1,43 @@
+.message-notifications {
+    display: grid;
+    gap: 16px;
+    font-family: var(--lp-font-body);
+}
+
+.message-notifications-title {
+    margin: 0;
+    color: var(--lp-text-primary);
+    font-family: var(--lp-font-display);
+    font-size: 20px;
+}
+
+.message-notifications-card {
+    display: grid;
+    gap: 12px;
+    justify-items: start;
+    padding: 18px;
+    border: 1px solid var(--lp-border);
+    border-radius: 16px;
+    background: var(--lp-surface);
+}
+
+.message-notifications-description {
+    margin: 0;
+    color: var(--lp-text-secondary);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.message-notifications-status {
+    margin: 0;
+    color: var(--lp-text-secondary);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.message-notifications-error {
+    margin: 0;
+    color: var(--lp-primary-hover);
+    font-size: 13px;
+    font-weight: 600;
+}

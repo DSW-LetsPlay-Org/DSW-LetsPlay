@@ -1,7 +1,6 @@
 .privacy-settings {
     display: grid;
     gap: 16px;
-    margin-top: 20px;
     font-family: var(--lp-font-body);
 }
 
