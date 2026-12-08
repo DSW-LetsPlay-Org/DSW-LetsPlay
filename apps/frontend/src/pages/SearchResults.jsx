@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { hasActiveFilters } from "../data/searchFilters.js";
 import { useTranslation } from "../hooks/useTranslation.js";
 import { useSearchResults } from "../hooks/useSearchResults.js";
 import { followUser } from "../services/followService.js";
 import { MIN_SEARCH_LENGTH } from "../services/searchService.js";
 import FeedPostCard from "../components/FeedPostCard/FeedPostCard.jsx";
+import SearchFilters from "../components/SearchFilters/SearchFilters.jsx";
 import UserAvatar from "../components/UserAvatar/UserAvatar.jsx";
 import "./SearchResults.css";
 
@@ -250,6 +252,12 @@ function ResultSection({ title, onViewAll, translate, children }) {
  * @param {string} props.query - Submitted search text.
  * @param {string} props.tab - Active tab.
  * @param {Function} props.onTabChange - Changes the active tab.
+ * @param {Object} props.filters - Active search filters.
+ * @param {Function} props.onFiltersChange - Changes the active filters.
+ * @param {Function} props.onClearFilters - Clears every filter.
+ * @param {Object} [props.filterOptions] - Available genres and platforms.
+ * @param {boolean} [props.isLoadingFilterOptions] - Whether the options are loading.
+ * @param {boolean} [props.filterOptionsError] - Whether the options failed to load.
  * @param {Function} props.onOpenProfile - Opens a user profile.
  * @param {Function} props.onSelectGame - Opens a videogame page.
  * @param {Function} [props.onSessionExpired] - Called when the session is rejected.
@@ -260,6 +268,12 @@ function SearchResults({
     query,
     tab,
     onTabChange,
+    filters,
+    onFiltersChange,
+    onClearFilters,
+    filterOptions = {},
+    isLoadingFilterOptions = false,
+    filterOptionsError = false,
     onOpenProfile,
     onSelectGame,
     onSessionExpired
@@ -275,11 +289,20 @@ function SearchResults({
         loadMore,
         reload,
         markUserFollowed
-    } = useSearchResults({ query, tab, onSessionExpired });
+    } = useSearchResults({ query, tab, filters, onSessionExpired });
     const [followingUserId, setFollowingUserId] = useState(null);
     const [actionFailed, setActionFailed] = useState(false);
     const totalCount = counts.users + counts.games + counts.communities + counts.posts;
-    const isQueryValid = query.trim().length >= MIN_SEARCH_LENGTH;
+    const trimmedQuery = query.trim();
+    const hasQuery = trimmedQuery.length > 0;
+    const hasFilters = hasActiveFilters(filters);
+    const isQueryValid = trimmedQuery.length >= MIN_SEARCH_LENGTH || hasFilters;
+    let resultsTitle = translate("search.untitled");
+    if (hasQuery) {
+        resultsTitle = translate("search.title", { query });
+    } else if (hasFilters) {
+        resultsTitle = translate("search.filteredTitle");
+    }
 
     async function handleFollow(userId) {
         setFollowingUserId(userId);
@@ -453,7 +476,9 @@ function SearchResults({
         if (totalCount === 0) {
             return (
                 <p className="search-empty" role="status">
-                    {translate("search.empty", { query })}
+                    {hasQuery
+                        ? translate("search.empty", { query })
+                        : translate("search.emptyFiltered")}
                 </p>
             );
         }
@@ -486,12 +511,25 @@ function SearchResults({
         <section className="search-results" aria-labelledby="search-results-title">
             <header className="search-results-header">
                 <h1 id="search-results-title" className="search-results-title">
-                    {translate("search.title", { query })}
+                    {resultsTitle}
                 </h1>
                 <p className="search-results-subtitle">
                     {translate("search.totalCount", { count: totalCount })}
                 </p>
             </header>
+
+            <div className="search-filter-bar">
+                <SearchFilters
+                    language={language}
+                    variant="page"
+                    filters={filters}
+                    options={filterOptions}
+                    isLoadingOptions={isLoadingFilterOptions}
+                    optionsError={filterOptionsError}
+                    onChange={onFiltersChange}
+                    onClear={onClearFilters}
+                />
+            </div>
 
             <div
                 className="search-tabs"

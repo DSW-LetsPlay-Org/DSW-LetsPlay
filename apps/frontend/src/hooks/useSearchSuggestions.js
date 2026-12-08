@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { EMPTY_SEARCH_FILTERS, hasActiveFilters } from "../data/searchFilters.js";
 import {
     MIN_SEARCH_LENGTH,
     SEARCH_SUGGESTION_LIMIT,
@@ -17,16 +18,36 @@ const EMPTY_COUNTS = { users: 0, games: 0, communities: 0, posts: 0 };
 const IDLE_STATE = {
     suggestions: EMPTY_SUGGESTIONS,
     counts: EMPTY_COUNTS,
-    resolvedQuery: null
+    resolvedKey: null
 };
 
 /**
+ * Builds a stable identity for a query and its active filters.
+ *
+ * @param {string} query - Trimmed query text.
+ * @param {Object} filters - Search filters.
+ * @returns {string} Resolution key.
+ */
+function buildResolutionKey(query, filters) {
+    const genres = Array.isArray(filters.genres) ? [...filters.genres].sort() : [];
+    const platforms = Array.isArray(filters.platforms) ? [...filters.platforms].sort() : [];
+    return [
+        query,
+        genres.join(","),
+        platforms.join(","),
+        filters.accountVisibility,
+        filters.communityVisibility
+    ].join("|");
+}
+
+/**
  * Loads a short preview of every search group while the account types in the omnibox.
- * Requests are debounced and aborted when the query changes or the box loses focus.
+ * Requests are debounced and aborted when the query, the filters or the focus change.
  *
  * @param {Object} options - Hook options.
  * @param {string} options.query - Current omnibox text.
  * @param {boolean} options.enabled - Whether the suggestion panel is open.
+ * @param {Object} [options.filters] - Active search filters.
  * @param {Function} [options.onSessionExpired] - Called when the server rejects the session.
  * @returns {{
  *   suggestions: Object,
@@ -34,12 +55,19 @@ const IDLE_STATE = {
  *   isLoading: boolean
  * }} Suggested results and their totals.
  * @example
- * const { suggestions, isLoading } = useSearchSuggestions({ query, enabled });
+ * const { suggestions, isLoading } = useSearchSuggestions({ query, enabled, filters });
  */
-export function useSearchSuggestions({ query, enabled, onSessionExpired }) {
+export function useSearchSuggestions({
+    query,
+    enabled,
+    filters = EMPTY_SEARCH_FILTERS,
+    onSessionExpired
+}) {
     const [state, setState] = useState(IDLE_STATE);
     const trimmedQuery = query.trim();
-    const isQueryValid = enabled && trimmedQuery.length >= MIN_SEARCH_LENGTH;
+    const hasFilters = hasActiveFilters(filters);
+    const isQueryValid = enabled && (trimmedQuery.length >= MIN_SEARCH_LENGTH || hasFilters);
+    const resolutionKey = buildResolutionKey(trimmedQuery, filters);
 
     useEffect(() => {
         if (!isQueryValid) {
@@ -53,7 +81,8 @@ export function useSearchSuggestions({ query, enabled, onSessionExpired }) {
                     {
                         query: trimmedQuery,
                         type: "all",
-                        limit: SEARCH_SUGGESTION_LIMIT
+                        limit: SEARCH_SUGGESTION_LIMIT,
+                        filters
                     },
                     { signal: controller.signal }
                 );
@@ -65,7 +94,7 @@ export function useSearchSuggestions({ query, enabled, onSessionExpired }) {
                         posts: data.posts
                     },
                     counts: data.counts,
-                    resolvedQuery: trimmedQuery
+                    resolvedKey: resolutionKey
                 });
             } catch (error) {
                 if (error.name === "AbortError") {
@@ -75,7 +104,7 @@ export function useSearchSuggestions({ query, enabled, onSessionExpired }) {
                     onSessionExpired?.();
                     return;
                 }
-                setState({ ...IDLE_STATE, resolvedQuery: trimmedQuery });
+                setState({ ...IDLE_STATE, resolvedKey: resolutionKey });
             }
         }, DEBOUNCE_MS);
 
@@ -83,13 +112,13 @@ export function useSearchSuggestions({ query, enabled, onSessionExpired }) {
             window.clearTimeout(timeoutId);
             controller.abort();
         };
-    }, [trimmedQuery, isQueryValid, onSessionExpired]);
+    }, [trimmedQuery, isQueryValid, resolutionKey, filters, onSessionExpired]);
 
     if (!isQueryValid) {
         return { suggestions: EMPTY_SUGGESTIONS, counts: EMPTY_COUNTS, isLoading: false };
     }
 
-    const isResolved = state.resolvedQuery === trimmedQuery;
+    const isResolved = state.resolvedKey === resolutionKey;
     return {
         suggestions: isResolved ? state.suggestions : EMPTY_SUGGESTIONS,
         counts: isResolved ? state.counts : EMPTY_COUNTS,

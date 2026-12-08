@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { EMPTY_SEARCH_FILTERS, hasActiveFilters } from "../data/searchFilters.js";
 import {
     MIN_SEARCH_LENGTH,
     SEARCH_PAGE_SIZE,
@@ -48,11 +49,14 @@ function handleSearchError(error, { onSessionExpired, onFailure }) {
 }
 
 /**
- * Loads the search results page for one query and tab, with manual pagination.
+ * Loads the search results page for one query, tab and filter set, with manual
+ * pagination.
  *
  * @param {Object} options - Hook options.
- * @param {string} options.query - Submitted search text.
+ * @param {string} options.query - Submitted search text. It may be empty when
+ *   at least one filter is active.
  * @param {string} options.tab - Active group or "all".
+ * @param {Object} [options.filters] - Active search filters.
  * @param {Function} [options.onSessionExpired] - Called when the server rejects the session.
  * @returns {{
  *   results: Object,
@@ -66,29 +70,42 @@ function handleSearchError(error, { onSessionExpired, onFailure }) {
  *   markUserFollowed: Function
  * }} Search state and actions.
  * @example
- * const { results, counts, loadMore } = useSearchResults({ query, tab });
+ * const { results, counts, loadMore } = useSearchResults({ query, tab, filters });
  */
-export function useSearchResults({ query, tab, onSessionExpired }) {
+export function useSearchResults({
+    query,
+    tab,
+    filters = EMPTY_SEARCH_FILTERS,
+    onSessionExpired
+}) {
+    const { genres, platforms, accountVisibility, communityVisibility } = filters;
+    const isSearchValid = query.trim().length >= MIN_SEARCH_LENGTH
+        || hasActiveFilters(filters);
     const [results, setResults] = useState(EMPTY_RESULTS);
     const [counts, setCounts] = useState(EMPTY_COUNTS);
-    const [isLoading, setIsLoading] = useState(query.trim().length >= MIN_SEARCH_LENGTH);
+    const [isLoading, setIsLoading] = useState(isSearchValid);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
     const [hasError, setHasError] = useState(false);
     const [reloadTick, setReloadTick] = useState(0);
 
     useEffect(() => {
-        const trimmedQuery = query.trim();
-        if (trimmedQuery.length < MIN_SEARCH_LENGTH) {
+        if (!isSearchValid) {
             return undefined;
         }
 
         const controller = new AbortController();
+        const requestFilters = { genres, platforms, accountVisibility, communityVisibility };
         async function loadResults() {
             setIsLoading(true);
             setHasError(false);
             try {
                 const data = await fetchSearchResults(
-                    { query: trimmedQuery, type: tab, limit: SEARCH_PAGE_SIZE },
+                    {
+                        query: query.trim(),
+                        type: tab,
+                        limit: SEARCH_PAGE_SIZE,
+                        filters: requestFilters
+                    },
                     { signal: controller.signal }
                 );
                 setResults({
@@ -112,21 +129,31 @@ export function useSearchResults({ query, tab, onSessionExpired }) {
 
         loadResults();
         return () => controller.abort();
-    }, [query, tab, reloadTick, onSessionExpired]);
+    }, [
+        query,
+        tab,
+        reloadTick,
+        isSearchValid,
+        genres,
+        platforms,
+        accountVisibility,
+        communityVisibility,
+        onSessionExpired
+    ]);
 
     const loadMore = useCallback(async () => {
-        const trimmedQuery = query.trim();
-        if (tab === "all" || isLoadingMore || trimmedQuery.length < MIN_SEARCH_LENGTH) {
+        if (tab === "all" || isLoadingMore || !isSearchValid) {
             return;
         }
         setIsLoadingMore(true);
         setHasError(false);
         try {
             const data = await fetchSearchResults({
-                query: trimmedQuery,
+                query: query.trim(),
                 type: tab,
                 limit: SEARCH_PAGE_SIZE,
-                offset: results[tab].length
+                offset: results[tab].length,
+                filters: { genres, platforms, accountVisibility, communityVisibility }
             });
             setResults((previous) => ({
                 ...previous,
@@ -141,7 +168,18 @@ export function useSearchResults({ query, tab, onSessionExpired }) {
         } finally {
             setIsLoadingMore(false);
         }
-    }, [query, tab, results, isLoadingMore, onSessionExpired]);
+    }, [
+        query,
+        tab,
+        results,
+        isLoadingMore,
+        isSearchValid,
+        genres,
+        platforms,
+        accountVisibility,
+        communityVisibility,
+        onSessionExpired
+    ]);
 
     const reload = useCallback(() => {
         setReloadTick((tick) => tick + 1);
@@ -156,15 +194,13 @@ export function useSearchResults({ query, tab, onSessionExpired }) {
         }));
     }, []);
 
-    const isQueryValid = query.trim().length >= MIN_SEARCH_LENGTH;
-
     return {
-        results: isQueryValid ? results : EMPTY_RESULTS,
-        counts: isQueryValid ? counts : EMPTY_COUNTS,
-        isLoading: isQueryValid && isLoading,
+        results: isSearchValid ? results : EMPTY_RESULTS,
+        counts: isSearchValid ? counts : EMPTY_COUNTS,
+        isLoading: isSearchValid && isLoading,
         isLoadingMore,
-        hasError: isQueryValid && hasError,
-        hasMore: isQueryValid && tab !== "all" && counts[tab] > results[tab].length,
+        hasError: isSearchValid && hasError,
+        hasMore: isSearchValid && tab !== "all" && counts[tab] > results[tab].length,
         loadMore,
         reload,
         markUserFollowed

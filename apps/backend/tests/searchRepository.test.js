@@ -269,4 +269,189 @@ describe("searchRepository.search", () => {
         assert.equal(where.status, "ACTIVE");
         assert.deepEqual(where.OR[1].type, "PUBLIC");
     });
+
+    it("should filter public accounts when accountVisibility is public", async () => {
+        const { prisma, calls } = createFakePrisma();
+        const repository = createSearchRepository(prisma);
+
+        await repository.search({
+            viewerId: VIEWER_ID,
+            query: "sam",
+            type: "users",
+            limit: 10,
+            offset: 0,
+            filters: { accountVisibility: "public" }
+        });
+
+        const where = calls.userFindMany[0].where;
+        assert.equal(where.is_private, false);
+        assert.equal(where.account_status, "ACTIVE");
+        assert.ok(where.Blocks_Blocks_id_blockerToUser);
+        assert.ok(where.Blocks_Blocks_id_blockedToUser);
+    });
+
+    it("should filter private accounts when accountVisibility is private", async () => {
+        const { prisma, calls } = createFakePrisma();
+        const repository = createSearchRepository(prisma);
+
+        await repository.search({
+            viewerId: VIEWER_ID,
+            query: "sam",
+            type: "users",
+            limit: 10,
+            offset: 0,
+            filters: { accountVisibility: "private" }
+        });
+
+        assert.equal(calls.userFindMany[0].where.is_private, true);
+    });
+
+    it("should filter games by genre and platform when both are provided", async () => {
+        const { prisma, calls } = createFakePrisma();
+        const repository = createSearchRepository(prisma);
+
+        await repository.search({
+            viewerId: VIEWER_ID,
+            query: "quest",
+            type: "games",
+            limit: 10,
+            offset: 0,
+            filters: { genres: ["RPG"], platforms: ["PC"] }
+        });
+
+        const where = calls.gameFindMany[0].where;
+        assert.equal(where.status, "ACTIVE");
+        assert.equal(where.AND.length, 3);
+        assert.deepEqual(where.AND[1].OR[0].genre, { equals: "RPG", mode: "insensitive" });
+        assert.deepEqual(where.AND[2].OR[0].platform, { equals: "PC", mode: "insensitive" });
+    });
+
+    it("should match games with any of the selected genres", async () => {
+        const { prisma, calls } = createFakePrisma();
+        const repository = createSearchRepository(prisma);
+
+        await repository.search({
+            viewerId: VIEWER_ID,
+            query: "",
+            type: "games",
+            limit: 10,
+            offset: 0,
+            filters: { genres: ["RPG", "Action"], platforms: [] }
+        });
+
+        const where = calls.gameFindMany[0].where;
+        assert.equal(where.OR, undefined);
+        assert.equal(where.AND.length, 1);
+        assert.deepEqual(where.AND[0].OR, [
+            { genre: { equals: "RPG", mode: "insensitive" } },
+            { genre: { equals: "Action", mode: "insensitive" } }
+        ]);
+    });
+
+    it("should filter communities by type when communityVisibility is provided", async () => {
+        const { prisma, calls } = createFakePrisma();
+        const repository = createSearchRepository(prisma);
+
+        await repository.search({
+            viewerId: VIEWER_ID,
+            query: "coop",
+            type: "communities",
+            limit: 10,
+            offset: 0,
+            filters: { communityVisibility: "private" }
+        });
+
+        assert.equal(calls.communityFindMany[0].where.type, "PRIVATE");
+    });
+
+    it("should apply filters to the counts of every group", async () => {
+        const { prisma, calls } = createFakePrisma();
+        const repository = createSearchRepository(prisma);
+
+        await repository.search({
+            viewerId: VIEWER_ID,
+            query: "coop",
+            type: "all",
+            limit: 10,
+            offset: 0,
+            filters: {
+                genres: ["RPG"],
+                platforms: ["PC"],
+                accountVisibility: "private",
+                communityVisibility: "public"
+            }
+        });
+
+        assert.equal(calls.count[0].args.where.is_private, true);
+        assert.deepEqual(
+            calls.count[1].args.where.AND[1].OR[0].genre,
+            { equals: "RPG", mode: "insensitive" }
+        );
+        assert.deepEqual(
+            calls.count[1].args.where.AND[2].OR[0].platform,
+            { equals: "PC", mode: "insensitive" }
+        );
+        assert.equal(calls.count[2].args.where.type, "PUBLIC");
+    });
+
+    it("should escape wildcard characters in genre filters", async () => {
+        const { prisma, calls } = createFakePrisma();
+        const repository = createSearchRepository(prisma);
+
+        await repository.search({
+            viewerId: VIEWER_ID,
+            query: "coop",
+            type: "games",
+            limit: 10,
+            offset: 0,
+            filters: { genres: ["100%_\\"], platforms: [] }
+        });
+
+        assert.equal(
+            calls.gameFindMany[0].where.AND[1].OR[0].genre.equals,
+            "100\\%\\_\\\\"
+        );
+    });
+
+    it("should omit text conditions when searching only with filters", async () => {
+        const { prisma, calls } = createFakePrisma();
+        const repository = createSearchRepository(prisma);
+
+        await repository.search({
+            viewerId: VIEWER_ID,
+            query: "",
+            type: "all",
+            limit: 10,
+            offset: 0,
+            filters: { genres: ["RPG"], platforms: [] }
+        });
+
+        assert.equal(calls.userFindMany.length, 0);
+        assert.equal(calls.communityFindMany.length, 0);
+        assert.equal(calls.postFindMany.length, 0);
+        assert.equal(calls.gameFindMany.length, 1);
+        assert.equal(calls.gameFindMany[0].where.OR, undefined);
+        assert.equal(calls.gameFindMany[0].where.AND[0].OR[0].genre.equals, "RPG");
+    });
+
+    it("should only query groups with an active filter when q is empty", async () => {
+        const { prisma, calls } = createFakePrisma();
+        const repository = createSearchRepository(prisma);
+
+        await repository.search({
+            viewerId: VIEWER_ID,
+            query: "",
+            type: "all",
+            limit: 10,
+            offset: 0,
+            filters: { accountVisibility: "private", communityVisibility: "all" }
+        });
+
+        assert.equal(calls.gameFindMany.length, 0);
+        assert.equal(calls.communityFindMany.length, 0);
+        assert.equal(calls.postFindMany.length, 0);
+        assert.equal(calls.userFindMany.length, 1);
+        assert.equal(calls.userFindMany[0].where.is_private, true);
+        assert.deepEqual(calls.count.map((entry) => entry.model), ["user"]);
+    });
 });

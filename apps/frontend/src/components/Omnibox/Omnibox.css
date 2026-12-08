@@ -3,8 +3,15 @@
     width: 100%;
 }
 
+.omnibox-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
 .omnibox-form {
-    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
 .omnibox-input {
@@ -19,6 +26,7 @@
     z-index: 40;
     max-height: 480px;
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 8px;
     border: 1px solid var(--lp-border);
     border-radius: 16px;
