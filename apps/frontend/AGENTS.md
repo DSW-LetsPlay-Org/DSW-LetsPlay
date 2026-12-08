@@ -14,8 +14,11 @@ Aplican también las reglas de `/AGENTS.md`. Este archivo añade las específica
 - `components/`: componentes reutilizables. Cada componente con su CSS junto a él.
 - `components/EditPostModal/`: edición de publicaciones desde `ProfilePosts` (solo perfil propio). Reutiliza `CreatePostModal.css`, permite texto, spoiler e imágenes, y solo aparece dentro de la ventana de 15 minutos indicada por `updated_at`/`created_at`. El backend es la fuente de verdad.
 - `components/SearchFilters/`: combo box "Filtros" reutilizado por `Omnibox` y `SearchResults`. Expande un menú de pills con géneros/plataformas (selección múltiple) y visibilidad de perfiles/comunidades (selección única). Usa tokens `--lp-*` y no `<select>`.
+- `components/ToggleSwitch/`: switch accesible (`role="switch"` + `aria-checked`) con su etiqueta dentro del botón. Reutilizable; no hay otro switch en el cliente.
+- `components/MessageNotificationsSection.jsx`: tarjeta de Configuración que activa o desactiva los avisos de mensajes. Recibe el valor y el callback desde `App`; no lee ni escribe almacenamiento por su cuenta.
 - La lista de publicaciones del perfil se recarga con `postsReloadTick` (`App` → `ProfileForm` → `ProfilePosts`) tras publicar. No recargues la ventana ni remontes `ProfileForm` para refrescar posts.
 - `pages/`: pantallas completas.
+- `pages/Settings.jsx`: vista "Configuración de perfil y preferencias" (Figma `78:989`). Renderiza `components/AccountPrivacySection` (columna izquierda) y, en la columna derecha, `components/GamerPreferencesSection` y `components/MessageNotificationsSection`; ninguna se monta en `ProfileForm`. Importa `ProfileForm.css` porque la tarjeta de preferencias reutiliza las clases `profile-card` y `profile-button*`.
 - `services/`: acceso a datos, API y localStorage.
 - `hooks/`: hooks personalizados (`useNombre.js`).
 - `data/`: constantes de dominio.
@@ -28,8 +31,9 @@ Aplican también las reglas de `/AGENTS.md`. Este archivo añade las específica
 
 ## Estado y almacenamiento
 - Para localStorage usa async/await con try/catch. Si falla, devuelve `null` o `false`.
-- La vista activa se conserva al recargar con `sessionStorage` (`letsPlay.viewState`, `services/viewStateService.js`). Guarda solo la vista y los ids de navegación; nunca datos de sesión, formularios ni modales. Se borra al cerrar sesión. Sin estado guardado, la vista por defecto es `Feed` (Inicio, `pages/Feed.jsx`).
+- La vista activa se conserva al recargar con `sessionStorage` (`letsPlay.viewState`, `services/viewStateService.js`). Guarda solo la vista y los ids de navegación; nunca datos de sesión, formularios ni modales. Se borra al cerrar sesión. Sin estado guardado, la vista por defecto es `Feed` (Inicio, `pages/Feed.jsx`). `settings` también se persiste, y está en `PROFILE_RETURN_VIEWS` para que "Volver" desde un perfil abierto desde las solicitudes de seguimiento regrese a Configuración.
 - El aviso de mensajes no leídos es estado en memoria de `App` (`hooks/useUnreadMessages.js`). Fuera de Mensajes, el socket global añade el peer remitente; dentro, `useMessaging` lo hace solo para conversaciones no abiertas. La barra lateral muestra un punto si hay cualquier peer no leído y `ConversationList` muestra un punto por conversación. Abrir una conversación limpia solo ese peer. No se persiste, no se guarda en `viewState` y el backend no tiene estado de leído.
+- La preferencia de avisos de mensajes vive en `localStorage` (`letsPlay.messageNotifications`, mapa `{ [userId]: boolean }`, `services/messageNotificationsService.js`) y la carga `hooks/useMessageNotificationsPreference.js` en `App`. Solo condiciona el punto de la barra lateral: los puntos por conversación de la bandeja no dependen de ella. Valor ausente o inválido significa activado; no se borra al cerrar sesión.
 - `useMessaging` recibe `currentUserId`, `onPeerUnread` y `onPeerRead`. No abras un segundo socket en `App` cuando `Messages` ya tiene el suyo; `useMessageSocket` acepta `{ enabled }`.
 - El buscador del header es un omnibox global (`components/Omnibox` + `GET /api/search`); no filtra directamente `ExploreGames`. La búsqueda no se persiste en `sessionStorage`; al recargar, la vista vuelve a `Feed`. Los filtros del omnibox viven en memoria y se limpian cada vez que se cierra el omnibox. Los filtros de `SearchResults` viven en `App`, no se persisten y se limpian al cerrar sesión. El cliente envía el conjunto completo de filtros para que los conteos no cambien al cambiar de pestaña.
 

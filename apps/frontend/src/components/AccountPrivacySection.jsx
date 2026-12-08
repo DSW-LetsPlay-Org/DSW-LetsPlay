@@ -135,14 +135,12 @@ function PrivacyNoticeSection({ translate }) {
  * @param {(key: string, values?: Object|null) => string} props.translate - Translation function.
  * @param {() => void} props.onSessionExpired - Handles an expired session.
  * @param {(userId: string) => void} props.onOpenUserProfile - Opens an account profile.
- * @param {() => void} props.onRequestAccepted - Updates the local follower count.
  * @returns {JSX.Element} Privacy and social-account settings.
  */
 function AccountPrivacySection({
     translate,
     onSessionExpired,
-    onOpenUserProfile,
-    onRequestAccepted
+    onOpenUserProfile
 }) {
     const [isPrivate, setIsPrivate] = useState(false);
     const [requests, setRequests] = useState([]);
@@ -216,12 +214,9 @@ function AccountPrivacySection({
             await resolveFollowRequest(requesterId, action);
             setRequests((previous) => previous.filter((user) => user.id_user !== requesterId));
             setRequestTotal((previous) => Math.max(0, previous - 1));
-            if (action === "accept") {
-                onRequestAccepted();
-                setStatusKey("privacy.requestAccepted");
-            } else {
-                setStatusKey("privacy.requestRejected");
-            }
+            setStatusKey(action === "accept"
+                ? "privacy.requestAccepted"
+                : "privacy.requestRejected");
         } catch (error) {
             handleError(error);
         } finally {

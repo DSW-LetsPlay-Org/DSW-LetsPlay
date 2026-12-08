@@ -1,0 +1,52 @@
+.settings {
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    font-family: var(--lp-font-body);
+}
+
+.settings-title {
+    margin: 0;
+    font-family: var(--lp-font-display);
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--lp-text-primary);
+}
+
+.settings-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+}
+
+.settings-column {
+    display: grid;
+    gap: 20px;
+    align-content: start;
+}
+
+.gamer-preferences {
+    display: grid;
+    gap: 16px;
+    font-family: var(--lp-font-body);
+}
+
+/* Mirrors the privacy column heading box so both cards start at the same height. */
+.gamer-preferences-title {
+    margin: 0;
+    font-family: var(--lp-font-display);
+    font-size: 20px;
+    color: var(--lp-text-primary);
+}
+
+@media (max-width: 960px) {
+    .settings-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
