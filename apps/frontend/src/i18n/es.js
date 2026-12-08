@@ -68,6 +68,7 @@ const es = {
     communitiesSection: "COMUNIDADES",
     yourGamesSection: "TUS JUEGOS",
     yourGamesEmpty: "Aún no agregas juegos",
+    unreadMessages: "Tienes mensajes sin leer",
     items: {
       home: "Inicio",
       discover: "Descubrir",
@@ -811,6 +812,7 @@ const es = {
   messages: {
     title: "Mensajes privados",
     conversations: "Conversaciones",
+    unreadConversation: "Conversación con mensajes sin leer",
     loadingConversations: "Cargando conversaciones...",
     emptyConversations: "Aún no tienes conversaciones.",
     youPrefix: "Tú:",

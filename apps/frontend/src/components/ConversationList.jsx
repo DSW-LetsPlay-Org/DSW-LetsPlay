@@ -19,6 +19,7 @@ function formatSentTime(sentAt, language) {
  * @param {Object} props - Component props.
  * @param {Array<Object>} props.conversations - Conversations sorted by recency.
  * @param {string|null} props.activePeerId - Peer of the open conversation.
+ * @param {Set<string>} props.unreadPeerIds - Conversations with unread messages.
  * @param {string} props.currentUserId - Signed-in account uuid.
  * @param {string} props.language - Current application language code.
  * @param {(key: string) => string} props.translate - Translation function.
@@ -28,6 +29,7 @@ function formatSentTime(sentAt, language) {
 function ConversationList({
     conversations,
     activePeerId,
+    unreadPeerIds,
     currentUserId,
     language,
     translate,
@@ -42,6 +44,8 @@ function ConversationList({
             {conversations.map((conversation) => {
                 const name = conversation.display_name || conversation.username;
                 const isActive = conversation.id_user === activePeerId;
+                const isUnread = unreadPeerIds.has(conversation.id_user);
+                const showUnreadDot = isUnread && !isActive;
                 const isOwnLast = conversation.last_sender_id === currentUserId;
                 return (
                     <li key={conversation.id_user}>
@@ -68,6 +72,14 @@ function ConversationList({
                                     {conversation.last_content}
                                 </span>
                             </span>
+                            {showUnreadDot && (
+                                <span className="conversation-unread-dot" aria-hidden="true" />
+                            )}
+                            {showUnreadDot && (
+                                <span className="app-sr-only">
+                                    {translate("messages.unreadConversation")}
+                                </span>
+                            )}
                         </button>
                     </li>
                 );
