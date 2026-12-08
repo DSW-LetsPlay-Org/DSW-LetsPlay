@@ -1,3 +1,5 @@
+import { apiFetch } from "./apiConfig.js";
+
 /**
  * Normalizes and validates a post identifier before building API URLs.
  *
@@ -22,7 +24,7 @@ function normalizePostId(postId) {
  */
 export async function fetchPostComments(postId, options = {}) {
     const normalizedPostId = normalizePostId(postId);
-    const response = await fetch(`/api/posts/${encodeURIComponent(normalizedPostId)}/comments`, {
+    const response = await apiFetch(`/api/posts/${encodeURIComponent(normalizedPostId)}/comments`, {
         signal: options.signal,
     });
 
@@ -54,7 +56,7 @@ export async function createPostComment(postId, payload = {}, options = {}) {
         throw new Error("Comment content is required");
     }
 
-    const response = await fetch(`/api/posts/${encodeURIComponent(normalizedPostId)}/comments`, {
+    const response = await apiFetch(`/api/posts/${encodeURIComponent(normalizedPostId)}/comments`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",

@@ -1,3 +1,5 @@
+import { apiFetch } from "./apiConfig.js";
+
 const MIN_SPOTS = 1;
 const MAX_SPOTS = 16;
 const MIN_DESCRIPTION_LENGTH = 10;
@@ -52,7 +54,7 @@ export async function fetchLfgPlayers(filters = {}, options = {}) {
 
     const queryString = params.toString();
     const url = queryString === "" ? "/api/lfg/players" : `/api/lfg/players?${queryString}`;
-    const response = await fetch(url, { signal: options.signal });
+    const response = await apiFetch(url, { signal: options.signal });
 
     if (!response.ok) {
         const error = new Error(`Failed to fetch LFG players (${response.status})`);
@@ -95,7 +97,7 @@ export async function fetchLfgPosts(filters = {}, options = {}) {
 
     const queryString = params.toString();
     const url = queryString === "" ? "/api/lfg/posts" : `/api/lfg/posts?${queryString}`;
-    const response = await fetch(url, { signal: options.signal });
+    const response = await apiFetch(url, { signal: options.signal });
 
     if (!response.ok) {
         const error = new Error(`Failed to fetch LFG posts (${response.status})`);
@@ -152,7 +154,7 @@ export async function createLfgPost(payload = {}, options = {}) {
 
     const acceptsBeginners = payload.acceptsBeginners !== undefined ? Boolean(payload.acceptsBeginners) : true;
 
-    const response = await fetch("/api/lfg/posts", {
+    const response = await apiFetch("/api/lfg/posts", {
         method: "POST",
         headers: {
             "Content-Type": "application/json",

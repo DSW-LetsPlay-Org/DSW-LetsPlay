@@ -1,3 +1,5 @@
+import { apiFetch } from "./apiConfig.js";
+
 const MAX_BATCH_IDS = 50;
 
 /**
@@ -24,7 +26,7 @@ async function toFollowError(response) {
  * @throws {{status: number, message: string}} When the server rejects the request.
  */
 export async function fetchUserProfile(userId, options = {}) {
-    const response = await fetch(`/api/users/${encodeURIComponent(userId)}`, {
+    const response = await apiFetch(`/api/users/${encodeURIComponent(userId)}`, {
         signal: options.signal
     });
     if (!response.ok) {
@@ -41,7 +43,7 @@ export async function fetchUserProfile(userId, options = {}) {
  * @returns {Promise<{isBlocked: boolean}>} Directed block state.
  */
 export async function fetchBlockState(userId, options = {}) {
-    const response = await fetch(
+    const response = await apiFetch(
         `/api/users/${encodeURIComponent(userId)}/block-state`,
         { signal: options.signal }
     );
@@ -58,7 +60,7 @@ export async function fetchBlockState(userId, options = {}) {
  * @returns {Promise<{isPrivate: boolean}>} Privacy setting.
  */
 export async function fetchPrivacy(options = {}) {
-    const response = await fetch("/api/me/privacy", { signal: options.signal });
+    const response = await apiFetch("/api/me/privacy", { signal: options.signal });
     if (!response.ok) {
         throw await toFollowError(response);
     }
@@ -72,7 +74,7 @@ export async function fetchPrivacy(options = {}) {
  * @returns {Promise<{isPrivate: boolean}>} Saved setting.
  */
 export async function updatePrivacy(isPrivate) {
-    const response = await fetch("/api/me/privacy", {
+    const response = await apiFetch("/api/me/privacy", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isPrivate })
@@ -98,7 +100,7 @@ export async function fetchFollowRequests(options = {}) {
         params.set("offset", String(options.offset));
     }
     const query = params.toString();
-    const response = await fetch(`/api/users/me/follow-requests${query ? `?${query}` : ""}`, {
+    const response = await apiFetch(`/api/users/me/follow-requests${query ? `?${query}` : ""}`, {
         signal: options.signal
     });
     if (!response.ok) {
@@ -115,7 +117,7 @@ export async function fetchFollowRequests(options = {}) {
  * @returns {Promise<{action: string, resolved: boolean}>} Resolution result.
  */
 export async function resolveFollowRequest(requesterId, action) {
-    const response = await fetch(
+    const response = await apiFetch(
         `/api/users/me/follow-requests/${encodeURIComponent(requesterId)}`,
         {
             method: "PATCH",
@@ -144,7 +146,7 @@ export async function fetchBlockedUsers(options = {}) {
         params.set("offset", String(options.offset));
     }
     const query = params.toString();
-    const response = await fetch(`/api/me/blocks${query ? `?${query}` : ""}`, {
+    const response = await apiFetch(`/api/me/blocks${query ? `?${query}` : ""}`, {
         signal: options.signal
     });
     if (!response.ok) {
@@ -160,7 +162,7 @@ export async function fetchBlockedUsers(options = {}) {
  * @returns {Promise<{isBlocked: boolean}>} Updated block state.
  */
 export async function blockUser(userId) {
-    const response = await fetch(`/api/users/${encodeURIComponent(userId)}/block`, {
+    const response = await apiFetch(`/api/users/${encodeURIComponent(userId)}/block`, {
         method: "PUT"
     });
     if (!response.ok) {
@@ -176,7 +178,7 @@ export async function blockUser(userId) {
  * @returns {Promise<{isBlocked: boolean}>} Updated block state.
  */
 export async function unblockUser(userId) {
-    const response = await fetch(`/api/me/blocks/${encodeURIComponent(userId)}`, {
+    const response = await apiFetch(`/api/me/blocks/${encodeURIComponent(userId)}`, {
         method: "DELETE"
     });
     if (!response.ok) {
@@ -218,7 +220,7 @@ export async function unfollowUser(userId, options = {}) {
  * @returns {Promise<{isFollowing: boolean}>} Follow state after the write.
  */
 async function changeFollow(userId, method, options) {
-    const response = await fetch(`/api/users/${encodeURIComponent(userId)}/follow`, {
+    const response = await apiFetch(`/api/users/${encodeURIComponent(userId)}/follow`, {
         method,
         signal: options.signal
     });
@@ -247,7 +249,7 @@ export async function fetchFollowList(userId, listType, options = {}) {
     }
     const query = params.toString();
     const path = `/api/users/${encodeURIComponent(userId)}/${listType}${query ? `?${query}` : ""}`;
-    const response = await fetch(path, { signal: options.signal });
+    const response = await apiFetch(path, { signal: options.signal });
     if (!response.ok) {
         throw await toFollowError(response);
     }
@@ -266,7 +268,7 @@ export async function fetchFollowedIds(userIds, options = {}) {
     if (ids.length === 0) {
         return { followedIds: new Set(), pendingIds: new Set() };
     }
-    const response = await fetch(`/api/users/follow-states?ids=${ids.join(",")}`, {
+    const response = await apiFetch(`/api/users/follow-states?ids=${ids.join(",")}`, {
         signal: options.signal
     });
     if (!response.ok) {

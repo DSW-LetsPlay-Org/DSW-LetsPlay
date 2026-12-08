@@ -1,3 +1,5 @@
+import { apiFetch } from "./apiConfig.js";
+
 /**
  * Fetches the public catalog of approved videogames from the backend API.
  *
@@ -27,7 +29,7 @@ export async function fetchVideogames(filters = {}, options = {}) {
 
     const queryString = params.toString();
     const url = queryString === "" ? "/api/videogames" : `/api/videogames?${queryString}`;
-    const response = await fetch(url, { signal: options.signal });
+    const response = await apiFetch(url, { signal: options.signal });
 
     if (!response.ok) {
         throw new Error(`Failed to fetch videogames (${response.status})`);
@@ -45,7 +47,7 @@ export async function fetchVideogames(filters = {}, options = {}) {
  * @returns {Promise<{genres: Array<string>, platforms: Array<string>}>} Available filter options.
  */
 export async function fetchVideogameFilters(options = {}) {
-    const response = await fetch("/api/videogames/filters", { signal: options.signal });
+    const response = await apiFetch("/api/videogames/filters", { signal: options.signal });
 
     if (!response.ok) {
         throw new Error(`Failed to fetch videogame filters (${response.status})`);
@@ -72,7 +74,7 @@ export async function fetchVideogameById(id, options = {}) {
         throw new Error("Videogame id is required");
     }
 
-    const response = await fetch(`/api/videogames/${encodeURIComponent(normalizedId)}`, {
+    const response = await apiFetch(`/api/videogames/${encodeURIComponent(normalizedId)}`, {
         signal: options.signal,
     });
 
@@ -100,9 +102,10 @@ export async function fetchVideogameCommunities(id, options = {}) {
         throw new Error("Videogame id is required");
     }
 
-    const response = await fetch(`/api/videogames/${encodeURIComponent(normalizedId)}/communities`, {
-        signal: options.signal,
-    });
+    const response = await apiFetch(
+        `/api/videogames/${encodeURIComponent(normalizedId)}/communities`,
+        { signal: options.signal },
+    );
 
     if (!response.ok) {
         const error = new Error(`Failed to fetch videogame communities (${response.status})`);
@@ -128,7 +131,7 @@ export async function fetchVideogamePosts(id, options = {}) {
         throw new Error("Videogame id is required");
     }
 
-    const response = await fetch(`/api/videogames/${encodeURIComponent(normalizedId)}/posts`, {
+    const response = await apiFetch(`/api/videogames/${encodeURIComponent(normalizedId)}/posts`, {
         signal: options.signal,
     });
 
@@ -172,7 +175,7 @@ export async function uploadPostImage(file, options = {}) {
         throw error;
     }
 
-    const response = await fetch("/api/uploads/image", {
+    const response = await apiFetch("/api/uploads/image", {
         method: "POST",
         headers: {
             "Content-Type": file.type,
@@ -221,7 +224,7 @@ export async function createVideogamePost(id, payload = {}, options = {}) {
     }
 
     const trimmedImageUrl = typeof payload.imageUrl === "string" ? payload.imageUrl.trim() : "";
-    const response = await fetch(`/api/videogames/${encodeURIComponent(normalizedId)}/posts`, {
+    const response = await apiFetch(`/api/videogames/${encodeURIComponent(normalizedId)}/posts`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
@@ -268,9 +271,10 @@ export async function fetchPostComments(postId, options = {}) {
         throw new Error("Post id is required");
     }
 
-    const response = await fetch(`/api/videogames/posts/${encodeURIComponent(normalizedPostId)}/comments`, {
-        signal: options.signal,
-    });
+    const response = await apiFetch(
+        `/api/videogames/posts/${encodeURIComponent(normalizedPostId)}/comments`,
+        { signal: options.signal },
+    );
 
     if (!response.ok) {
         const error = new Error(`Failed to fetch post comments (${response.status})`);

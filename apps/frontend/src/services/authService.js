@@ -1,3 +1,5 @@
+import { apiFetch } from "./apiConfig.js";
+
 const AUTH_API_PATH = "/api/auth";
 const NO_CONTENT_STATUS = 204;
 const UNAUTHORIZED_STATUS = 401;
@@ -12,7 +14,7 @@ const SERVICE_UNAVAILABLE_KEY = "serviceUnavailable";
  * @throws {TypeError} When the network request fails.
  */
 async function requestAuth(path, { method = "GET", body } = {}) {
-  const response = await fetch(`${AUTH_API_PATH}${path}`, {
+  const response = await apiFetch(`${AUTH_API_PATH}${path}`, {
     method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),

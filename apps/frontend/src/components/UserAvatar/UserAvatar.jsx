@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { resolveMediaUrl } from "../../services/apiConfig.js";
 import "./UserAvatar.css";
 
 /**
@@ -30,18 +31,18 @@ function getProfileInitials(name) {
  */
 function UserAvatar({ name, photoUrl, className = "" }) {
     const [failedPhotoUrl, setFailedPhotoUrl] = useState(null);
-    const normalizedPhotoUrl = typeof photoUrl === "string" ? photoUrl.trim() : "";
-    const showImage = normalizedPhotoUrl !== "" && failedPhotoUrl !== normalizedPhotoUrl;
+    const resolvedPhotoUrl = resolveMediaUrl(photoUrl);
+    const showImage = resolvedPhotoUrl !== "" && failedPhotoUrl !== resolvedPhotoUrl;
     const avatarClassName = className ? `user-avatar ${className}` : "user-avatar";
 
     return (
         <span className={avatarClassName} aria-hidden="true">
             {showImage ? (
                 <img
-                    src={normalizedPhotoUrl}
+                    src={resolvedPhotoUrl}
                     alt=""
                     className="user-avatar-img"
-                    onError={() => setFailedPhotoUrl(normalizedPhotoUrl)}
+                    onError={() => setFailedPhotoUrl(resolvedPhotoUrl)}
                 />
             ) : (
                 getProfileInitials(name)

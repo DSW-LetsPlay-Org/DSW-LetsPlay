@@ -67,6 +67,7 @@ async function matchesAccountPassword(account, password) {
  * @param {object} authRepository - Auth repository instance.
  * @param {{
  *   secureCookies?: boolean,
+ *   cookieSameSite?: string,
  *   loginLimiter?: object,
  *   reportRepository?: { createReport?: Function }
  * }} [options] - Cookie, limiter, and auto-moderation settings.
@@ -75,6 +76,7 @@ async function matchesAccountPassword(account, password) {
 function createAuthRouter(authRepository, options = {}) {
     const router = express.Router();
     const secureCookies = options.secureCookies === true;
+    const cookieSameSite = options.cookieSameSite;
     const autoReport = createAutoReportHelper(options.reportRepository);
     const loginLimiter = options.loginLimiter || createLoginAttemptLimiter({
         maxAttempts: LOGIN_MAX_ATTEMPTS,
@@ -83,7 +85,8 @@ function createAuthRouter(authRepository, options = {}) {
     const requireSession = createRequireSession(authRepository);
 
     function setSessionCookie(res, token) {
-        res.setHeader("Set-Cookie", buildSessionCookie(token, SESSION_TTL_MS, secureCookies));
+        const cookie = buildSessionCookie(token, SESSION_TTL_MS, secureCookies, cookieSameSite);
+        res.setHeader("Set-Cookie", cookie);
     }
 
     async function startSession(res, userId) {
@@ -186,7 +189,7 @@ function createAuthRouter(authRepository, options = {}) {
             if (token !== null) {
                 await authRepository.deleteSession(hashSessionToken(token));
             }
-            res.setHeader("Set-Cookie", buildExpiredSessionCookie(secureCookies));
+            res.setHeader("Set-Cookie", buildExpiredSessionCookie(secureCookies, cookieSameSite));
             res.status(204).end();
         } catch (error) {
             next(error);

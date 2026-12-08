@@ -1,4 +1,5 @@
 import { createEmptyProfile } from "../data/profileFormData.js";
+import { apiFetch } from "./apiConfig.js";
 import { uploadPostImage } from "./videogameService.js";
 
 export const uploadProfileAvatar = uploadPostImage;
@@ -11,8 +12,7 @@ export const uploadProfileAvatar = uploadPostImage;
  * @returns {Promise<Object>} The stored profile from the server.
  */
 export async function loadProfile(options = {}) {
-    const response = await fetch("/api/me/profile", {
-        credentials: "include",
+    const response = await apiFetch("/api/me/profile", {
         signal: options.signal,
     });
 
@@ -33,9 +33,8 @@ export async function loadProfile(options = {}) {
  * @returns {Promise<Object>} The persisted profile returned by the server.
  */
 export async function saveProfile(profile) {
-    const response = await fetch("/api/me/profile", {
+    const response = await apiFetch("/api/me/profile", {
         method: "PUT",
-        credentials: "include",
         headers: {
             "Content-Type": "application/json",
         },

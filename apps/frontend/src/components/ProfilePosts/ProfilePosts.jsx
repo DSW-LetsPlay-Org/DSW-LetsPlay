@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import UserAvatar from "../UserAvatar/UserAvatar.jsx";
 import EditPostModal from "../EditPostModal/EditPostModal.jsx";
+import { resolveMediaUrl } from "../../services/apiConfig.js";
 import {
     fetchUserPosts,
     formatPostDate,
@@ -177,7 +178,7 @@ function ProfilePosts({
                                     className="profile-post-image-item"
                                 >
                                     <img
-                                        src={imageUrl}
+                                        src={resolveMediaUrl(imageUrl)}
                                         alt={translate("profile.posts.imageAlt", {
                                             index: index + 1,
                                         })}
