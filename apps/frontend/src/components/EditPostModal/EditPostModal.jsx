@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "../../hooks/useTranslation.js";
+import { resolveMediaUrl } from "../../services/apiConfig.js";
 import { ALLOWED_POST_IMAGE_TYPES, MAX_POST_IMAGE_BYTES } from "../../services/videogameService.js";
 import {
     MAX_POST_IMAGES,
@@ -63,7 +64,7 @@ function buildInitialImages(post) {
     return imageUrls.map((imageUrl) => ({
         key: crypto.randomUUID(),
         file: null,
-        previewUrl: imageUrl,
+        previewUrl: resolveMediaUrl(imageUrl),
         imageUrl,
     }));
 }

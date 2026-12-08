@@ -13,7 +13,7 @@ const { createFeedRepository } = require("./repositories/feedRepository");
 const { createProfileRepository } = require("./repositories/profileRepository");
 const { createSearchRepository } = require("./repositories/searchRepository");
 const { createMessageHub } = require("./realtime/messageHub");
-const { createApp, resolveAllowedOrigin } = require("./app");
+const { createApp, resolveAllowedOrigins } = require("./app");
 
 /**
  * Starts the HTTP server using environment configuration.
@@ -38,7 +38,7 @@ function startServer() {
     const searchRepository = createSearchRepository(prisma);
     const messageHub = createMessageHub({
         authRepository,
-        allowedOrigin: resolveAllowedOrigin()
+        allowedOrigin: resolveAllowedOrigins()
     });
     const app = createApp({
         videogameRepository,

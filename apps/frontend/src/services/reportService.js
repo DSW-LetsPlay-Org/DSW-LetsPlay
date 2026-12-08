@@ -1,3 +1,5 @@
+import { apiFetch } from "./apiConfig.js";
+
 export const REPORT_CONTENT_TYPES = {
     POST: "POST",
     COMMENT: "COMMENT",
@@ -88,9 +90,8 @@ export async function createReport(payload = {}, options = {}) {
         throw new Error("Report description is required");
     }
 
-    const response = await fetch("/api/reports", {
+    const response = await apiFetch("/api/reports", {
         method: "POST",
-        credentials: "same-origin",
         headers: {
             "Content-Type": "application/json",
         },
@@ -129,8 +130,7 @@ export async function fetchReports(filters = {}, options = {}) {
     const queryString = searchParams.toString();
     const url = queryString ? `/api/reports?${queryString}` : "/api/reports";
 
-    const response = await fetch(url, {
-        credentials: "same-origin",
+    const response = await apiFetch(url, {
         signal: options.signal,
     });
 
@@ -164,9 +164,8 @@ export async function updateReportStatus(reportId, payload = {}, options = {}) {
         ? payload.reviewComment.trim()
         : "";
 
-    const response = await fetch(`/api/reports/${encodeURIComponent(normalizedReportId)}`, {
+    const response = await apiFetch(`/api/reports/${encodeURIComponent(normalizedReportId)}`, {
         method: "PATCH",
-        credentials: "same-origin",
         headers: {
             "Content-Type": "application/json",
         },
@@ -201,11 +200,10 @@ export async function removeReportedContent(reportId, payload = {}, options = {}
         ? payload.reviewComment.trim()
         : "";
 
-    const response = await fetch(
+    const response = await apiFetch(
         `/api/reports/${encodeURIComponent(normalizedReportId)}/remove-content`,
         {
             method: "POST",
-            credentials: "same-origin",
             headers: {
                 "Content-Type": "application/json",
             },

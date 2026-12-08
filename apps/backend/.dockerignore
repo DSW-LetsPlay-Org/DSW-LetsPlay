@@ -1,0 +1,12 @@
+node_modules
+.env
+.env.*
+!.env.example
+uploads
+tests
+AGENTS.md
+MEMORY.md
+.MEMORY.md
+*.log
+.DS_Store
+.git

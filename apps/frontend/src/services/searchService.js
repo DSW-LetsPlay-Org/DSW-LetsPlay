@@ -1,3 +1,4 @@
+import { apiFetch } from "./apiConfig.js";
 import { createHttpError } from "./postService.js";
 
 export const MIN_SEARCH_LENGTH = 2;
@@ -100,7 +101,7 @@ export async function fetchSearchResults(
         offset: String(offset)
     });
     appendFilters(params, filters);
-    const response = await fetch(`/api/search?${params.toString()}`, {
+    const response = await apiFetch(`/api/search?${params.toString()}`, {
         signal: options.signal
     });
     if (!response.ok) {

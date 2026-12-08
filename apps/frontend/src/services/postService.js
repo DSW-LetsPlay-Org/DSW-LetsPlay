@@ -1,3 +1,4 @@
+import { apiFetch } from "./apiConfig.js";
 import { ALLOWED_POST_IMAGE_TYPES, MAX_POST_IMAGE_BYTES } from "./videogameService.js";
 
 export const MAX_POST_LENGTH = 2000;
@@ -75,7 +76,7 @@ export async function uploadPostImage(postId, file, options = {}) {
     }
     validatePostImage(file);
 
-    const response = await fetch(
+    const response = await apiFetch(
         `/api/uploads/posts/${encodeURIComponent(normalizedPostId)}/image`,
         {
             method: "POST",
@@ -138,7 +139,7 @@ export async function createPost(payload = {}, options = {}) {
         throw createHttpError("Post content or image is required", 400);
     }
 
-    const response = await fetch("/api/posts", {
+    const response = await apiFetch("/api/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -177,7 +178,7 @@ export async function fetchUserPosts(userId, options = {}) {
         throw createHttpError("User id is required", 400);
     }
 
-    const response = await fetch(`/api/posts/user/${encodeURIComponent(normalizedUserId)}`, {
+    const response = await apiFetch(`/api/posts/user/${encodeURIComponent(normalizedUserId)}`, {
         signal: options.signal,
     });
 
@@ -272,7 +273,7 @@ export async function updatePost(postId, payload = {}, options = {}) {
         throw createHttpError("Post id is required", 400);
     }
 
-    const response = await fetch(`/api/posts/${encodeURIComponent(normalizedPostId)}`, {
+    const response = await apiFetch(`/api/posts/${encodeURIComponent(normalizedPostId)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(buildPostUpdateBody(payload)),

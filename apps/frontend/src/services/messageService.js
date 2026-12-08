@@ -1,3 +1,5 @@
+import { apiFetch, buildWsUrl } from "./apiConfig.js";
+
 const MESSAGES_API_PATH = "/api/messages";
 const MESSAGE_SOCKET_PATH = "/ws/messages";
 
@@ -41,7 +43,7 @@ function buildPaginationQuery(options = {}) {
  * @throws {{status: number, message: string}} When the server rejects the request.
  */
 export async function fetchConversations(options = {}) {
-    const response = await fetch(
+    const response = await apiFetch(
         `${MESSAGES_API_PATH}/conversations${buildPaginationQuery(options)}`,
         { signal: options.signal }
     );
@@ -61,7 +63,7 @@ export async function fetchConversations(options = {}) {
  */
 export async function fetchThread(peerId, options = {}) {
     const path = `${MESSAGES_API_PATH}/users/${encodeURIComponent(peerId)}`;
-    const response = await fetch(`${path}${buildPaginationQuery(options)}`, {
+    const response = await apiFetch(`${path}${buildPaginationQuery(options)}`, {
         signal: options.signal
     });
     if (!response.ok) {
@@ -79,7 +81,7 @@ export async function fetchThread(peerId, options = {}) {
  * @throws {{status: number, message: string}} When the server rejects the request.
  */
 export async function sendMessage(recipientId, content) {
-    const response = await fetch(MESSAGES_API_PATH, {
+    const response = await apiFetch(MESSAGES_API_PATH, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ recipientId, content })
@@ -96,6 +98,5 @@ export async function sendMessage(recipientId, content) {
  * @returns {string} Absolute ws:// or wss:// URL.
  */
 export function buildMessageSocketUrl() {
-    const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
-    return `${scheme}//${window.location.host}${MESSAGE_SOCKET_PATH}`;
+    return buildWsUrl(MESSAGE_SOCKET_PATH);
 }

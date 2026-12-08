@@ -3,6 +3,7 @@ import PostComments from "../components/PostComments/PostComments.jsx";
 import ReportModal from "../components/ReportModal/ReportModal.jsx";
 import UserAvatar from "../components/UserAvatar/UserAvatar.jsx";
 import { useTranslation } from "../hooks/useTranslation.js";
+import { resolveMediaUrl } from "../services/apiConfig.js";
 import { REPORT_CONTENT_TYPES } from "../services/reportService.js";
 import {
     ALLOWED_POST_IMAGE_TYPES,
@@ -67,13 +68,14 @@ function formatCatalogDate(isoDate, language) {
  */
 function GameDetailCover({ coverUrl, name }) {
     const [hasImageError, setHasImageError] = useState(false);
-    const showImage = Boolean(coverUrl) && !hasImageError;
+    const resolvedCoverUrl = resolveMediaUrl(coverUrl);
+    const showImage = Boolean(resolvedCoverUrl) && !hasImageError;
 
     return (
         <div className="game-detail-cover-wrapper">
             {showImage ? (
                 <img
-                    src={coverUrl}
+                    src={resolvedCoverUrl}
                     alt={name}
                     className="game-detail-cover-img"
                     onError={() => setHasImageError(true)}
@@ -222,7 +224,7 @@ function GamePostComposer({
                     {imagePreviewUrl ? (
                         <div className="game-detail-composer-preview">
                             <img
-                                src={imagePreviewUrl}
+                                src={resolveMediaUrl(imagePreviewUrl)}
                                 alt={imageName || translate("gameDetail.composer.imagePreviewAlt")}
                                 className="game-detail-composer-preview-img"
                             />
@@ -483,7 +485,7 @@ function GamePostCard({
                         {post.image_url && !hasPostImageError && (
                             <div className="game-detail-post-image-wrapper">
                                 <img
-                                    src={post.image_url}
+                                    src={resolveMediaUrl(post.image_url)}
                                     alt=""
                                     className="game-detail-post-image"
                                     onError={() => setHasPostImageError(true)}

@@ -1,5 +1,6 @@
 import { useTranslation } from "../../hooks/useTranslation.js";
 import UserAvatar from "../UserAvatar/UserAvatar.jsx";
+import { resolveMediaUrl } from "../../services/apiConfig.js";
 import { formatPostDate } from "../../services/postService.js";
 import "./FeedPostCard.css";
 
@@ -80,7 +81,7 @@ function FeedPostCard({ post, language }) {
                     {post.image_urls.map((imageUrl, index) => (
                         <li key={`${post.id_post}-${index}`} className="feed-post-image-item">
                             <img
-                                src={imageUrl}
+                                src={resolveMediaUrl(imageUrl)}
                                 alt={translate("profile.posts.imageAlt", { index: index + 1 })}
                                 className="feed-post-image"
                                 loading="lazy"

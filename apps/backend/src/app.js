@@ -15,17 +15,96 @@ const { createPostsRouter } = require("./routes/postsRouter");
 const { createFeedRouter } = require("./routes/feedRouter");
 const { createProfileRouter } = require("./routes/profileRouter");
 const { createSearchRouter } = require("./routes/searchRouter");
-const { createRequireModerator, createOriginGuard } = require("./auth/authMiddleware");
+const {
+    createRequireModerator,
+    createOriginGuard,
+    parseAllowedOrigins
+} = require("./auth/authMiddleware");
+const { normalizeSameSite } = require("./auth/sessionCookie");
 
 const DEFAULT_ALLOWED_ORIGIN = "http://localhost:5173";
+const ALLOWED_CORS_METHODS = "GET, POST, PUT, PATCH, DELETE, OPTIONS";
+const ALLOWED_CORS_HEADERS = "Content-Type";
 
 /**
- * Resolves the frontend origin allowed to make state-changing and socket requests.
+ * Resolves the list of frontend origins allowed to access the API and WebSocket hub.
+ * Wildcard entries are filtered out because credentialed CORS requires explicit origins.
  *
- * @returns {string} Configured origin or the local development origin.
+ * @returns {Array<string>} Configured origins or the local development origin.
+ */
+function resolveAllowedOrigins() {
+    const configuredOrigins = parseAllowedOrigins(process.env.CORS_ORIGIN)
+        .filter((origin) => origin !== "*");
+    return configuredOrigins.length > 0 ? configuredOrigins : [DEFAULT_ALLOWED_ORIGIN];
+}
+
+/**
+ * Resolves the primary frontend origin allowed to make state-changing and socket requests.
+ *
+ * @returns {string} Primary configured origin or the local development origin.
  */
 function resolveAllowedOrigin() {
-    return process.env.CORS_ORIGIN || DEFAULT_ALLOWED_ORIGIN;
+    return resolveAllowedOrigins()[0];
+}
+
+/**
+ * Resolves session cookie security options from environment variables.
+ * SameSite=None forces Secure because browsers reject non-Secure SameSite=None cookies.
+ *
+ * @returns {{ secureCookies: boolean, cookieSameSite: "Lax"|"Strict"|"None" }} Cookie options.
+ */
+function resolveCookieOptions() {
+    const cookieSameSite = normalizeSameSite(process.env.COOKIE_SAME_SITE);
+    const secureCookies = process.env.NODE_ENV === "production" || cookieSameSite === "None";
+    return { secureCookies, cookieSameSite };
+}
+
+/**
+ * Selects the Access-Control-Allow-Origin value for a request.
+ *
+ * @param {string|undefined} requestOrigin - Value of the incoming Origin header.
+ * @param {Set<string>} allowedOriginSet - Allowed explicit origins.
+ * @param {string} primaryOrigin - Default origin used when no Origin header is sent.
+ * @returns {string|null} Exact origin to echo, or null when the origin is disallowed.
+ */
+function resolveResponseOrigin(requestOrigin, allowedOriginSet, primaryOrigin) {
+    if (requestOrigin === undefined) {
+        return primaryOrigin;
+    }
+    return allowedOriginSet.has(requestOrigin) ? requestOrigin : null;
+}
+
+/**
+ * Creates CORS middleware supporting multiple explicit origins with credentials.
+ *
+ * @param {Array<string>} allowedOrigins - Non-empty list of allowed explicit origins.
+ * @returns {import("express").RequestHandler} Express middleware.
+ */
+function createCorsMiddleware(allowedOrigins) {
+    const allowedOriginSet = new Set(allowedOrigins);
+    const primaryOrigin = allowedOrigins[0];
+
+    return function corsMiddleware(req, res, next) {
+        const responseOrigin = resolveResponseOrigin(
+            req.headers.origin,
+            allowedOriginSet,
+            primaryOrigin
+        );
+        res.setHeader("Vary", "Origin");
+        if (responseOrigin !== null && responseOrigin !== "*") {
+            res.setHeader("Access-Control-Allow-Origin", responseOrigin);
+            res.setHeader("Access-Control-Allow-Credentials", "true");
+            res.setHeader("Access-Control-Allow-Methods", ALLOWED_CORS_METHODS);
+            res.setHeader("Access-Control-Allow-Headers", ALLOWED_CORS_HEADERS);
+        }
+
+        if (req.method === "OPTIONS") {
+            res.status(204).end();
+            return;
+        }
+
+        next();
+    };
 }
 
 /**
@@ -103,25 +182,18 @@ function createApp(dependencies) {
         requireModerator,
         uploadDir
     } = resolveRepositories(dependencies);
-    const resolvedUploadDir = uploadDir || path.join(__dirname, "../uploads");
+    const configuredUploadDir = typeof process.env.UPLOAD_DIR === "string"
+        ? process.env.UPLOAD_DIR.trim()
+        : "";
+    const defaultUploadDir = path.join(__dirname, "../uploads");
+    const resolvedUploadDir = uploadDir || configuredUploadDir || defaultUploadDir;
     const app = express();
-    const allowedOrigin = resolveAllowedOrigin();
-    const secureCookies = process.env.NODE_ENV === "production";
+    const allowedOrigins = resolveAllowedOrigins();
+    const { secureCookies, cookieSameSite } = resolveCookieOptions();
 
+    app.set("trust proxy", 1);
     app.use(express.json());
-
-    app.use((req, res, next) => {
-        res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
-        res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
-        res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-
-        if (req.method === "OPTIONS") {
-            res.status(204).end();
-            return;
-        }
-
-        next();
-    });
+    app.use(createCorsMiddleware(allowedOrigins));
 
     app.get("/api/health", (_req, res) => {
         res.status(200).json({ ok: true });
@@ -140,11 +212,11 @@ function createApp(dependencies) {
     }
 
     if (authRepository) {
-        const originGuard = createOriginGuard(allowedOrigin);
+        const originGuard = createOriginGuard(allowedOrigins);
         app.use(
             "/api/auth",
             originGuard,
-            createAuthRouter(authRepository, { secureCookies, reportRepository })
+            createAuthRouter(authRepository, { secureCookies, cookieSameSite, reportRepository })
         );
         app.use(
             "/api/me/gamer-preferences",
@@ -204,7 +276,7 @@ function createApp(dependencies) {
             authRepository
         );
         if (authRepository) {
-            app.use("/api/reports", createOriginGuard(allowedOrigin), reportsRouter);
+            app.use("/api/reports", createOriginGuard(allowedOrigins), reportsRouter);
         } else {
             app.use("/api/reports", reportsRouter);
         }
@@ -232,5 +304,7 @@ function createApp(dependencies) {
 
 module.exports = {
     createApp,
-    resolveAllowedOrigin
+    resolveAllowedOrigin,
+    resolveAllowedOrigins,
+    resolveCookieOptions
 };
