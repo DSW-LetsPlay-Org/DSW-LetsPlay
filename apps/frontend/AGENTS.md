@@ -28,6 +28,7 @@ Aplican también las reglas de `/AGENTS.md`. Este archivo añade las específica
 ## Estado y almacenamiento
 - Para localStorage usa async/await con try/catch. Si falla, devuelve `null` o `false`.
 - La vista activa se conserva al recargar con `sessionStorage` (`letsPlay.viewState`, `services/viewStateService.js`). Guarda solo la vista y los ids de navegación; nunca datos de sesión, formularios ni modales. Se borra al cerrar sesión. Sin estado guardado, la vista por defecto es `Feed` (Inicio, `pages/Feed.jsx`).
+- El buscador del header es un omnibox global (`components/Omnibox` + `GET /api/search`); no filtra directamente `ExploreGames`. La búsqueda no se persiste en `sessionStorage`; al recargar, la vista vuelve a `Feed`.
 
 ## Estilos y diseño
 - El tema es claro. Las variables `--lp-*` (`App.css`) son las canónicas. No habrá tema oscuro.
