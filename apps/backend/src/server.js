@@ -11,6 +11,7 @@ const { createMessagesRepository } = require("./repositories/messagesRepository"
 const { createPostRepository } = require("./repositories/postRepository");
 const { createFeedRepository } = require("./repositories/feedRepository");
 const { createProfileRepository } = require("./repositories/profileRepository");
+const { createSearchRepository } = require("./repositories/searchRepository");
 const { createMessageHub } = require("./realtime/messageHub");
 const { createApp, resolveAllowedOrigin } = require("./app");
 
@@ -34,6 +35,7 @@ function startServer() {
     const postRepository = createPostRepository(prisma);
     const feedRepository = createFeedRepository(prisma);
     const profileRepository = createProfileRepository(prisma);
+    const searchRepository = createSearchRepository(prisma);
     const messageHub = createMessageHub({
         authRepository,
         allowedOrigin: resolveAllowedOrigin()
@@ -51,6 +53,7 @@ function startServer() {
         postRepository,
         feedRepository,
         profileRepository,
+        searchRepository,
         messageHub
     });
 

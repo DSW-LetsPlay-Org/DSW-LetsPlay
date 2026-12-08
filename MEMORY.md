@@ -4,6 +4,7 @@ Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `
 
 ## Estado actual
 - Feed de inicio (2026-12-06, sin commit, rama `feat/feed-main-page`): vista por defecto con publicaciones de seguidos y comunidades; sin seguidos ni comunidades, posts de la encuesta y luego generales. Scroll infinito. Detalle en `apps/backend/MEMORY.md` y `apps/frontend/MEMORY.md`.
+- Búsqueda global / omnibox (2026-12-07, sin commit, rama `feat/omnibox-search-bar`): header con sugerencias agrupadas (`components/Omnibox`) y página `SearchResults`; `GET /api/search` devuelve conteos y hasta 4 grupos (usuarios, juegos, comunidades, publicaciones). No se persiste en `viewState`; recargar vuelve a `Feed`.
 - `feat/posts-creation` (2026-11-30, sin commit): modal global "Crear publicación" (texto + hasta 3 imágenes + spoiler), borrador solo de texto en localStorage y feed propio en el perfil. Incluye `PostImages`, `Post.id_videogame` opcional, `POST /api/posts` y `GET /api/posts/user/:userId`.
 - Avatares (2026-12-06, sin commit): toda referencia de usuario muestra la foto de perfil con iniciales de respaldo mediante `components/UserAvatar`. `author_profile_photo_url` es el nombre canónico en posts, comentarios y LFG. Composiciones usan el usuario de la sesión, no "LP".
 - Edición de publicaciones (2026-12-06, sin commit): el autor edita texto, spoiler e imágenes durante 15 minutos desde la creación o la última edición (`PATCH /api/posts/:postId`); la ventana se reinicia al editar. Solo en el perfil propio y con badge "Editado". Sin migración; `Post.updated_at` ya existía. Publicar desde el perfil refresca solo la lista de posts (`postsReloadTick`, sin polling ni recarga completa).
@@ -23,6 +24,7 @@ Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `
 
 ## Decisiones (y por qué)
 - 2026-12-06: el inicio (vista por defecto) es el feed. Incluye posts de comunidades públicas aunque el usuario no pertenezca, para conectar con más personas (decisión del usuario). Cronológico y determinista.
+- 2026-12-07: la búsqueda global no se guarda en `letsPlay.viewState`; el omnibox muestra sugerencias y abre una página de resultados. Las cuentas privadas aparecen solo con identidad pública (sin bio ni conteos).
 - 2026-11-06: estructura `apps/frontend` + `apps/backend` definitiva. Queda pendiente cerrar la nota de `src-client`/`src-server`.
 - 2026-11-27: `docs/EstandarDeCodigo.md` (v1.1) es la fuente de verdad de estilo: 4 espacios, comillas dobles y punto y coma. Se adaptó al código: pruebas con `node:test`, errores con `console.error` (sin logger), sin Zod/Joi, carpetas de componente en PascalCase. El formato del código existente (2 espacios en varios JSX) se cambiará más adelante.
 - 2026-11-27: AGENTS y MEMORY por carpeta, para no mezclar contexto de frontend, backend, docs y database.

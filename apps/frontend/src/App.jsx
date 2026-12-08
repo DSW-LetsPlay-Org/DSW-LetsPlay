@@ -8,12 +8,15 @@ import UserProfile from "./pages/UserProfile.jsx";
 import Messages from "./pages/Messages.jsx";
 import Feed from "./pages/Feed.jsx";
 import ModerationPanel from "./pages/ModerationPanel.jsx";
+import SearchResults from "./pages/SearchResults.jsx";
 import CreatePostModal from "./components/CreatePostModal/CreatePostModal.jsx";
+import Omnibox from "./components/Omnibox/Omnibox.jsx";
 import UserAvatar from "./components/UserAvatar/UserAvatar.jsx";
 import LoginForm from "./components/LoginForm.jsx";
 import RegisterForm from "./components/RegisterForm.jsx";
 import RecoveryForm from "./components/RecoveryForm.jsx";
 import { fetchCurrentUser, logout } from "./services/authService.js";
+import { MIN_SEARCH_LENGTH } from "./services/searchService.js";
 import { clearViewState, loadViewState, saveViewState } from "./services/viewStateService.js";
 import ProfileForm from "./ProfileForm.jsx";
 import WelcomeSurvey from "./WelcomeSurvey.jsx";
@@ -28,6 +31,7 @@ const VIEWS = {
     PROFILE: "profile",
     USER_PROFILE: "userProfile",
     MESSAGES: "messages",
+    SEARCH: "search",
 };
 
 const VIEW_VALUES = new Set(Object.values(VIEWS));
@@ -38,6 +42,7 @@ const PROFILE_RETURN_VIEWS = new Set([
     VIEWS.LFG,
     VIEWS.PROFILE,
     VIEWS.MESSAGES,
+    VIEWS.SEARCH,
 ]);
 
 const DEFAULT_VIEW_STATE = Object.freeze({
@@ -145,9 +150,11 @@ function normalizeViewState(savedState) {
     if (!savedState) {
         return DEFAULT_VIEW_STATE;
     }
-    const requestedView = VIEW_VALUES.has(savedState.activeView)
-        ? savedState.activeView
-        : VIEWS.FEED;
+    const requestedView = savedState.activeView === VIEWS.SEARCH
+        ? VIEWS.FEED
+        : VIEW_VALUES.has(savedState.activeView)
+            ? savedState.activeView
+            : VIEWS.FEED;
     const selectedUserId = readNavigationId(savedState.selectedUserId);
     const activeView = requestedView === VIEWS.USER_PROFILE && selectedUserId === null
         ? VIEWS.FEED
@@ -195,7 +202,9 @@ function App() {
     );
     const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
     const [postsReloadTick, setPostsReloadTick] = useState(0);
+    const [searchDraft, setSearchDraft] = useState("");
     const [searchQuery, setSearchQuery] = useState("");
+    const [searchTab, setSearchTab] = useState("all");
     const [libraryGames, setLibraryGames] = useState(loadLibraryGames);
     const translate = useTranslation(language);
 
@@ -252,7 +261,7 @@ function App() {
             return;
         }
         saveViewState({
-            activeView,
+            activeView: activeView === VIEWS.SEARCH ? VIEWS.FEED : activeView,
             selectedGameId,
             selectedUserId,
             messagePeerId,
@@ -357,13 +366,17 @@ function App() {
         setActiveView(VIEWS.LFG);
     }
 
-    function handleSearchChange(event) {
-        const nextValue = event.target.value;
-        setSearchQuery(nextValue);
-        if (activeView !== VIEWS.EXPLORE || selectedGameId !== null) {
-            setActiveView(VIEWS.EXPLORE);
-            setSelectedGameId(null);
+    function handleOpenSearchResults(query, tab = "all") {
+        const trimmedQuery = query.trim();
+        if (trimmedQuery.length < MIN_SEARCH_LENGTH) {
+            return;
         }
+        setSearchDraft(trimmedQuery);
+        setSearchQuery(trimmedQuery);
+        setSearchTab(tab);
+        setActiveView(VIEWS.SEARCH);
+        setSelectedGameId(null);
+        setSelectedUserId(null);
     }
 
     function handleSelectGame(gameId) {
@@ -547,6 +560,19 @@ function App() {
                 />
             );
         }
+        if (activeView === VIEWS.SEARCH && searchQuery !== "") {
+            return (
+                <SearchResults
+                    language={language}
+                    query={searchQuery}
+                    tab={searchTab}
+                    onTabChange={setSearchTab}
+                    onOpenProfile={handleOpenUserProfile}
+                    onSelectGame={handleSelectGame}
+                    onSessionExpired={handleSessionExpired}
+                />
+            );
+        }
         if (activeView === VIEWS.LFG) {
             return (
                 <LfgSearch
@@ -573,8 +599,6 @@ function App() {
         return (
             <ExploreGames
                 language={language}
-                searchQuery={searchQuery}
-                onClearSearch={() => setSearchQuery("")}
                 onSelectGame={handleSelectGame}
                 libraryGameIds={libraryGameIds}
                 onToggleLibrary={handleToggleLibraryGame}
@@ -648,16 +672,15 @@ function App() {
                 </button>
 
                 <div className="app-header-search">
-                    <label htmlFor="app-global-search" className="app-sr-only">
-                        {translate("header.searchLabel")}
-                    </label>
-                    <input
-                        id="app-global-search"
-                        type="search"
-                        className="app-search-input"
-                        value={searchQuery}
-                        onChange={handleSearchChange}
-                        placeholder={translate("header.searchPlaceholder")}
+                    <Omnibox
+                        language={language}
+                        value={searchDraft}
+                        onChange={setSearchDraft}
+                        onSearch={handleOpenSearchResults}
+                        onSelectUser={handleOpenUserProfile}
+                        onSelectGame={handleSelectGame}
+                        onOpenResults={handleOpenSearchResults}
+                        onSessionExpired={handleSessionExpired}
                     />
                 </div>
 
