@@ -3,6 +3,7 @@
 Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `apps/frontend/MEMORY.md`, `apps/backend/MEMORY.md`, `database/MEMORY.md`.
 
 ## Estado actual
+- Filtro de contenido sensible (2026-12-08, sin commit, rama `feat/messages-content-scan`): `POST /api/messages`, `POST /api/posts` y `PATCH /api/posts/:postId` pasan por el motor `contentModerator`. Lo severo (`BLOCK`, incluida `pedofilia`) se rechaza con `400` + `errorKey: "inappropriateContent"` sin persistir; lo sospechoso (`FLAG`) se guarda y crea reporte `[AUTO-MOD]` solo en publicaciones. Detalle en `apps/backend/MEMORY.md` y `apps/frontend/MEMORY.md`. Suite backend 440/440; `lint` y `build` limpios.
 - Vista de configuración y preferencias (2026-12-08, sin commit): `pages/Settings.jsx` (Figma `78:989`) con privacidad y cuenta a la izquierda y preferencias de juego a la derecha. Se entra por el ítem "Configuración" de la barra lateral y por un botón junto a "Editar perfil". El perfil ya no muestra esas dos secciones. Detalle en `apps/frontend/MEMORY.md`.
 - Feed de inicio (2026-12-06, sin commit, rama `feat/feed-main-page`): vista por defecto con publicaciones de seguidos y comunidades; sin seguidos ni comunidades, posts de la encuesta y luego generales. Scroll infinito. Detalle en `apps/backend/MEMORY.md` y `apps/frontend/MEMORY.md`.
 - Búsqueda global / omnibox (2026-12-07, sin commit, rama `feat/omnibox-search-bar`): header con sugerencias agrupadas (`components/Omnibox`) y página `SearchResults`; `GET /api/search` devuelve conteos y hasta 4 grupos (usuarios, juegos, comunidades, publicaciones). Incluye filtros contextuales: géneros/plataformas (múltiples) solo para juegos, visibilidad de perfiles y de comunidades. No se persiste en `viewState`; recargar vuelve a `Feed`.
@@ -26,6 +27,7 @@ Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `
 - `node_modules` y `dist` dejaron de estar versionados (2026-11-27, `git rm --cached`); ahora están en `.gitignore`.
 
 ## Decisiones (y por qué)
+- 2026-12-08: el filtro de contenido sensible reutiliza el motor existente sin tocar sus patrones (las puertas de `tests/moderationEvaluation.test.js` lo prohíben). Los mensajes privados se bloquean pero no generan reportes automáticos: un reporte expondría la conversación a moderadores y `report_content_type` no tiene `MESSAGE`. No se registra el intento bloqueado ni se revisa contenido ya publicado. Fase 2 (censura y ban) queda pendiente y será con ban manual aplicado por un admin, porque `RN-23`, `RF-97` y `CU-18` prohíben sanciones automáticas.
 - 2026-12-08: la vista de configuración mueve solo las preferencias de juego y privacidad/cuenta; "Datos del perfil" sigue en el perfil (el usuario lo decidió así, aunque Figma `78:989` los muestra juntos).
 - 2026-12-08: se omiten el toggle "Looking to Play", "Modalidad preferida", "Cambiar contraseña" y "Eliminar cuenta" de Figma: `looking_to_play` y `preferred_style` existen en la base pero ningún endpoint los expone, y los otros dos no existen. YAGNI; quedan como ticket aparte.
 - 2026-12-08: la preferencia de avisos de mensajes se guarda en `localStorage` por cuenta, no en backend (decisión del usuario): sin migración, sin endpoint y sin pruebas de servidor. Solo afecta al punto de la barra lateral; los puntos por conversación de la bandeja no cambian. Falta RF en `docs/` y la tarjeta en Figma `78:989`.
@@ -38,7 +40,7 @@ Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `
 - 2026-11-27: AGENTS y MEMORY por carpeta, para no mezclar contexto de frontend, backend, docs y database.
 - IDs canónicos RF-01…RF-136, CU-01…CU-51, RN-01…RN-30. Actores: Visitante, Usuario, Moderador, Administrador.
 - Recomendaciones deterministas. LFG: 50% juegos, 30% plataformas, 20% horarios, más un toggle "Looking to play".
-- 2026-11-30: las imágenes de publicaciones van a disco local (`uploads/posts/`), no a MongoDB. Nombre `<uuid_post>-<utc>-<sufijo>.<ext>`; la DB guarda solo la ruta. El uuid lo genera el cliente para poder nombrar antes de crear el post. `Post.id_videogame` es opcional para publicaciones generales.
+- 2026-11-30: las imágenes de publicaciones van a disco local (`uploads/posts/`). Nombre `<uuid_post>-<utc>-<sufijo>.<ext>`; la DB guarda solo la ruta. El uuid lo genera el cliente para poder nombrar antes de crear el post. `Post.id_videogame` es opcional para publicaciones generales.
 - Sin dependencias nuevas ni pasos de build sin aprobación explícita. Aprobada `ws` ^8 (2026-11-28) solo para el canal de mensajes.
 - 2026-11-28: Prisma aprobado para todo el backend, versión 6.19.3 (estable más reciente en CommonJS sin build). Prisma 7 genera TypeScript y exigiría `tsc`. Dos excepciones de SQL crudo aprobadas: `FOR UPDATE`. `DATABASE_URL` reemplaza a las variables `PG*`.
 - 2026-11-28: mensajería en tiempo real por WebSocket (`/ws/messages`), sin polling. Enviar requiere follow mutuo si una de las dos cuentas es privada; si ninguna lo es, no se pide follow. Bloqueo en cualquier dirección impide leer y enviar. Mensajes de máximo 300 palabras; historial sin límite de retención, paginado. Cuenta eliminada: su conversación desaparece. La conversación se crea con el primer mensaje.
@@ -56,11 +58,12 @@ Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `
 - No fusiones `feat/gaming-survey` ni toques código, localStorage o `node_modules` sin aprobación.
 
 ## Próximos pasos
+- Fase 2 del filtro de contenido (sin empezar): censurar el texto y banning manual de la cuenta emisora desde el panel de moderación. Requiere migración en `database/migrations/`, `db pull` + `prisma:generate`, distinguir `account_status` baneado de `401`, separar `pedofilia` del resto de `severe_inappropriate`, y enmendar `RN-23`, `RF-97`, `CU-18` y `NFR-PRI-004`. `tests/qaAdminPermissions.test.js` afirma hoy que los moderadores no mutan `User`.
 - Ticket aparte para los controles de Figma `78:989` sin backend: toggle "Looking to Play", "Modalidad preferida", "Cambiar contraseña" y "Eliminar cuenta". Requiere endpoint, validación y pruebas.
 - Ticket aparte para las notificaciones de mensajes: añadir la tarjeta al prototipo de Figma `78:989` y el RF de preferencias de notificación en `docs/`.
 - Auditoría `figma-parity` de la vista de configuración con la app en ejecución (pendiente).
 - Terminar CU-29 (bloquear usuario) y CU-30 (desbloquear usuario): revisar flujos end-to-end y paridad visual de los controles de bloqueo en el perfil.
 - Fase 2 (2026-11-28, sin commit): autenticación con sesiones en `ActiveSessions`, preferencias por cuenta y edición desde perfil. Pendiente: `.env` local debe usar `PGUSER=letsplay_admin`; decidir el contraste de `#bb8484` (no cumple AA); alinear etiquetas de horario con LFG; `POST /api/reports` debe usar la sesión.
-- Recuperación de contraseña restaurada en rama `feat/password-recovery`: UI con RecoveryForm, enlace en login, claves i18n, servicio y endpoint en backend con pruebas. Moderación bloqueada hasta definir permisos.
+- Recuperación de contraseña restaurada en rama `feat/password-recovery`: UI con RecoveryForm, enlace en login, claves i18n, servicio y endpoint en backend con pruebas. El permiso de moderación ya está definido con `MODERATOR_USERNAMES` (ver `apps/backend/MEMORY.md`).
 - Cerrar la pregunta `src-client`/`src-server` y registrar la decisión.
 - Completar `1.5.1`, crear `1.5.2` y ampliar `1.5.3`.

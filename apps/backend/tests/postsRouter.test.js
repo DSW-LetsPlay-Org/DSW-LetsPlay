@@ -1,6 +1,11 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const { createApp } = require("../src/app");
+const {
+    AUTO_MOD_PREFIX,
+    INAPPROPRIATE_CONTENT_ERROR_KEY,
+    INAPPROPRIATE_CONTENT_MESSAGE
+} = require("../src/moderation/contentModerator");
 
 const SAMPLE_POST_ID = "44444444-4444-4444-8444-444444444444";
 const SAMPLE_USER_ID = "22222222-2222-4222-8222-222222222222";
@@ -50,11 +55,37 @@ function createMockPostRepository(overrides = {}) {
     };
 }
 
+function createMockReportRepository(overrides = {}) {
+    const reports = [];
+    return {
+        reports,
+        async createReport(payload) {
+            reports.push(payload);
+            return { id_report: "report-id" };
+        },
+        async findReports() {
+            return [];
+        },
+        async updateReportStatus() {
+            return null;
+        },
+        async removeReportedContentAndAttend() {
+            return null;
+        },
+        ...overrides
+    };
+}
+
 async function withServer(postRepository, callback, authRepository) {
+    return withAppServer({ postRepository, authRepository }, callback);
+}
+
+async function withAppServer({ postRepository, authRepository, reportRepository }, callback) {
     const app = createApp({
         videogameRepository: createMockVideogameRepository(),
         postRepository,
-        authRepository
+        authRepository,
+        reportRepository
     });
     const server = await new Promise((resolve) => {
         const instance = app.listen(0, "127.0.0.1", () => resolve(instance));
@@ -454,5 +485,123 @@ describe("postsRouter", () => {
 
             assert.equal(response.status, 404);
         }, VALID_SESSION_REPOSITORY);
+    });
+
+    it("should reject a post when its text is blocked by moderation", async () => {
+        const postRepository = {
+            ...createMockPostRepository(),
+            async createPost() {
+                assert.fail("no post must be stored when the content is blocked");
+            }
+        };
+        const dependencies = { postRepository, authRepository: VALID_SESSION_REPOSITORY };
+        await withAppServer(dependencies, async (baseUrl) => {
+            const response = await postRequest(baseUrl, {
+                idPost: SAMPLE_POST_ID,
+                content: "hablamos de pedofilia"
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 400);
+            assert.deepEqual(body, {
+                error: INAPPROPRIATE_CONTENT_MESSAGE,
+                errorKey: INAPPROPRIATE_CONTENT_ERROR_KEY
+            });
+        });
+    });
+
+    it("should create an automatic report when the post text is flagged", async () => {
+        const reportRepository = createMockReportRepository();
+        await withAppServer({
+            postRepository: createMockPostRepository(),
+            authRepository: VALID_SESSION_REPOSITORY,
+            reportRepository
+        }, async (baseUrl) => {
+            const response = await postRequest(baseUrl, {
+                idPost: SAMPLE_POST_ID,
+                content: "eres un idiota"
+            });
+
+            assert.equal(response.status, 201);
+            assert.equal(reportRepository.reports.length, 1);
+            assert.equal(reportRepository.reports[0].contentType, "POST");
+            assert.equal(reportRepository.reports[0].reportedContentId, SAMPLE_POST_ID);
+            assert.ok(reportRepository.reports[0].description.startsWith(AUTO_MOD_PREFIX));
+        });
+    });
+
+    it("should keep creating the post when the automatic report fails", async () => {
+        const reportRepository = createMockReportRepository({
+            async createReport() {
+                throw new Error("Report storage is unavailable");
+            }
+        });
+        await withAppServer({
+            postRepository: createMockPostRepository(),
+            authRepository: VALID_SESSION_REPOSITORY,
+            reportRepository
+        }, async (baseUrl) => {
+            const response = await postRequest(baseUrl, {
+                idPost: SAMPLE_POST_ID,
+                content: "eres un idiota"
+            });
+
+            assert.equal(response.status, 201);
+        });
+    });
+
+    it("should reject an update when its text is blocked by moderation", async () => {
+        const postRepository = {
+            ...createMockPostRepository(),
+            async updatePost() {
+                assert.fail("no post must be updated when the content is blocked");
+            }
+        };
+        const dependencies = { postRepository, authRepository: VALID_SESSION_REPOSITORY };
+        await withAppServer(dependencies, async (baseUrl) => {
+            const response = await patchRequest(baseUrl, SAMPLE_POST_ID, {
+                content: "hablamos de pedofilia"
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 400);
+            assert.deepEqual(body, {
+                error: INAPPROPRIATE_CONTENT_MESSAGE,
+                errorKey: INAPPROPRIATE_CONTENT_ERROR_KEY
+            });
+        });
+    });
+
+    it("should create an automatic report when the update text is flagged", async () => {
+        const reportRepository = createMockReportRepository();
+        await withAppServer({
+            postRepository: createMockPostRepository(),
+            authRepository: VALID_SESSION_REPOSITORY,
+            reportRepository
+        }, async (baseUrl) => {
+            const response = await patchRequest(baseUrl, SAMPLE_POST_ID, {
+                content: "eres un idiota"
+            });
+
+            assert.equal(response.status, 200);
+            assert.equal(reportRepository.reports.length, 1);
+            assert.equal(reportRepository.reports[0].reportedContentId, SAMPLE_POST_ID);
+        });
+    });
+
+    it("should not analyze the text when the update only changes images", async () => {
+        const reportRepository = createMockReportRepository();
+        await withAppServer({
+            postRepository: createMockPostRepository(),
+            authRepository: VALID_SESSION_REPOSITORY,
+            reportRepository
+        }, async (baseUrl) => {
+            const response = await patchRequest(baseUrl, SAMPLE_POST_ID, {
+                imageUrls: [SAMPLE_IMAGE_URL]
+            });
+
+            assert.equal(response.status, 200);
+            assert.deepEqual(reportRepository.reports, []);
+        });
     });
 });

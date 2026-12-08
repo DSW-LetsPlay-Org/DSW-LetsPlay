@@ -14,6 +14,7 @@ import "./CreatePostModal.css";
 
 const RETRY_ATTEMPTS = 2;
 const ACCEPTED_IMAGE_TYPES = ALLOWED_POST_IMAGE_TYPES.join(",");
+const INAPPROPRIATE_CONTENT_ERROR_KEY = "inappropriateContent";
 
 /**
  * Validates a selected image and returns a translation key when it is invalid.
@@ -29,6 +30,19 @@ function getImageErrorKey(file) {
         return "createPost.errors.imageSize";
     }
     return null;
+}
+
+/**
+ * Maps a failed publish to the translation key shown to the user.
+ *
+ * @param {Object} error - Error thrown by the post service.
+ * @returns {string} Translation key.
+ */
+function resolveSubmitErrorKey(error) {
+    if (error?.errorKey === INAPPROPRIATE_CONTENT_ERROR_KEY) {
+        return "moderation.inappropriateContentError";
+    }
+    return "createPost.errors.submit";
 }
 
 /**
@@ -208,7 +222,7 @@ function CreatePostModalContent({ language, user, onClose, onCreated }) {
             onCreated(post);
         } catch (error) {
             console.error("CreatePostModal.submit", error);
-            setSubmitError(translate("createPost.errors.submit"));
+            setSubmitError(translate(resolveSubmitErrorKey(error)));
             setIsSubmitting(false);
         }
     }

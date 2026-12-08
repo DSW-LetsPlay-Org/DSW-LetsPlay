@@ -33,6 +33,7 @@ Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 - Compositor: Enter envía y Shift+Enter salta línea. Táctil (`pointer: coarse`) no envía con Enter. Botón y Enter se bloquean con borrador vacío o con más de 300 palabras (`validateMessageDraft`). El contador se pone en `--over`.
 - Cabecera del hilo con "Bloquear" (CU-29): confirmación en dos pasos y `blockUser` de `followService`. Tras bloquear, el hilo se cierra y la bandeja se recarga. `MessageThread` orquesta `MessageThreadHeader`, `MessageBubbleList` y `MessageComposer`.
 - Pendiente: el color de error usa `--lp-primary-hover` porque no hay token de error. El usuario lo revisará.
+- Filtro de contenido sensible (2026-12-08, sin commit, rama `feat/messages-content-scan`): `postService` (`createPost`, `updatePost`) y `messageService` (`toMessageError`) propagan `errorKey`; `messageService` ahora lanza un `Error` real con `.status` y `.errorKey`. `CreatePostModal`, `EditPostModal` y `useMessaging.toSendErrorKey` muestran `moderation.inappropriateContentError` cuando llega `errorKey: "inappropriateContent"`. Sin claves de i18n nuevas; `npm run lint` y `npm run build` limpios.
 
 ## Decisiones (y por qué)
 - 2026-12-08: `Settings` importa `ProfileForm.css` en lugar de duplicar las clases `profile-card` y `profile-button*` que usa la tarjeta de preferencias (decisión del usuario). No crear un CSS paralelo para `GamerPreferencesSection` mientras esas clases sirvan.
@@ -53,6 +54,7 @@ Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 - 2026-12-07: los filtros del omnibox viven en `Omnibox` y se limpian al cerrarlo; los de `SearchResults` viven en `App`. Ninguno se guarda en `viewState`. `SearchFilters` se reutiliza en ambos con variantes `panel` y `page`, y usa pills en un combo box expandible para reducir carga visual.
 - 2026-12-08: el no leído de mensajes es solo del cliente y en memoria. La conversación abierta nunca se marca; el punto global existe mientras haya al menos un peer sin abrir. Si se necesita persistencia o conteo por conversación, requiere backend y migración.
 - 2026-12-08: la preferencia de avisos de mensajes va en `localStorage` por cuenta y no en backend, por decisión del usuario (sin migración ni endpoint). Solo afecta al punto de la barra lateral; los puntos por conversación siguen siempre, porque desactivarla no debe ocultar mensajes. Al reactivar, el punto vuelve si había peers sin abrir (el `Set` no se limpia). La tarjeta no existe en Figma `78:989`; queda como extra.
+- 2026-12-08: el rechazo por contenido sensible se muestra con la clave existente `moderation.inappropriateContentError` en lugar de añadir claves por superficie (decisión del usuario). El cliente no valida palabras: el servidor es la fuente de verdad y así la lista de términos no viaja al bundle.
 
 ## Bugs abiertos (verificados en código el 2026-11-27)
 - Contraste: `ProfileForm.css` usa `--color-*` (tema oscuro de `index.css`), pero `App.css` fuerza fondo claro con `--lp-*`. Medido antes con DevTools: títulos 1.08 y chips 1.27. Lighthouse a11y 96. No re-medido.
@@ -75,5 +77,5 @@ Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 - Feed (Figma `21-14`): faltan la pestaña "Para ti / Explorar", la columna derecha y las comunidades reales de la barra lateral (hoy placeholders). Auditoría `figma-parity` pendiente con la app en ejecución.
 - CU-31/32 (mute) siguen fuera de alcance. Alinear perfil/settings con Figma en una auditoría visual ejecutada.
 - Conectar `profileService` (perfil, foto y biblioteca) al backend.
-- Revisar `ModerationPanel`: sus endpoints responden 401/403 hasta definir permisos.
+- Revisar `ModerationPanel`: el permiso de moderación ya existe vía `MODERATOR_USERNAMES`; falta auditar el panel con una cuenta listada y con una cuenta estándar.
 - Documentar la encuesta en RF y ajustar `ProfileForm` según esa decisión.

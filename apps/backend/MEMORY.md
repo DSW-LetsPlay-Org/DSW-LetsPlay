@@ -11,7 +11,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - LFG: si la cuenta aún no tiene juegos en `UserVideogames`, mostrar candidatos filtrados por disponibilidad/plataforma/horario, calculando afinidad sin peso de juego; si ya tiene biblioteca, exigir juegos compartidos. Motivo: la encuesta no llena la biblioteca.
 - Auth real (fase 2, 2026-11-28, sin commit): `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/session`, `POST /api/auth/logout`. Archivos: `routes/authRouter.js`, `repositories/authRepository.js`, `auth/*` (hash, tokens, cookie, validación, limitador, middleware, política de moderación).
 - Preferencias por cuenta: `GET` y `PUT /api/me/gamer-preferences` con `routes/gamerPreferencesRouter.js` y `repositories/gamerPreferencesRepository.js`. Catálogo y mapeo en `gamerPreferenceCatalog.js`.
-- Moderación: `GET /api/reports`, `PATCH /api/reports/:id` y `POST /api/reports/:id/remove-content` exigen sesión y permiso. Hoy ninguna cuenta tiene permiso (401 sin sesión, 403 con sesión).
+- Moderación: `GET /api/reports`, `PATCH /api/reports/:id` y `POST /api/reports/:id/remove-content` exigen sesión y permiso. El permiso sale de `MODERATOR_USERNAMES` en `.env` (`auth/moderationPolicy.js`, `canModerate`): 401 sin sesión, 403 con sesión sin coincidencia y 200/actualización cuando el `username` está listado. Vacía por defecto.
 - Dependencia nueva aprobada: `bcrypt` ^6.
 - Mensajería (2026-11-28, sin commit): `GET /api/messages/conversations`, `GET /api/messages/users/:userId` (historial paginado, orden cronológico dentro de la página) y `POST /api/messages` (201; 403 si falta follow mutuo; 404 si el destinatario no es visible). Archivos: `routes/messagesRouter.js`, `repositories/messagesRepository.js`, `realtime/messageHub.js`.
 - WebSocket `/ws/messages` (paquete `ws`): autentica con la cookie de sesión en el upgrade, exige `Origin` igual a `CORS_ORIGIN` y solo envía `message.created` a los dos participantes.
@@ -20,6 +20,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - Fotos de autor (2026-12-06): los posts y comentarios públicos devuelven `author_profile_photo_url` desde `User.profile_photo_url`. Sin migración: la columna ya existía. Suite 328/328.
 - Edición de publicaciones (2026-12-06, sin commit): `PATCH /api/posts/:postId` edita texto, spoiler e imágenes. Ventana deslizante de 15 minutos desde `updated_at ?? created_at`; cada edición la reinicia vía `trg_post_updated_at`. 404 para ajeno/inexistente, 403 vencida, 400 vacía o imagen inválida. Suite: 357/357.
 - Búsqueda global (2026-12-07, sin commit): `GET /api/search?q&type&limit&offset` con sesión; `routes/searchRouter.js` valida y `repositories/searchRepository.js` reutiliza `visibilityFilters` y `POST_SELECT`. Devuelve conteos y grupos `users/games/communities/posts`. Filtros: `genre`/`platform` repetibles (videojuegos), `accountVisibility` (usuarios) y `communityVisibility` (comunidades); `q` puede ir vacío si hay filtros. Suite: 412/412.
+- Filtro de contenido sensible (2026-12-08, sin commit, rama `feat/messages-content-scan`): `analyzeContent` de `src/moderation/contentModerator.js` ahora también corre en `POST /api/messages`, `POST /api/posts` y `PATCH /api/posts/:postId`. El bloqueo responde `400` con `errorKey: "inappropriateContent"` sin persistir ni emitir `message.created`. Nuevo helper `src/moderation/moderationGuard.js` (`rejectBlockedContent`). `createPostsRouter` recibe `reportRepository` y crea reporte `[AUTO-MOD]` para contenido `FLAG`; los mensajes no crean reporte. Suite: 440/440.
 
 ## Decisiones (y por qué)
 - Prisma 6.19.3 y no 7.x: Prisma 7 genera TypeScript. Ejecutar la app en CommonJS exigiría un paso de `tsc`, que no fue aprobado. Migrar a 7 cuando haya build aprobado.
@@ -43,6 +44,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - 2026-12-06: la ventana de edición se ancla en `updated_at` porque `trg_post_updated_at` solo se dispara en `UPDATE` (en creación queda `NULL`). Las imágenes se reemplazan en una transacción (`deleteMany` + `create`); el repositorio acepta rutas ya guardadas (incluida la `image_url` legacy) además del patrón del post.
 - 2026-12-07: los filtros de `/api/search` son contextuales. Géneros/plataformas se comparan con `caseInsensitiveEquals` dentro de un `OR` por grupo; la visibilidad usa `User.is_private` y `Communities.type`. Los conteos aplican los mismos filtros y `q` vacío solo se acepta si hay al menos un filtro. Sin texto, solo se consultan los grupos con un filtro activo (los demás devuelven 0 y listas vacías).
 - 2026-12-08: el aviso de mensajes no leídos es solo del cliente (rama `feat/notifications`); no hay tablas, columnas ni endpoints de no leídos. `message.created` sigue siendo la única señal en tiempo real.
+- 2026-12-08: en mensajes privados solo se bloquea (`BLOCK`); el contenido `FLAG` se entrega sin crear reporte, porque un reporte expondría la conversación a moderadores y `report_content_type` no tiene `MESSAGE`. El orden es formato → moderación → repositorio, así que un payload inválido sigue devolviendo su error de formato.
 
 ## Errores a evitar
 - Cambiar `prisma/schema.prisma` y no ejecutar `prisma generate`: el cliente queda viejo y el error apunta al payload (`Argument User is missing`) en lugar de al cliente. Script: `npm run prisma:generate`.
@@ -60,6 +62,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - `.env` local usa `DATABASE_URL` con `letsplay_admin`. Con `letsplay_guest` no se puede leer `User` ni `ActiveSessions`. No versionar la contraseña.
 - Ejecutar `npm test` tras cambios: la prueba de "Database connection lost" imprime un error a propósito.
 - Un servidor de `:3001` iniciado antes de los cambios sigue con código viejo: reiniciarlo.
+- No cambies patrones de `contentModerator.js` sin correr `tests/moderationEvaluation.test.js`: impone puertas de falsos positivos/negativos (`MAX_FPR`, `MAX_FNR`, `MIN_SEVERE_RECALL`) sobre un corpus de 70 casos.
 
 ## Próximos pasos
 - Feed de inicio (2026-12-06, sin commit, rama `feat/feed-main-page`): `GET /api/feed?limit&cursor` con sesión. Archivos: `routes/feedRouter.js`, `repositories/feedRepository.js`. Suite: 373/373. Falta endpoint para unirse a comunidades; el botón "Unirse" del frontend está deshabilitado.

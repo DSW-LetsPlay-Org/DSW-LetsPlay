@@ -2,7 +2,7 @@
 
 **Proyecto:** Let's Play
 
-**Stack:** React (frontend) · Express.js (backend) · PostgreSQL + MongoDB (persistencia)
+**Stack:** React (frontend) · Express.js (backend) · PostgreSQL (persistencia)
 
 **Versión:** 1.1
 
@@ -647,7 +647,7 @@ var currentAttempt = 0;
 
 ## 4.4. Async/await y promesas
 
-Toda operación asíncrona (peticiones HTTP, consultas a PostgreSQL/MongoDB, lectura de archivos) debe manejarse con `async`/`await` en lugar de encadenar `.then()/.catch()`, ya que mejora la legibilidad y facilita el manejo de errores con `try/catch` (ver capítulo 6).
+Toda operación asíncrona (peticiones HTTP, consultas a PostgreSQL, lectura de archivos) debe manejarse con `async`/`await` en lugar de encadenar `.then()/.catch()`, ya que mejora la legibilidad y facilita el manejo de errores con `try/catch` (ver capítulo 6).
 
 **Correcto**
 
@@ -1373,7 +1373,7 @@ GitHub. (2026). *About pull requests*. GitHub Docs. https://docs.github.com/en/p
 
 # Anexo. Cadena de razonamiento auditable
 
-1. Se definió el alcance del estándar a partir del stack del proyecto (React + Express.js, con persistencia en PostgreSQL y MongoDB) y de las 10 secciones solicitadas: introducción, reglas de nombrado, estilos de código, prácticas de programación, estructuras de control, manejo de excepciones, comentarios, pruebas, control de versiones y bibliografía.
+1. Se definió el alcance del estándar a partir del stack del proyecto (React + Express.js, con persistencia en PostgreSQL) y de las 10 secciones solicitadas: introducción, reglas de nombrado, estilos de código, prácticas de programación, estructuras de control, manejo de excepciones, comentarios, pruebas, control de versiones y bibliografía.
 2. Para reglas de nombrado y estilo se adoptaron las convenciones estándar del ecosistema JavaScript/React (camelCase para variables, parámetros, funciones y campos; PascalCase para clases, componentes de React e interfaces/tipos de TypeScript; llaves en la misma línea de la declaración; indentación de 4 espacios), por ser las convenciones más ampliamente adoptadas por guías de estilo como la de Airbnb y por la propia documentación de React.
 3. Para prácticas de programación se incluyeron los mecanismos propios del lenguaje para expresar lógica de forma concisa y segura: funciones flecha, `const`/`let`, async/await, desestructuración/spread y métodos funcionales de arreglos (`map`, `filter`, `reduce`), junto con principios agnósticos al lenguaje (SRP, evitar números mágicos, límite de parámetros, complejidad ciclomática).
 4. Para manejo de excepciones se definió el flujo específico de una aplicación Express: captura con try/catch en funciones asíncronas, propagación con `next(error)`, un middleware centralizado de manejo de errores y registro de errores con `console.error`.

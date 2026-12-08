@@ -18,6 +18,7 @@ const MESSAGE_CREATED_EVENT = "message.created";
 const UNAUTHORIZED_STATUS = 401;
 const FORBIDDEN_STATUS = 403;
 const NOT_FOUND_STATUS = 404;
+const INAPPROPRIATE_CONTENT_ERROR_KEY = "inappropriateContent";
 const EMPTY_THREAD = { peer: null, messages: [], total: 0 };
 
 /**
@@ -36,10 +37,13 @@ function mergeMessages(current, incoming) {
 /**
  * Maps a failed send to the translation key shown to the user.
  *
- * @param {{status?: number}} error - Error thrown by the message service.
+ * @param {{status?: number, errorKey?: string}} error - Error thrown by the message service.
  * @returns {string} Translation key.
  */
 function toSendErrorKey(error) {
+    if (error.errorKey === INAPPROPRIATE_CONTENT_ERROR_KEY) {
+        return "moderation.inappropriateContentError";
+    }
     if (error.status === FORBIDDEN_STATUS) {
         return "messages.errors.followRequired";
     }
