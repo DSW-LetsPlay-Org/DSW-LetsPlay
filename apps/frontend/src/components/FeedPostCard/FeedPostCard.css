@@ -2,6 +2,9 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     padding: 20px;
     border: 1px solid var(--lp-border);
     border-radius: 16px;
@@ -35,6 +38,7 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+    min-width: 0;
 }
 
 .feed-post-author-name {
@@ -136,8 +140,28 @@
 
 .feed-post-meta {
     display: flex;
+    flex-wrap: wrap;
     gap: 16px;
     font-family: var(--lp-font-body);
     font-size: 0.75rem;
     color: var(--lp-text-secondary);
+}
+
+@media (max-width: 480px) {
+    .feed-post-card {
+        padding: 14px;
+        gap: 10px;
+        border-radius: 14px;
+    }
+
+    .feed-post-images {
+        grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
+    }
+
+    .feed-post-community {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
 }

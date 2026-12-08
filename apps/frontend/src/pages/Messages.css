@@ -21,6 +21,8 @@
     display: grid;
     grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
+    width: 100%;
+    min-width: 0;
     height: calc(100svh - 240px);
     min-height: 360px;
     border: 1px solid var(--lp-border);
@@ -78,6 +80,15 @@
 }
 
 @media (max-width: 720px) {
+    .messages-page {
+        padding: 0;
+        gap: 12px;
+    }
+
+    .messages-title {
+        font-size: 1.25rem;
+    }
+
     .messages-layout {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto;
@@ -85,6 +96,8 @@
     }
 
     .messages-inbox {
+        padding: 12px;
+        gap: 10px;
         border-right: 0;
         border-bottom: 1px solid var(--lp-border);
         max-height: 240px;

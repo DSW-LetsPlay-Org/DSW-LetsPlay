@@ -144,6 +144,7 @@
     right: 0;
     z-index: 20;
     min-width: 180px;
+    max-width: calc(100vw - 32px);
     padding: 6px;
     border: 1px solid var(--lp-border);
     border-radius: 12px;
@@ -259,4 +260,68 @@
     color: var(--lp-text-primary);
     font-size: 15px;
     line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+    .user-profile {
+        padding: 0;
+    }
+
+    .user-profile-cover {
+        height: 112px;
+    }
+
+    .user-profile-heading {
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 0 16px;
+    }
+
+    .user-profile-avatar {
+        width: 76px;
+        height: 76px;
+        margin-top: -38px;
+        font-size: 24px;
+    }
+
+    .user-profile-actions {
+        width: 100%;
+        justify-content: flex-end;
+        padding-top: 8px;
+        max-width: 100%;
+    }
+
+    .user-profile-message,
+    .user-profile-follow,
+    .user-profile-cancel,
+    .user-profile-block {
+        padding: 8px 14px;
+        font-size: 12px;
+    }
+
+    .user-profile-info {
+        padding: 14px 16px 0;
+    }
+
+    .user-profile-name {
+        font-size: 20px;
+        overflow-wrap: anywhere;
+    }
+
+    .user-profile-tabs {
+        gap: 16px;
+        padding: 0 16px;
+        overflow-x: auto;
+    }
+
+    .user-profile-tabs button {
+        flex-shrink: 0;
+        font-size: 14px;
+    }
+
+    .user-profile-bio {
+        padding: 16px;
+        font-size: 14px;
+    }
 }

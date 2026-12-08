@@ -307,6 +307,7 @@
     right: 0;
     z-index: 20;
     min-width: 176px;
+    max-width: calc(100vw - 32px);
     padding: 6px;
     border-radius: 12px;
     border: 1px solid var(--lp-border);
@@ -522,6 +523,7 @@
 
 .lfg-card-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
     margin-top: auto;
@@ -757,6 +759,7 @@
 
 .lfg-modal-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: 10px;
@@ -799,5 +802,63 @@
     .lfg-grid,
     .lfg-modal-row {
         grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 480px) {
+    .lfg-page {
+        gap: 16px;
+    }
+
+    .lfg-title {
+        font-size: 1.25rem;
+    }
+
+    .lfg-tabs-list {
+        gap: 16px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        max-width: 100%;
+    }
+
+    .lfg-tab {
+        flex-shrink: 0;
+    }
+
+    .lfg-tab--active::after {
+        bottom: 0;
+    }
+
+    .lfg-filters-card {
+        padding: 12px;
+        gap: 10px;
+    }
+
+    .lfg-select-pill-wrapper,
+    .lfg-game-select-wrapper,
+    .lfg-filter-select {
+        max-width: 100%;
+    }
+
+    .lfg-card {
+        padding: 14px;
+    }
+
+    .lfg-card-header {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .lfg-card-header-right {
+        margin-left: auto;
+    }
+
+    .lfg-modal-card {
+        padding: 18px;
+        border-radius: 16px;
+    }
+
+    .lfg-state-card {
+        padding: 32px 16px;
     }
 }

@@ -71,6 +71,7 @@
 
 .game-detail-right-rail {
     width: 288px;
+    min-width: 0;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -733,6 +734,7 @@
     right: 0;
     z-index: 20;
     min-width: 176px;
+    max-width: calc(100vw - 32px);
     padding: 6px;
     border-radius: 12px;
     border: 1px solid var(--lp-border);
@@ -785,6 +787,7 @@
     line-height: 1.6;
     color: var(--lp-text-primary);
     white-space: pre-line;
+    overflow-wrap: anywhere;
 }
 
 .game-detail-post-image-wrapper {
@@ -1161,4 +1164,64 @@
 .game-detail-composer-submit:disabled {
     opacity: 0.55;
     cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+    .game-detail-tabs {
+        gap: 16px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        max-width: 100%;
+    }
+
+    .game-detail-tab {
+        flex-shrink: 0;
+    }
+
+    .game-detail-tab--active::after {
+        bottom: 0;
+    }
+}
+
+@media (max-width: 480px) {
+    .game-detail {
+        gap: 16px;
+    }
+
+    .game-detail-workspace {
+        gap: 16px;
+    }
+
+    .game-detail-header-card,
+    .game-detail-card,
+    .game-detail-post-card,
+    .game-detail-composer-card {
+        padding: 14px;
+    }
+
+    .game-detail-identity {
+        min-width: 0;
+    }
+
+    .game-detail-title {
+        font-size: 1.25rem;
+    }
+
+    .game-detail-cta-column {
+        width: 100%;
+    }
+
+    .game-detail-composer-top {
+        gap: 10px;
+    }
+
+    .game-detail-post-avatar {
+        width: 34px;
+        height: 34px;
+        font-size: 0.75rem;
+    }
+
+    .game-detail-state-card {
+        padding: 32px 16px;
+    }
 }

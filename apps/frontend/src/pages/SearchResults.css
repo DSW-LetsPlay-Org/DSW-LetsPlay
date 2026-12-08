@@ -343,6 +343,7 @@
     font-family: var(--lp-font-display);
     font-size: 0.9375rem;
     font-weight: 700;
+    overflow-wrap: anywhere;
 }
 
 .search-community-meta {
@@ -371,6 +372,7 @@
     font-family: var(--lp-font-body);
     font-size: 0.8125rem;
     line-height: 1.5;
+    overflow-wrap: anywhere;
 }
 
 .search-community-join {
@@ -511,5 +513,22 @@
 
     .search-tabs {
         gap: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .search-results {
+        gap: 14px;
+        padding: 0 0 28px;
+    }
+
+    .search-section {
+        padding: 14px;
+        border-radius: 14px;
+    }
+
+    .search-user-row {
+        flex-wrap: wrap;
+        gap: 8px;
     }
 }

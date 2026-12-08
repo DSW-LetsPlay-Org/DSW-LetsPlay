@@ -5,6 +5,7 @@
     max-width: 680px;
     margin: 0 auto;
     width: 100%;
+    min-width: 0;
 }
 
 .feed-title {
@@ -62,4 +63,15 @@
 
 .feed-sentinel {
     height: 1px;
+}
+
+@media (max-width: 480px) {
+    .feed-page,
+    .feed-list {
+        gap: 12px;
+    }
+
+    .feed-title {
+        font-size: 1.25rem;
+    }
 }

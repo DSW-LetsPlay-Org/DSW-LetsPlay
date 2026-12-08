@@ -1,3 +1,9 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 :root {
   --color-surface: #221d33;
   --color-surface-raised: #2c2640;
@@ -12,12 +18,9 @@
   --font-family-display: "Sora", system-ui, sans-serif;
 
   font: 17px/155% var(--font-family-display), sans-serif;
-  color-scheme: dark;
-  color: var(--color-text);
-  background:
-    radial-gradient(900px 500px at 15% -10%, rgba(240, 105, 159, 0.12), transparent 60%),
-    radial-gradient(800px 520px at 95% 15%, rgba(134, 110, 255, 0.16), transparent 55%),
-    #1b1628;
+  color-scheme: light;
+  color: #1f1f1f;
+  background-color: #fcfafa;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -26,6 +29,13 @@
   @media (max-width: 1024px) {
     font-size: 16px;
   }
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+  background-color: #fcfafa;
 }
 
 body {

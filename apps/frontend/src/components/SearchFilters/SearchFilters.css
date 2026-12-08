@@ -78,6 +78,7 @@
 .search-filters--page .search-filters-panel {
     position: static;
     width: 100%;
+    max-width: 100%;
     max-height: none;
     margin-top: 0;
     box-shadow: 0 8px 24px rgba(20, 20, 20, 0.08);
@@ -200,7 +201,25 @@
 
 @media (max-width: 720px) {
     .search-filters-panel {
-        width: calc(100vw - 24px);
+        width: min(360px, calc(100vw - 24px));
+        max-width: calc(100vw - 24px);
         max-height: 60vh;
+    }
+}
+
+@media (max-width: 480px) {
+    .search-filters-toggle {
+        height: 38px;
+        padding: 0 12px;
+        font-size: 0.75rem;
+    }
+
+    .search-filters-panel {
+        padding: 12px;
+        gap: 12px;
+    }
+
+    .search-filters-footer {
+        flex-wrap: wrap;
     }
 }

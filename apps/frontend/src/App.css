@@ -1,4 +1,7 @@
 .app {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   min-height: 100svh;
   box-sizing: border-box;
   display: flex;
@@ -212,6 +215,8 @@
 
 .app-body {
     flex: 1;
+    width: 100%;
+    min-width: 0;
     display: flex;
     align-items: stretch;
     background: var(--lp-canvas);
@@ -399,7 +404,9 @@
 
 .app-workspace {
     flex: 1 1 0;
+    width: 100%;
     min-width: 0;
+    box-sizing: border-box;
     padding: 28px 32px 40px;
     background: var(--lp-canvas);
     display: flex;
@@ -415,9 +422,33 @@
 }
 
 @media (max-width: 960px) {
+    .app-header {
+        flex-wrap: wrap;
+        gap: 10px 12px;
+        padding: 12px 16px;
+    }
+
+    .app-header--admin {
+        flex-wrap: wrap;
+    }
+
+    .app-brand--static {
+        flex-wrap: wrap;
+    }
+
+    .app-header-actions {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        min-width: 0;
+        max-width: 100%;
+        gap: 10px;
+    }
+
     .app-header-search {
         order: 3;
         flex: 1 1 100%;
+        width: 100%;
+        min-width: 0;
         max-width: none;
     }
 
@@ -427,9 +458,12 @@
 
     .app-sidebar {
         width: 100%;
+        max-width: 100%;
+        min-width: 0;
         border-right: none;
         border-bottom: 1px solid var(--lp-border);
-        padding: 16px 20px;
+        padding: 12px 16px;
+        gap: 12px;
     }
 
     .app-sidebar-section {
@@ -453,7 +487,75 @@
     }
 
     .app-workspace {
+        flex: 1 0 auto;
         padding: 20px 16px 32px;
+    }
+}
+
+@media (max-width: 640px) {
+    .app-brand {
+        gap: 8px;
+    }
+
+    .app-brand-avatar {
+        width: 30px;
+        height: 30px;
+        font-size: 0.875rem;
+    }
+
+    .app-brand-name {
+        font-size: 1.05rem;
+    }
+
+    .app-header-actions {
+        gap: 8px;
+    }
+
+    .app-create-post-button {
+        padding: 7px 12px;
+        font-size: 0.75rem;
+    }
+
+    .app-language-button {
+        padding: 5px 10px;
+        font-size: 0.75rem;
+    }
+
+    .app-admin-back-link {
+        padding: 6px 12px;
+        font-size: 0.75rem;
+    }
+
+    .app-notif-button {
+        display: none;
+    }
+
+    .app-sidebar {
+        padding: 10px 12px;
+        gap: 8px;
+    }
+
+    .app-sidebar-section:first-child {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 4px;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .app-sidebar-section:first-child .app-sidebar-heading {
+        display: none;
+    }
+
+    .app-sidebar-section:first-child .app-sidebar-item {
+        flex-shrink: 0;
+        padding: 7px 12px;
+    }
+
+    .app-sidebar-divider,
+    .app-sidebar-section:not(:first-child) {
+        display: none;
     }
 }
 
@@ -476,7 +578,12 @@
 
 @media (max-width: 480px) {
   .app-header {
-    padding: 12px 16px;
+    padding: 10px 12px;
+    gap: 8px 10px;
+  }
+
+  .app-workspace {
+    padding: 16px 12px 28px;
   }
 
   .app-main {

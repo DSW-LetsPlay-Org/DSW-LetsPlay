@@ -25,6 +25,8 @@
 
 .auth-view-container {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -33,6 +35,7 @@
 .auth-card-wrapper {
   width: 100%;
   max-width: 440px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -316,6 +319,7 @@
   font-size: 0.8125rem;
   font-weight: 600;
   font-family: inherit;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
@@ -326,7 +330,41 @@
 }
 
 /* Responsive adjustments */
+@media (max-width: 640px) {
+  .app-user-bar {
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .app-user-info {
+    gap: 6px;
+    padding: 2px 6px 2px 2px;
+    min-width: 0;
+  }
+
+  .app-user-name {
+    max-width: 84px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.8125rem;
+  }
+
+  .app-logout-button {
+    padding: 5px 10px;
+    font-size: 0.75rem;
+  }
+}
+
 @media (max-width: 480px) {
+  .app-user-info {
+    padding: 0;
+  }
+
+  .app-user-name {
+    display: none;
+  }
+
   .auth-card {
     padding: 24px 20px 28px;
     border-radius: 18px;
