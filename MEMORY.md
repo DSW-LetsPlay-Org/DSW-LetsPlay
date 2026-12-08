@@ -13,6 +13,7 @@ Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `
 - Fase privada: backend + frontend + migración aplicada. La DB de desarrollo tiene `User.is_private` y `FollowRequests` (verificado 2026-12-06).
 - Nodos Figma `78:989`, `80:725` y `81:1051` inspeccionados con Chrome DevTools. No se auditó visualmente la implementación en ejecución.
 - Mensajería privada (2026-11-28, sin commit): CU-33, CU-34 y CU-35 implementados en backend y frontend. Nodo Figma `75:639` (Mensajes / Conversaciones privadas) inspeccionado con Chrome DevTools. Pendiente la auditoría visual con `figma-parity` y la prueba en navegador con dos cuentas.
+- Aviso de mensajes no leídos (2026-12-08, rama `feat/notifications`): punto en la barra lateral y en cada conversación de la bandeja; estado en memoria, sin backend ni persistencia. Detalle en `apps/frontend/MEMORY.md`.
 - Rama `main` al día con `origin/main` (2026-11-27). PR #11 (AGENTS/MEMORY por carpeta) y PR #12 (LFG) fusionados.
 - Cambio sin commit el 2026-11-27: una línea nueva en `AGENTS.md` (Comentarios: priorizar no usar comentarios). Los commits los hace el usuario.
 - Tarea Trello #48 (registro, login y logout) completada en frontend.

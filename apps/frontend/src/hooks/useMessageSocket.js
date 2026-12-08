@@ -8,6 +8,8 @@ const RECONNECT_DELAY_MS = 3000;
  * to the latest handler. Connections are re-established after an unexpected close.
  *
  * @param {(event: {type: string, message: Object}) => void} onEvent - Handler for each event.
+ * @param {{enabled?: boolean}} [options] - Connection options.
+ * @param {boolean} [options.enabled=true] - Whether the socket should stay open.
  * @example
  * useMessageSocket((event) => {
  *     if (event.type === "message.created") {
@@ -15,7 +17,7 @@ const RECONNECT_DELAY_MS = 3000;
  *     }
  * });
  */
-export function useMessageSocket(onEvent) {
+export function useMessageSocket(onEvent, { enabled = true } = {}) {
     const handlerRef = useRef(onEvent);
 
     useEffect(() => {
@@ -23,6 +25,9 @@ export function useMessageSocket(onEvent) {
     }, [onEvent]);
 
     useEffect(() => {
+        if (!enabled) {
+            return undefined;
+        }
         let isActive = true;
         let socket = null;
         let retryTimer = null;
@@ -51,5 +56,5 @@ export function useMessageSocket(onEvent) {
             clearTimeout(retryTimer);
             socket?.close();
         };
-    }, []);
+    }, [enabled]);
 }
