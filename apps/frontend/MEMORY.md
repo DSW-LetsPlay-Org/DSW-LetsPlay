@@ -18,6 +18,7 @@ Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 - `useMessageSocket` reconecta cada 3 s tras un cierre inesperado. Si la sesión expiró, el intento se repite en bucle hasta que el usuario vuelva a entrar.
 - Encuesta: formulario único según Figma `128-926`, con `AuthBrand`, tarjeta de 490px y botón "Aceptar". Archivos: `welcomeSurveyData.js`, `welcomeSurveyService.js`, `WelcomeSurvey.jsx`, `WelcomeSurveyPanels` (`SurveyOptionGroup`), `SurveyOptionChip`.
 - Páginas: `ExploreGames`, `GameDetail` (drag & drop), `LfgSearch`, `ModerationPanel` (`/admin`).
+- `GameDetail` publica mediante `createVideogamePost`; el servicio no envía `userId`. El backend toma el autor de la sesión.
 - Componentes nuevos: `PostComments`, `ReportModal`, `ProfileFormPanels`, `SelectableChip`.
 - `videogameService` (incluye uploads), `commentService`, `reportService` y `lfgService` consumen `/api/*` por el proxy de Vite a `:3001`. `authService`, `profileService` y `welcomeSurveyService` siguen en localStorage.
 - Pendiente (2026-11-30): el dueño de la imagen se valida por el patrón de la URL, no consultando la sesión del upload. Los uploads que no se publican quedan huérfanos en `uploads/posts/`; falta limpieza.
