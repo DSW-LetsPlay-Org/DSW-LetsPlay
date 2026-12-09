@@ -87,6 +87,18 @@
   gap: 16px;
 }
 
+.app-mobile-navigation-button,
+.app-sidebar-tools,
+.app-sidebar-backdrop {
+    display: none;
+}
+
+.app-mobile-navigation-button:focus-visible,
+.app-sidebar-close:focus-visible {
+    outline: 2px solid var(--lp-primary);
+    outline-offset: 2px;
+}
+
 .app-language-toggle {
   display: inline-flex;
   border: 1px solid var(--lp-border);
@@ -477,42 +489,135 @@
     box-sizing: border-box;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1150px) {
+    .app-header {
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr);
+        justify-content: initial;
+        gap: 12px;
+    }
+
+    .app-brand {
+        grid-column: 1;
+    }
+
+    .app-brand-name {
+        display: none;
+    }
+
+    .app-mobile-navigation-button {
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        border: 1px solid var(--lp-border);
+        border-radius: 999px;
+        background: var(--lp-surface);
+        color: var(--lp-text-primary);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        grid-column: 2;
+    }
+
     .app-header-search {
-        order: 3;
-        flex: 1 1 100%;
+        grid-column: 3;
+        min-width: 0;
+        flex: initial;
         max-width: none;
     }
 
-    .app-body {
-        flex-direction: column;
+    .app-header-actions {
+        display: none;
     }
 
     .app-sidebar {
+        position: fixed;
+        z-index: 1001;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: min(320px, calc(100vw - 48px));
+        max-height: 100dvh;
+        overflow-y: auto;
+        border-right: 1px solid var(--lp-border);
+        border-bottom: none;
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform 0.2s ease, visibility 0.2s ease;
+    }
+
+    .app-sidebar--open {
+        transform: translateX(0);
+        visibility: visible;
+    }
+
+    .app-sidebar-backdrop {
+        position: fixed;
+        z-index: 1000;
+        inset: 0;
         width: 100%;
-        border-right: none;
+        height: 100%;
+        padding: 0;
+        border: none;
+        background: rgba(18, 16, 26, 0.58);
+        display: block;
+    }
+
+    .app-sidebar-tools {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding-bottom: 16px;
         border-bottom: 1px solid var(--lp-border);
-        padding: 16px 20px;
+    }
+
+    .app-sidebar-close {
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        border: 1px solid var(--lp-border);
+        border-radius: 999px;
+        margin-left: auto;
+        background: var(--lp-surface);
+        color: var(--lp-text-primary);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    .app-sidebar-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 14px;
+    }
+
+    .app-sidebar-actions .app-user-bar {
+        max-width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .app-sidebar-actions .app-user-name {
+        max-width: 150px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .app-sidebar-actions .app-create-post-button {
+        max-width: 100%;
+        white-space: normal;
+    }
+
+    .app-sidebar-actions .app-notif-button {
+        flex: 0 0 36px;
     }
 
     .app-sidebar-section {
-        flex-direction: row;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px;
-    }
-
-    .app-sidebar-heading {
-        width: 100%;
-    }
-
-    .app-sidebar-item {
-        width: auto;
-    }
-
-    .app-sidebar-games {
-        flex-direction: row;
-        flex-wrap: wrap;
+        flex-direction: column;
+        align-items: stretch;
     }
 
     .app-workspace {
@@ -537,12 +642,38 @@
   }
 }
 
-@media (max-width: 480px) {
-  .app-header {
-    padding: 12px 16px;
-  }
+@media (prefers-reduced-motion: reduce) {
+    .app-sidebar {
+        transition: none;
+    }
+}
 
-  .app-main {
-    padding: 24px 12px 40px;
-  }
+@media (max-width: 480px) {
+    .app-header {
+        gap: 8px;
+        padding: 10px 12px;
+    }
+
+    .app-brand {
+        gap: 0;
+    }
+
+    .app-brand-avatar {
+        width: 34px;
+        height: 34px;
+        font-size: 0;
+    }
+
+    .app-brand-avatar::after {
+        content: "LP";
+        font-size: 0.75rem;
+    }
+
+    .app-workspace {
+        padding: 16px 12px 28px;
+    }
+
+    .app-main {
+        padding: 24px 12px 40px;
+    }
 }
