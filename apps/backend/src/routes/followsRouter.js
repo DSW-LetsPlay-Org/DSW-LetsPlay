@@ -37,7 +37,7 @@ function parsePagination(query) {
  * @param {object} followsRepository - Follow repository instance.
  * @returns {import("express").Router} Configured Express router.
  */
-function createFollowsRouter(authRepository, followsRepository) {
+function createFollowsRouter(authRepository, followsRepository, notificationsRepository = null) {
     const router = express.Router();
     const requireSession = createRequireSession(authRepository);
     const currentUserId = (req) => req.currentUser.id_user;
@@ -83,6 +83,17 @@ function createFollowsRouter(authRepository, followsRepository) {
             if (!resolved) {
                 res.status(404).json({ error: "Follow request not found" });
                 return;
+            }
+            if (action === "accept" && notificationsRepository?.createNotification) {
+                try {
+                    await notificationsRepository.createNotification({
+                        recipientId: currentUserId(req),
+                        actorId: requesterId,
+                        type: "NEW_FOLLOWER"
+                    });
+                } catch (notifError) {
+                    console.error("Failed to create follower notification:", notifError);
+                }
             }
             res.status(200).json({ action, resolved: true });
         } catch (error) {
@@ -167,6 +178,17 @@ function createFollowsRouter(authRepository, followsRepository) {
             if (connectionState === null) {
                 res.status(404).json({ error: "User not found" });
                 return;
+            }
+            if (connectionState === "following" && notificationsRepository?.createNotification) {
+                try {
+                    await notificationsRepository.createNotification({
+                        recipientId: userId,
+                        actorId: viewerId,
+                        type: "NEW_FOLLOWER"
+                    });
+                } catch (notifError) {
+                    console.error("Failed to create follower notification:", notifError);
+                }
             }
             res.status(200).json({ connectionState });
         } catch (error) {

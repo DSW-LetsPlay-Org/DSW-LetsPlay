@@ -1163,6 +1163,21 @@ const en = {
             },
         },
     },
+    notifications: {
+        title: "Notifications",
+        markAllRead: "Mark all as read",
+        loading: "Loading notifications...",
+        loadError: "We could not load your notifications.",
+        retry: "Retry",
+        empty: "You do not have any notifications yet.",
+        unread: "Unread",
+        types: {
+            newFollower: "{actor} started following you.",
+            newComment: "{actor} commented on your post.",
+            newReaction: "{actor} reacted to your post.",
+            mention: "{actor} mentioned you in a post or comment.",
+        },
+    },
 };
 
 export default en;

@@ -1163,6 +1163,21 @@ const es = {
             },
         },
     },
+    notifications: {
+        title: "Notificaciones",
+        markAllRead: "Marcar todas como leídas",
+        loading: "Cargando notificaciones...",
+        loadError: "No pudimos cargar tus notificaciones.",
+        retry: "Reintentar",
+        empty: "No tienes notificaciones todavía.",
+        unread: "No leída",
+        types: {
+            newFollower: "{actor} comenzó a seguirte.",
+            newComment: "{actor} comentó en tu publicación.",
+            newReaction: "{actor} reaccionó a tu publicación.",
+            mention: "{actor} te mencionó en una publicación o comentario.",
+        },
+    },
 };
 
 export default es;

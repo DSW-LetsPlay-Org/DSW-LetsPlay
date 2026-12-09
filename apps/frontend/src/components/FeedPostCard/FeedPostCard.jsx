@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import UserAvatar from "../UserAvatar/UserAvatar.jsx";
 import { resolveMediaUrl } from "../../services/apiConfig.js";
 import { formatPostDate } from "../../services/postService.js";
+import { togglePostReaction } from "../../services/notificationsService.js";
 import PostReviewNotice from "../PostReviewNotice/PostReviewNotice.jsx";
 import "./FeedPostCard.css";
 
@@ -64,6 +66,25 @@ function FeedPostHeader({ post, language }) {
 function FeedPostCard({ post, language }) {
     const translate = useTranslation(language);
     const hasImages = Array.isArray(post.image_urls) && post.image_urls.length > 0;
+    const [reactionCount, setReactionCount] = useState(post.reaction_count ?? 0);
+    const [isReacting, setIsReacting] = useState(false);
+
+    async function handleToggleReaction() {
+        if (isReacting || !post.id_post) {
+            return;
+        }
+        setIsReacting(true);
+        try {
+            const result = await togglePostReaction(post.id_post);
+            if (typeof result?.reactionCount === "number") {
+                setReactionCount(result.reactionCount);
+            }
+        } catch {
+            // Keep existing count if network fails.
+        } finally {
+            setIsReacting(false);
+        }
+    }
 
     return (
         <article className="feed-post-card">
@@ -96,7 +117,14 @@ function FeedPostCard({ post, language }) {
 
             <footer className="feed-post-meta">
                 <span>{translate("profile.posts.comments", { count: post.comment_count ?? 0 })}</span>
-                <span>{translate("profile.posts.reactions", { count: post.reaction_count ?? 0 })}</span>
+                <button
+                    type="button"
+                    className="feed-post-react-btn"
+                    onClick={handleToggleReaction}
+                    disabled={isReacting}
+                >
+                    {translate("profile.posts.reactions", { count: reactionCount })}
+                </button>
             </footer>
         </article>
     );

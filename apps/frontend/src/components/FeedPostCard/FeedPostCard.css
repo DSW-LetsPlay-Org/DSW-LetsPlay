@@ -134,6 +134,22 @@
     display: block;
 }
 
+.feed-post-react-btn {
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: inherit;
+    font-family: inherit;
+    padding: 2px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.feed-post-react-btn:hover:not(:disabled) {
+    background: var(--lp-primary-tint);
+    color: var(--lp-primary);
+}
+
 .feed-post-meta {
     display: flex;
     gap: 16px;
