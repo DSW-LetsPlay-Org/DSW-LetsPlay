@@ -8,6 +8,7 @@ import UserProfile from "./pages/UserProfile.jsx";
 import Messages from "./pages/Messages.jsx";
 import Feed from "./pages/Feed.jsx";
 import DiscoverRecommendations from "./pages/DiscoverRecommendations.jsx";
+import Communities from "./pages/Communities.jsx";
 import ModerationPanel from "./pages/ModerationPanel.jsx";
 import SearchResults from "./pages/SearchResults.jsx";
 import Settings from "./pages/Settings.jsx";
@@ -33,6 +34,7 @@ import "./Auth.css";
 const VIEWS = {
     FEED: "feed",
     DISCOVER: "discover",
+    COMMUNITIES: "communities",
     EXPLORE: "explore",
     LFG: "lfg",
     PROFILE: "profile",
@@ -47,6 +49,7 @@ const VIEW_VALUES = new Set(Object.values(VIEWS));
 const PROFILE_RETURN_VIEWS = new Set([
     VIEWS.FEED,
     VIEWS.DISCOVER,
+    VIEWS.COMMUNITIES,
     VIEWS.EXPLORE,
     VIEWS.LFG,
     VIEWS.PROFILE,
@@ -76,7 +79,7 @@ const EXPLORE_NAV_ITEMS = [
     { key: "discover", view: VIEWS.DISCOVER },
     { key: "lfg", view: VIEWS.LFG },
     { key: "games", view: VIEWS.EXPLORE },
-    { key: "communities", view: null },
+    { key: "communities", view: VIEWS.COMMUNITIES },
     { key: "createCommunity", view: null },
     { key: "messages", view: VIEWS.MESSAGES },
     { key: "profile", view: VIEWS.PROFILE },
@@ -711,6 +714,15 @@ function App() {
                     language={language}
                     onSelectGame={handleSelectGame}
                     onOpenUserProfile={handleOpenUserProfile}
+                    onSessionExpired={handleSessionExpired}
+                />
+            );
+        }
+        if (activeView === VIEWS.COMMUNITIES) {
+            return (
+                <Communities
+                    language={language}
+                    currentUser={currentUser}
                     onSessionExpired={handleSessionExpired}
                 />
             );

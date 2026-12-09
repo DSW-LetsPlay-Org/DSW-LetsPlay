@@ -150,6 +150,7 @@ export async function createPost(payload = {}, options = {}) {
             imageUrls: trimmedImageUrls,
             isSpoiler: Boolean(payload.isSpoiler),
             videogameId: payload.videogameId ?? null,
+            communityId: payload.communityId ?? null,
         }),
         signal: options.signal,
     });

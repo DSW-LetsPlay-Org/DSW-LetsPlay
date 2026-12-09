@@ -1,0 +1,89 @@
+import { apiFetch } from "./apiConfig.js";
+
+/**
+ * Fetches active communities visible to the signed-in user.
+ *
+ * @param {Object} [options] - Fetch options.
+ * @param {AbortSignal} [options.signal] - Signal to cancel the request.
+ * @returns {Promise<Array<Object>>} List of communities with linked videogames.
+ */
+export async function fetchCommunities(options = {}) {
+    const response = await apiFetch("/api/communities", { signal: options.signal });
+    if (!response.ok) {
+        const error = new Error(`Failed to load communities (${response.status})`);
+        error.status = response.status;
+        throw error;
+    }
+    const data = await response.json();
+    return Array.isArray(data.communities) ? data.communities : [];
+}
+
+/**
+ * Fetches community details by ID.
+ *
+ * @param {string} communityId - Community UUID.
+ * @param {Object} [options] - Fetch options.
+ * @param {AbortSignal} [options.signal] - Signal to cancel the request.
+ * @returns {Promise<{ community: Object, isPrivateRestricted: boolean }>}
+ */
+export async function fetchCommunityById(communityId, options = {}) {
+    const response = await apiFetch(`/api/communities/${encodeURIComponent(communityId)}`, {
+        signal: options.signal,
+    });
+    if (!response.ok) {
+        const error = new Error(`Failed to load community (${response.status})`);
+        error.status = response.status;
+        throw error;
+    }
+    return response.json();
+}
+
+/**
+ * Fetches active posts inside a community.
+ *
+ * @param {string} communityId - Community UUID.
+ * @param {Object} [options] - Pagination and abort options.
+ * @param {number} [options.limit] - Page size.
+ * @param {number} [options.offset] - Page offset.
+ * @param {AbortSignal} [options.signal] - Signal to cancel the request.
+ * @returns {Promise<{ isPrivateRestricted: boolean, posts: Array<Object> }>}
+ */
+export async function fetchCommunityPosts(communityId, options = {}) {
+    const params = new URLSearchParams();
+    if (typeof options.limit === "number") {
+        params.set("limit", String(options.limit));
+    }
+    if (typeof options.offset === "number") {
+        params.set("offset", String(options.offset));
+    }
+    const qs = params.toString();
+    const path = qs === ""
+        ? `/api/communities/${encodeURIComponent(communityId)}/posts`
+        : `/api/communities/${encodeURIComponent(communityId)}/posts?${qs}`;
+
+    const response = await apiFetch(path, { signal: options.signal });
+    if (!response.ok) {
+        const error = new Error(`Failed to load community posts (${response.status})`);
+        error.status = response.status;
+        throw error;
+    }
+    return response.json();
+}
+
+/**
+ * Joins a public community.
+ *
+ * @param {string} communityId - Community UUID.
+ * @returns {Promise<{ community: Object }>}
+ */
+export async function joinCommunity(communityId) {
+    const response = await apiFetch(`/api/communities/${encodeURIComponent(communityId)}/join`, {
+        method: "POST",
+    });
+    if (!response.ok) {
+        const error = new Error(`Failed to join community (${response.status})`);
+        error.status = response.status;
+        throw error;
+    }
+    return response.json();
+}

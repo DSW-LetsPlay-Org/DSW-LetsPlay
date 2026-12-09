@@ -27,7 +27,7 @@ const POST_UPDATE_FAILURES = {
  * @returns {{ value: object }|{ error: string }} Validation result.
  */
 function parsePostPayload(body) {
-    const { idPost, content, imageUrls, isSpoiler, videogameId } = body || {};
+    const { idPost, content, imageUrls, isSpoiler, videogameId, communityId } = body || {};
 
     if (typeof idPost !== "string" || !UUID_REGEX.test(idPost)) {
         return { error: "Invalid post id" };
@@ -56,6 +56,15 @@ function parsePostPayload(body) {
         return { error: "Invalid videogame id" };
     }
 
+    if (communityId !== undefined && communityId !== null
+        && (typeof communityId !== "string" || !UUID_REGEX.test(communityId))) {
+        return { error: "Invalid community id" };
+    }
+
+    if (communityId && !videogameId) {
+        return { error: "A videogame linked to the community is required" };
+    }
+
     if (trimmedContent === "" && rawImages.length === 0) {
         return { error: "Post content or image is required" };
     }
@@ -66,7 +75,8 @@ function parsePostPayload(body) {
             content: trimmedContent || null,
             imageUrls: rawImages,
             isSpoiler: Boolean(isSpoiler),
-            videogameId: videogameId ?? null
+            videogameId: videogameId ?? null,
+            communityId: communityId ?? null
         }
     };
 }
@@ -213,6 +223,17 @@ function createPostsRouter(postRepository, authRepository, reportRepository) {
 
             if (!post) {
                 res.status(404).json({ error: "Videogame not found" });
+                return;
+            }
+            if ("error" in post) {
+                const communityErrors = {
+                    COMMUNITY_VIDEOGAME_REQUIRED: { status: 400, error: "A videogame linked to the community is required" },
+                    COMMUNITY_NOT_FOUND: { status: 404, error: "Community not found" },
+                    COMMUNITY_MEMBERSHIP_REQUIRED: { status: 403, error: "You must be a member of the community to post" },
+                    VIDEOGAME_NOT_IN_COMMUNITY: { status: 400, error: "Selected videogame is not linked to this community" }
+                };
+                const mapped = communityErrors[post.error] || { status: 400, error: "Invalid community post" };
+                res.status(mapped.status).json({ error: mapped.error, errorKey: post.error });
                 return;
             }
 
