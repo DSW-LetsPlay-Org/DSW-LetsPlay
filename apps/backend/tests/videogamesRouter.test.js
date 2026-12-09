@@ -2,10 +2,7 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const { createApp } = require("../src/app");
 const { createPrismaClient } = require("../src/db/prisma");
-const {
-    DEMO_USER_ID,
-    createVideogameRepository
-} = require("../src/repositories/videogameRepository");
+const { createVideogameRepository } = require("../src/repositories/videogameRepository");
 
 const SAMPLE_ID = "11111111-1111-4111-8111-111111111111";
 
@@ -36,8 +33,11 @@ function createMockRepository(overrides = {}) {
     };
 }
 
-async function withServer(repository, callback) {
-    const app = createApp(repository);
+async function withServer(repository, callback, authRepository) {
+    const dependencies = authRepository
+        ? { videogameRepository: repository, authRepository }
+        : repository;
+    const app = createApp(dependencies);
     const server = await new Promise((resolve) => {
         const instance = app.listen(0, "127.0.0.1", () => resolve(instance));
     });
@@ -377,22 +377,6 @@ describe("videogamesRouter and app", () => {
         });
     });
 
-    it("POST /api/videogames/:id/posts returns 400 when userId is not a valid UUID", async () => {
-        const repository = createMockRepository();
-
-        await withServer(repository, async (baseUrl) => {
-            const response = await fetch(`${baseUrl}/api/videogames/${SAMPLE_ID}/posts`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ content: "Valid post", userId: "bad-user-id" })
-            });
-            const body = await response.json();
-
-            assert.equal(response.status, 400);
-            assert.deepEqual(body, { error: "Invalid user id" });
-        });
-    });
-
     it("POST /api/videogames/:id/posts returns 404 when videogame does not exist", async () => {
         const repository = createMockRepository({
             async createPublicPostForVideogame() {
@@ -413,8 +397,9 @@ describe("videogamesRouter and app", () => {
         });
     });
 
-    it("POST /api/videogames/:id/posts returns 201 with created post", async () => {
+    it("should use the signed-in author when the client supplies another userId", async () => {
         let receivedPayload = null;
+        const sessionUserId = "77777777-7777-4777-8777-777777777777";
         const createdPost = {
             id_post: "55555555-5555-4555-8555-555555555555",
             id_videogame: SAMPLE_ID,
@@ -438,15 +423,24 @@ describe("videogamesRouter and app", () => {
                 return createdPost;
             }
         });
+        const authRepository = {
+            async findActiveSessionUser() {
+                return { id_user: sessionUserId };
+            }
+        };
 
         await withServer(repository, async (baseUrl) => {
             const response = await fetch(`${baseUrl}/api/videogames/${SAMPLE_ID}/posts`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: {
+                    "Content-Type": "application/json",
+                    Cookie: "letsplay_session=valid-session"
+                },
                 body: JSON.stringify({
                     content: "  Watch out for the false floor!  ",
                     imageUrl: "  https://example.com/hk.png  ",
-                    isSpoiler: true
+                    isSpoiler: true,
+                    userId: "99999999-9999-4999-8999-999999999999"
                 })
             });
             const body = await response.json();
@@ -454,13 +448,41 @@ describe("videogamesRouter and app", () => {
             assert.equal(response.status, 201);
             assert.deepEqual(receivedPayload, {
                 videogameId: SAMPLE_ID,
-                userId: undefined,
+                userId: sessionUserId,
                 content: "Watch out for the false floor!",
                 imageUrl: "https://example.com/hk.png",
                 isSpoiler: true
             });
             assert.deepEqual(body, { post: createdPost });
+        }, authRepository);
+    });
+
+    it("should return 401 when the videogame post request has no session", async () => {
+        let called = false;
+        const repository = createMockRepository({
+            async createPublicPostForVideogame() {
+                called = true;
+                return null;
+            }
         });
+        const authRepository = {
+            async findActiveSessionUser() {
+                return null;
+            }
+        };
+
+        await withServer(repository, async (baseUrl) => {
+            const response = await fetch(`${baseUrl}/api/videogames/${SAMPLE_ID}/posts`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ content: "Hello from a player" })
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 401);
+            assert.deepEqual(body, { error: "Authentication required" });
+            assert.equal(called, false);
+        }, authRepository);
     });
 
     it("GET /api/videogames/posts/:postId/comments returns 400 for invalid UUID", async () => {
@@ -815,8 +837,9 @@ describe("videogameRepository", () => {
         assert.equal(post, null);
     });
 
-    it("createPublicPostForVideogame creates a Post with generated UUID and demo user", async () => {
+    it("should create the post with the provided user when the videogame exists", async () => {
         const calls = [];
+        const userId = "77777777-7777-4777-8777-777777777777";
         const prisma = {
             videogames: {
                 async findFirst() {
@@ -850,6 +873,7 @@ describe("videogameRepository", () => {
         const repository = createVideogameRepository(prisma);
         const post = await repository.createPublicPostForVideogame({
             videogameId: SAMPLE_ID,
+            userId,
             content: "Amazing soundtrack"
         });
 
@@ -863,7 +887,7 @@ describe("videogameRepository", () => {
         );
         assert.deepEqual(calls[0].data, {
             id_post: calls[0].data.id_post,
-            id_user: DEMO_USER_ID,
+            id_user: userId,
             id_videogame: SAMPLE_ID,
             content: "Amazing soundtrack",
             image_url: null,

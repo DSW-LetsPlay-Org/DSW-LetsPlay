@@ -21,6 +21,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - Mensajería (2026-11-28, sin commit): `GET /api/messages/conversations`, `GET /api/messages/users/:userId` (historial paginado, orden cronológico dentro de la página) y `POST /api/messages` (201; 403 si falta follow mutuo; 404 si el destinatario no es visible). Archivos: `routes/messagesRouter.js`, `repositories/messagesRepository.js`, `realtime/messageHub.js`.
 - WebSocket `/ws/messages` (paquete `ws`): autentica con la cookie de sesión en el upgrade, exige `Origin` igual a `CORS_ORIGIN` y solo envía `message.created` a los dos participantes.
 - Publicaciones (2026-11-30, sin commit): `POST /api/posts` (id del cliente, autor desde la sesión, texto opcional, hasta 3 imágenes, spoiler) y `GET /api/posts/user/:userId`. Archivos: `routes/postsRouter.js`, `repositories/postRepository.js`. Uploads: `POST /api/uploads/posts/:postId/image` exige sesión y nombra `uploads/posts/<uuid>-<utc>-<sufijo>.<ext>`.
+- Publicar desde un videojuego: `POST /api/videogames/:id/posts` exige sesión y usa `req.currentUser.id_user`; no confía en `userId` del body ni tiene autor demo. Moderación automática conserva ese autor.
 - Publicaciones (2026-12-06): `addPostImagesAndGeneralPosts.sql` y `cascadePostDeletion.sql` aplicadas a la DB de desarrollo; cliente Prisma regenerado. Suite: 328/328. Al borrar una cuenta se borran sus posts, y con ellos comentarios, reacciones, encuesta, opciones y votos.
 - Fotos de autor (2026-12-06): los posts y comentarios públicos devuelven `author_profile_photo_url` desde `User.profile_photo_url`. Sin migración: la columna ya existía. Suite 328/328.
 - Edición de publicaciones (2026-12-06, sin commit): `PATCH /api/posts/:postId` edita texto, spoiler e imágenes. Ventana deslizante de 15 minutos desde `updated_at ?? created_at`; cada edición la reinicia vía `trg_post_updated_at`. 404 para ajeno/inexistente, 403 vencida, 400 vacía o imagen inválida. Suite: 357/357.
@@ -68,7 +69,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - `count()` devuelve número, no texto: `COUNT` de `pg` era string.
 - `Videogames.genre` y `platform` están en inglés ("Tactical Shooter", "Xbox Series X|S"), no con las etiquetas de la encuesta. El mapeo vive en `feedRepository.js`; actualízalo si cambia el catálogo.
 - `new Date(birthDate)` para `birth_date`; las rutas esperan `YYYY-MM-DD`, así que el repositorio lo convierte.
-- `POST /api/videogames/:id/posts` toma `userId` del cuerpo y, sin él, escribe como el usuario demo. Es comportamiento previo; no lo cambies sin decidirlo.
+- No reintroduzcas el usuario demo en `POST /api/videogames/:id/posts`: el autor debe salir de la sesión, nunca del body.
 - `.env` local usa `DATABASE_URL` con `letsplay_admin`. Con `letsplay_guest` no se puede leer `User` ni `ActiveSessions`. No versionar la contraseña.
 - Ejecutar `npm test` tras cambios: la prueba de "Database connection lost" imprime un error a propósito.
 - Un servidor de `:3001` iniciado antes de los cambios sigue con código viejo: reiniciarlo.

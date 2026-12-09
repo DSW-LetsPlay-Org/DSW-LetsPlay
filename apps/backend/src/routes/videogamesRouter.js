@@ -111,14 +111,14 @@ function createVideogamesRouter(repository, authRepository, reportRepository) {
         res.status(200).json({ posts });
     });
 
-    router.post("/:id/posts", async (req, res) => {
+    router.post("/:id/posts", requireSession, async (req, res) => {
         const { id } = req.params;
         if (!UUID_REGEX.test(id)) {
             res.status(400).json({ error: "Invalid videogame id" });
             return;
         }
 
-        const { content, imageUrl, isSpoiler, userId } = req.body || {};
+        const { content, imageUrl, isSpoiler } = req.body || {};
 
         if (content !== undefined && content !== null && typeof content !== "string") {
             res.status(400).json({ error: "Invalid post content" });
@@ -148,11 +148,6 @@ function createVideogamesRouter(repository, authRepository, reportRepository) {
             return;
         }
 
-        if (userId !== undefined && userId !== null && (typeof userId !== "string" || !UUID_REGEX.test(userId))) {
-            res.status(400).json({ error: "Invalid user id" });
-            return;
-        }
-
         const analysis = trimmedContent.length > 0 ? analyzeContent(trimmedContent) : null;
         if (analysis && analysis.action === MODERATION_ACTIONS.BLOCK) {
             res.status(400).json({
@@ -164,7 +159,7 @@ function createVideogamesRouter(repository, authRepository, reportRepository) {
 
         const post = await repository.createPublicPostForVideogame({
             videogameId: id,
-            userId: userId ?? undefined,
+            userId: req.currentUser?.id_user,
             content: trimmedContent || null,
             imageUrl: trimmedImageUrl || null,
             isSpoiler: Boolean(isSpoiler)

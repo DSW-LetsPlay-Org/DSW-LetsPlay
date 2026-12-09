@@ -7,9 +7,6 @@ const {
     buildPublicCommunityConditions
 } = require("./visibilityFilters");
 
-// Temporary demo user until authentication is implemented.
-const DEMO_USER_ID = "10000000-0000-4000-8000-000000000001";
-
 const VIDEOGAME_FIELDS = {
     id_videogame: true,
     name: true,
@@ -253,7 +250,7 @@ function createVideogameRepository(prisma) {
      *
      * @param {{
      *   videogameId: string,
-     *   userId?: string,
+     *   userId: string,
      *   content?: string|null,
      *   imageUrl?: string|null,
      *   isSpoiler?: boolean
@@ -266,11 +263,10 @@ function createVideogameRepository(prisma) {
             return null;
         }
 
-        // Replace DEMO_USER_ID with the authenticated user id once auth is implemented.
         const post = await prisma.post.create({
             data: {
                 id_post: crypto.randomUUID(),
-                id_user: userId || DEMO_USER_ID,
+                id_user: userId,
                 id_videogame: videogameId,
                 content: normalizeFilter(content),
                 image_url: normalizeFilter(imageUrl),
@@ -295,6 +291,5 @@ function createVideogameRepository(prisma) {
 }
 
 module.exports = {
-    DEMO_USER_ID,
     createVideogameRepository
 };
