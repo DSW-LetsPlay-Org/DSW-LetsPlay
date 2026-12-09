@@ -1,5 +1,6 @@
 import { apiFetch } from "./apiConfig.js";
 import { ALLOWED_POST_IMAGE_TYPES, MAX_POST_IMAGE_BYTES } from "./videogameService.js";
+import { optimizeImageForUpload } from "./mediaUploadService.js";
 
 export const MAX_POST_LENGTH = 2000;
 export const MAX_POST_IMAGES = 3;
@@ -77,23 +78,28 @@ export async function uploadPostImage(postId, file, options = {}) {
         throw createHttpError("Post id is required", 400);
     }
     validatePostImage(file);
+    const preparedFile = await optimizeImageForUpload(file);
 
     const response = await apiFetch(
         `/api/uploads/posts/${encodeURIComponent(normalizedPostId)}/image`,
         {
             method: "POST",
-            headers: { "Content-Type": file.type },
-            body: file,
+            headers: { "Content-Type": preparedFile.type },
+            body: preparedFile,
             signal: options.signal,
         },
     );
 
     if (!response.ok) {
         const errorPayload = await response.json().catch(() => null);
-        throw createHttpError(
+        const httpError = createHttpError(
             errorPayload?.error || `Failed to upload post image (${response.status})`,
             response.status,
         );
+        if (errorPayload?.code) {
+            httpError.code = errorPayload.code;
+        }
+        throw httpError;
     }
 
     const data = await response.json();
@@ -150,6 +156,7 @@ export async function createPost(payload = {}, options = {}) {
             imageUrls: trimmedImageUrls,
             isSpoiler: Boolean(payload.isSpoiler),
             videogameId: payload.videogameId ?? null,
+            communityId: payload.communityId ?? null,
         }),
         signal: options.signal,
     });

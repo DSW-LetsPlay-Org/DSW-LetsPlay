@@ -27,6 +27,7 @@ Para desarrollo local con Docker:
 
 - `bash database/init-db.sh`: instalación completa desde cero. Crea o inicia el contenedor `letsplay` exponiendo PostgreSQL únicamente en `127.0.0.1:5432` (acepta `LETSPLAY_DB_PORT=5439 bash database/init-db.sh` si el puerto `5432` está ocupado), recrea la base de datos `letsplay` y aplica `roles.sql`, `tables.sql`, `permissions.sql` y `seed.sql` en ese orden.
 - `bash database/seed-db.sh`: solo poblar o actualizar los datos idempotentes con `seed.sql` sin borrar ni recrear la base de datos (si el contenedor está detenido, lo inicia con `database/start-db.sh`, y al finalizar imprime un resumen de conteos).
+- `bash database/migrate-db.sh`: aplica de forma idempotente todas las migraciones pendientes de `database/migrations/` sobre una base existente (sin borrar datos) y asegura permisos para `letsplay_admin`. Tras ejecutarlo, correr `cd apps/backend && npx prisma generate`.
 
 `CREATE DATABASE` no puede ejecutarse dentro de una transacción, por eso vive fuera de los scripts y requiere conexión previa a `postgres`. PostgreSQL no admite `IF NOT EXISTS` en `CREATE ROLE`/`CREATE USER`, así que `roles.sql` usa un bloque `DO` que consulta `pg_roles` y puede repetirse sin error.
 

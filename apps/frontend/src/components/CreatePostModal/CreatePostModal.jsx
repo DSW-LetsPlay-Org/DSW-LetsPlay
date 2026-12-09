@@ -1,6 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import { ALLOWED_POST_IMAGE_TYPES, MAX_POST_IMAGE_BYTES } from "../../services/videogameService.js";
+import {
+    DEFAULT_MEDIA_LIMITS,
+    fetchMediaLimits,
+    resolveUploadErrorKey,
+} from "../../services/mediaUploadService.js";
 import { loadPostDraft, savePostDraft, clearPostDraft } from "../../services/postDraftService.js";
 import {
     MAX_POST_IMAGES,
@@ -22,11 +27,11 @@ const INAPPROPRIATE_CONTENT_ERROR_KEY = "inappropriateContent";
  * @param {File} file - File chosen by the user.
  * @returns {string|null} Translation key describing the problem, or null when valid.
  */
-function getImageErrorKey(file) {
+function getImageErrorKey(file, maxFileBytes = MAX_POST_IMAGE_BYTES) {
     if (!ALLOWED_POST_IMAGE_TYPES.includes(file.type)) {
         return "createPost.errors.imageType";
     }
-    if (file.size <= 0 || file.size > MAX_POST_IMAGE_BYTES) {
+    if (file.size <= 0 || file.size > maxFileBytes) {
         return "createPost.errors.imageSize";
     }
     return null;
@@ -42,7 +47,7 @@ function resolveSubmitErrorKey(error) {
     if (error?.errorKey === INAPPROPRIATE_CONTENT_ERROR_KEY) {
         return "moderation.inappropriateContentError";
     }
-    return "createPost.errors.submit";
+    return resolveUploadErrorKey(error, "createPost.errors.submit");
 }
 
 /**
@@ -77,16 +82,24 @@ async function runWithRetry(operation) {
  * @param {Function} props.onCreated - Callback invoked with the created post.
  * @returns {JSX.Element} The rendered modal dialog.
  */
-function CreatePostModalContent({ language, user, onClose, onCreated }) {
+function CreatePostModalContent({ language, user, community = null, onClose, onCreated }) {
     const translate = useTranslation(language);
     const titleId = useId();
     const contentId = useId();
+    const videogameSelectId = useId();
+    const communityVideogames = Array.isArray(community?.videogames)
+        ? community.videogames
+        : [];
     const [content, setContent] = useState("");
     const [images, setImages] = useState([]);
     const [isSpoiler, setIsSpoiler] = useState(false);
+    const [videogameId, setVideogameId] = useState(() => (
+        communityVideogames.length === 1 ? communityVideogames[0].id_videogame : ""
+    ));
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState(null);
     const [imagesError, setImagesError] = useState(null);
+    const [mediaLimits, setMediaLimits] = useState(DEFAULT_MEDIA_LIMITS);
     const [postId] = useState(() => crypto.randomUUID());
     const fileInputRef = useRef(null);
     const isPublishedRef = useRef(false);
@@ -116,6 +129,14 @@ function CreatePostModalContent({ language, user, onClose, onCreated }) {
     }, []);
 
     useEffect(() => {
+        const controller = new AbortController();
+        fetchMediaLimits({ signal: controller.signal })
+            .then((limits) => setMediaLimits(limits))
+            .catch(() => {});
+        return () => controller.abort();
+    }, []);
+
+    useEffect(() => {
         function handleKeyDown(event) {
             if (event.key === "Escape" && !isSubmitting) {
                 onClose();
@@ -133,13 +154,15 @@ function CreatePostModalContent({ language, user, onClose, onCreated }) {
     }
 
     function handleAddImages(selectedFiles) {
-        const remainingSlots = MAX_POST_IMAGES - images.length;
+        const maxImages = mediaLimits.maxPostImages || MAX_POST_IMAGES;
+        const maxFileBytes = mediaLimits.maxFileBytes || MAX_POST_IMAGE_BYTES;
+        const remainingSlots = maxImages - images.length;
         const candidateFiles = Array.from(selectedFiles).slice(0, remainingSlots);
         const nextImages = [];
         let errorKey = null;
 
         candidateFiles.forEach((file) => {
-            const validationKey = getImageErrorKey(file);
+            const validationKey = getImageErrorKey(file, maxFileBytes);
             if (validationKey !== null) {
                 errorKey = validationKey;
                 return;
@@ -160,8 +183,8 @@ function CreatePostModalContent({ language, user, onClose, onCreated }) {
 
         setImages((previous) => [...previous, ...nextImages]);
         setImagesError(errorKey === null ? null : translate(errorKey, {
-            count: MAX_POST_IMAGES,
-            size: MAX_POST_IMAGE_BYTES / (1024 * 1024),
+            count: maxImages,
+            size: Math.max(1, Math.round(maxFileBytes / (1024 * 1024))),
         }));
     }
 
@@ -205,6 +228,10 @@ function CreatePostModalContent({ language, user, onClose, onCreated }) {
             setSubmitError(translate("createPost.errors.required"));
             return;
         }
+        if (community && !videogameId) {
+            setSubmitError(translate("createPost.communityVideogameRequired"));
+            return;
+        }
 
         setIsSubmitting(true);
         setSubmitError(null);
@@ -216,6 +243,8 @@ function CreatePostModalContent({ language, user, onClose, onCreated }) {
                 content,
                 imageUrls,
                 isSpoiler,
+                communityId: community?.id_community ?? null,
+                videogameId: community ? videogameId : null,
             }));
             isPublishedRef.current = true;
             await clearPostDraft();
@@ -228,7 +257,8 @@ function CreatePostModalContent({ language, user, onClose, onCreated }) {
     }
 
     const isPublishDisabled = isSubmitting
-        || (content.trim() === "" && images.length === 0);
+        || (content.trim() === "" && images.length === 0)
+        || (Boolean(community) && !videogameId);
 
     return (
         <div
@@ -258,6 +288,47 @@ function CreatePostModalContent({ language, user, onClose, onCreated }) {
                 </header>
 
                 <form className="create-post-form" onSubmit={handleSubmit}>
+                    {community && (
+                        <div className="create-post-community-box">
+                            <div className="create-post-community-badge">
+                                {translate("createPost.communityPostingIn", {
+                                    name: community.name,
+                                })}
+                            </div>
+                            <div className="create-post-community-game">
+                                <label
+                                    htmlFor={videogameSelectId}
+                                    className="create-post-community-label"
+                                >
+                                    {translate("createPost.communityVideogameLabel")}
+                                </label>
+                                <select
+                                    id={videogameSelectId}
+                                    className="create-post-community-select"
+                                    value={videogameId}
+                                    onChange={(event) => {
+                                        setVideogameId(event.target.value);
+                                        if (submitError) {
+                                            setSubmitError(null);
+                                        }
+                                    }}
+                                    disabled={isSubmitting || communityVideogames.length === 0}
+                                >
+                                    <option value="">
+                                        {communityVideogames.length === 0
+                                            ? translate("createPost.communityNoGames")
+                                            : translate("createPost.communityVideogamePlaceholder")}
+                                    </option>
+                                    {communityVideogames.map((game) => (
+                                        <option key={game.id_videogame} value={game.id_videogame}>
+                                            {game.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+                    )}
+
                     <div className="create-post-author">
                         <UserAvatar
                             name={user.displayName || user.username}
@@ -331,9 +402,15 @@ function CreatePostModalContent({ language, user, onClose, onCreated }) {
                             type="button"
                             className="create-post-attach"
                             onClick={() => fileInputRef.current?.click()}
-                            disabled={isSubmitting || images.length >= MAX_POST_IMAGES}
+                            disabled={
+                                isSubmitting
+                                || images.length >= (mediaLimits.maxPostImages || MAX_POST_IMAGES)
+                                || mediaLimits.availableStorageBytes <= 0
+                            }
                         >
-                            {translate("createPost.addImages", { count: MAX_POST_IMAGES })}
+                            {translate("createPost.addImages", {
+                                count: mediaLimits.maxPostImages || MAX_POST_IMAGES,
+                            })}
                         </button>
                         <label className="create-post-spoiler">
                             <input
@@ -345,6 +422,18 @@ function CreatePostModalContent({ language, user, onClose, onCreated }) {
                             <span>{translate("createPost.spoiler")}</span>
                         </label>
                     </div>
+
+                    <p className="create-post-media-hint">
+                        {mediaLimits.availableStorageBytes <= 0
+                            ? translate("createPost.errors.storageFull")
+                            : translate("createPost.mediaLimitsHint", {
+                                count: mediaLimits.maxPostImages || MAX_POST_IMAGES,
+                                size: Math.max(
+                                    1,
+                                    Math.round((mediaLimits.maxFileBytes || MAX_POST_IMAGE_BYTES) / (1024 * 1024))
+                                ),
+                            })}
+                    </p>
 
                     {imagesError && (
                         <p className="create-post-error" role="alert">{imagesError}</p>
@@ -390,7 +479,7 @@ function CreatePostModalContent({ language, user, onClose, onCreated }) {
  * @param {Function} props.onCreated - Callback invoked with the created post.
  * @returns {JSX.Element|null} The rendered modal dialog or null when closed.
  */
-function CreatePostModal({ isOpen, language, user, onClose, onCreated }) {
+function CreatePostModal({ isOpen, language, user, community = null, onClose, onCreated }) {
     if (!isOpen) {
         return null;
     }
@@ -399,6 +488,7 @@ function CreatePostModal({ isOpen, language, user, onClose, onCreated }) {
         <CreatePostModalContent
             language={language}
             user={user}
+            community={community}
             onClose={onClose}
             onCreated={onCreated}
         />

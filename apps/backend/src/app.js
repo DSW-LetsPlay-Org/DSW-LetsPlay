@@ -17,6 +17,7 @@ const { createProfileRouter } = require("./routes/profileRouter");
 const { createSearchRouter } = require("./routes/searchRouter");
 const { createUserReviewsRouter } = require("./routes/userReviewsRouter");
 const { createRecommendationsRouter } = require("./routes/recommendationsRouter");
+const { createCommunitiesRouter } = require("./routes/communitiesRouter");
 const {
     createRequireModerator,
     createOriginGuard,
@@ -134,6 +135,7 @@ function resolveRepositories(dependencies) {
             searchRepository: dependencies.searchRepository,
             userReviewsRepository: dependencies.userReviewsRepository,
             recommendationsRepository: dependencies.recommendationsRepository,
+            communitiesRepository: dependencies.communitiesRepository,
             messageHub: dependencies.messageHub,
             requireModerator: dependencies.requireModerator,
             uploadDir: dependencies.uploadDir
@@ -156,6 +158,7 @@ function resolveRepositories(dependencies) {
         searchRepository: undefined,
         userReviewsRepository: undefined,
         recommendationsRepository: undefined,
+        communitiesRepository: undefined,
         messageHub: undefined,
         requireModerator: undefined,
         uploadDir: undefined
@@ -186,6 +189,7 @@ function createApp(dependencies) {
         searchRepository,
         userReviewsRepository,
         recommendationsRepository,
+        communitiesRepository,
         messageHub,
         requireModerator,
         uploadDir
@@ -287,6 +291,13 @@ function createApp(dependencies) {
                 createRecommendationsRouter(authRepository, recommendationsRepository)
             );
         }
+        if (communitiesRepository) {
+            app.use(
+                "/api/communities",
+                originGuard,
+                createCommunitiesRouter(authRepository, communitiesRepository)
+            );
+        }
     }
 
     if (reportRepository) {
@@ -316,6 +327,13 @@ function createApp(dependencies) {
     }));
 
     app.use((err, _req, res, _next) => {
+        if (err && (err.type === "entity.too.large" || err.status === 413)) {
+            res.status(413).json({
+                error: "File exceeds maximum allowed size",
+                code: "FILE_TOO_LARGE"
+            });
+            return;
+        }
         console.error(err);
         res.status(500).json({ error: "Internal server error" });
     });
