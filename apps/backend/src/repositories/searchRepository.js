@@ -4,6 +4,7 @@ const {
 } = require("./visibilityFilters");
 const { caseInsensitiveEquals } = require("../db/prisma");
 const { POST_SELECT, mapPublicPost } = require("./postRepository");
+const { applyReviewCensorship } = require("./reportRepository");
 
 const USER_SEARCH_ORDER = { username: "asc" };
 const GAME_SEARCH_ORDER = { name: "asc" };
@@ -438,10 +439,10 @@ function createSearchRepository(prisma) {
             skip: offset
         });
         const joinedCommunities = new Set(memberIds);
-        return rows.map((row) => ({
+        return applyReviewCensorship(prisma, rows.map((row) => ({
             ...mapPublicPost(row),
             is_community_member: joinedCommunities.has(row.id_community)
-        }));
+        })));
     }
 
     const loaders = {

@@ -28,6 +28,22 @@
   }
 }
 
+:root[data-theme="light"] {
+  --color-surface: #ffffff;
+  --color-surface-raised: #f9f7f7;
+  --color-border: #e8dada;
+  --color-border-strong: #d8c6c6;
+  --color-text: #141414;
+  --color-text-muted: #696565;
+  --color-accent: #bb8484;
+  --color-on-accent: #ffffff;
+  --color-error: #dc2626;
+  --color-shadow: rgba(20, 20, 20, 0.08);
+  color-scheme: light;
+  color: var(--color-text);
+  background: #fcfafa;
+}
+
 body {
   margin: 0;
 }

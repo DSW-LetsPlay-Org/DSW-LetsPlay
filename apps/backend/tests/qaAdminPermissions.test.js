@@ -85,6 +85,7 @@ function createInMemoryModerationDb() {
         }
     ];
     const reports = [];
+    const notifications = [];
     let userMutationCalls = 0;
 
     const findUserById = (id) => users.find((user) => user.id_user === id) || null;
@@ -125,6 +126,9 @@ function createInMemoryModerationDb() {
                     && (!where.status || post.status === where.status)
                 )) || null;
             },
+            async findUnique({ where }) {
+                return posts.find((post) => post.id_post === where.id_post) || null;
+            },
             async findMany({ where }) {
                 const ids = new Set(where?.id_post?.in || []);
                 return posts.filter((post) => ids.has(post.id_post));
@@ -164,6 +168,9 @@ function createInMemoryModerationDb() {
         },
         comment: {
             async findFirst({ where }) {
+                return comments.find((comment) => comment.id_comment === where.id_comment) || null;
+            },
+            async findUnique({ where }) {
                 return comments.find((comment) => comment.id_comment === where.id_comment) || null;
             },
             async findMany({ where }) {
@@ -239,6 +246,12 @@ function createInMemoryModerationDb() {
                 return { ...target };
             }
         },
+        userNotifications: {
+            async create({ data }) {
+                notifications.push({ ...data });
+                return { ...data };
+            }
+        },
         async $transaction(callback) {
             return callback(prisma);
         }
@@ -278,6 +291,7 @@ function createInMemoryModerationDb() {
         posts,
         comments,
         reports,
+        notifications,
         getUserMutationCalls: () => userMutationCalls,
         authRepository,
         videogameRepository,
@@ -661,11 +675,14 @@ describe("QA 1.5 Authorized Moderator Workflow & CU-18 Protections", () => {
                 );
                 const removePostBody = await removePostRes.json();
                 assert.equal(removePostRes.status, 200);
-                assert.equal(removePostBody.contentRemoved, true);
+                assert.equal(removePostBody.contentRemoved, false);
                 assert.equal(removePostBody.report.status, "ATTENDED");
                 assert.equal(removePostBody.report.id_reviewed_by, USER_MOD_ID);
+                assert.ok(removePostBody.report.removal_scheduled_at);
                 const moderatedPost = db.posts.find((p) => p.id_post === POST_ID);
-                assert.equal(moderatedPost.status, "DELETED");
+                assert.equal(moderatedPost.status, "ACTIVE");
+                assert.equal(db.notifications.length, 1);
+                assert.equal(db.notifications[0].type, "REMOVAL_SCHEDULED");
 
                 const removeCommentRes = await sendJson(
                     baseUrl,
@@ -679,9 +696,9 @@ describe("QA 1.5 Authorized Moderator Workflow & CU-18 Protections", () => {
                 );
                 const removeCommentBody = await removeCommentRes.json();
                 assert.equal(removeCommentRes.status, 200);
-                assert.equal(removeCommentBody.contentRemoved, true);
+                assert.equal(removeCommentBody.contentRemoved, false);
                 assert.equal(removeCommentBody.report.status, "ATTENDED");
-                assert.equal(db.comments.some((c) => c.id_comment === COMMENT_ID), false);
+                assert.equal(db.comments.some((c) => c.id_comment === COMMENT_ID), true);
 
                 const userBefore = {
                     ...db.users.find((u) => u.id_user === USER_TARGET_ID)

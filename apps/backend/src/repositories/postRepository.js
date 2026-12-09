@@ -5,6 +5,8 @@ const {
     buildVisibleAccountFilter
 } = require("./visibilityFilters");
 
+const { applyReviewCensorship } = require("./reportRepository");
+
 const MAX_POST_IMAGES = 3;
 const POST_EDIT_WINDOW_MINUTES = 15;
 const POST_EDIT_WINDOW_MS = POST_EDIT_WINDOW_MINUTES * 60 * 1000;
@@ -200,7 +202,7 @@ function createPostRepository(prisma) {
             orderBy: { created_at: "desc" }
         });
 
-        return posts.map(mapPublicPost);
+        return applyReviewCensorship(prisma, posts.map(mapPublicPost));
     }
 
     /**

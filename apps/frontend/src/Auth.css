@@ -3,9 +3,32 @@
    ======================================================== */
 
 :root {
+  --auth-color-primary: #c98f8f;
+  --auth-color-primary-hover: #d7a3a3;
+  --auth-color-primary-active: #b67a7a;
+  --auth-color-on-primary: #14111d;
+  --auth-color-card-bg: #1b1826;
+  --auth-color-card-border: #322c46;
+  --auth-color-input-bg: #242033;
+  --auth-color-input-border: #38314e;
+  --auth-color-input-text: #f3f1fa;
+  --auth-color-placeholder: #8a83a1;
+  --auth-color-label: #f3f1fa;
+  --auth-color-subtitle: #a8a2bd;
+  --auth-color-divider: #322c46;
+  --auth-color-error: #fca5a5;
+  --auth-color-error-bg: rgba(239, 68, 68, 0.14);
+  --auth-color-error-border: rgba(248, 113, 113, 0.35);
+  --auth-color-success: #86efac;
+  --auth-color-success-bg: rgba(34, 197, 94, 0.14);
+  --auth-color-success-border: rgba(74, 222, 128, 0.35);
+}
+
+:root[data-theme="light"] {
   --auth-color-primary: #bb8484;
   --auth-color-primary-hover: #aa7373;
   --auth-color-primary-active: #9b6565;
+  --auth-color-on-primary: #ffffff;
   --auth-color-card-bg: #ffffff;
   --auth-color-card-border: #ebdfdf;
   --auth-color-input-bg: #f9f7f7;
@@ -52,7 +75,7 @@
   height: 36px;
   border-radius: 50%;
   background-color: var(--auth-color-primary);
-  color: #ffffff;
+  color: var(--auth-color-on-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -164,13 +187,13 @@
 .auth-input:focus,
 .auth-select:focus {
   border-color: var(--auth-color-primary);
-  background-color: #ffffff;
+  background-color: var(--auth-color-card-bg);
 }
 
 .auth-select {
   cursor: pointer;
   appearance: none;
-  background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%228%22%20viewBox%3D%220%200%2012%208%22%3E%3Cpath%20fill%3D%22%236b7280%22%20d%3D%22M1.41%200L6%204.58L10.59%200L12%201.41l-6%206l-6-6z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%228%22%20viewBox%3D%220%200%2012%208%22%3E%3Cpath%20fill%3D%22%23a8a2bd%22%20d%3D%22M1.41%200L6%204.58L10.59%200L12%201.41l-6%206l-6-6z%22%2F%3E%3C%2Fsvg%3E");
   background-repeat: no-repeat;
   background-position: right 14px center;
   padding-right: 32px;
@@ -200,7 +223,7 @@
 
 .auth-button--primary {
   background-color: var(--auth-color-primary);
-  color: #ffffff;
+  color: var(--auth-color-on-primary);
   border: none;
   margin-top: 4px;
 }
@@ -215,7 +238,7 @@
 }
 
 .auth-button--secondary {
-  background-color: #ffffff;
+  background-color: var(--auth-color-input-bg);
   color: var(--auth-color-primary);
   border: 1px solid var(--auth-color-card-border);
 }
@@ -282,7 +305,7 @@
 }
 
 .app-user-info:hover {
-  background-color: var(--lp-primary-tint, #f7eeee);
+  background-color: var(--lp-primary-tint);
 }
 
 .app-user-avatar {
@@ -291,7 +314,7 @@
   border-radius: 50%;
   overflow: hidden;
   background-color: var(--auth-color-primary);
-  color: #ffffff;
+  color: var(--auth-color-on-primary);
   font-size: 0.875rem;
   font-weight: 700;
   display: flex;
@@ -311,7 +334,7 @@
   padding: 6px 14px;
   border-radius: 999px;
   border: 1px solid var(--auth-color-card-border);
-  background-color: #ffffff;
+  background-color: var(--auth-color-input-bg);
   color: var(--auth-color-primary);
   font-size: 0.8125rem;
   font-weight: 600;

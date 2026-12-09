@@ -96,6 +96,11 @@ function createFakePrisma({
                 return communities;
             }
         },
+        report: {
+            async findMany() {
+                return [];
+            }
+        },
         post: {
             async count(args) {
                 calls.count.push({ model: "post", args });

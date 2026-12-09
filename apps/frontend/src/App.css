@@ -4,22 +4,54 @@
   display: flex;
   flex-direction: column;
   font-family: var(--font-family-display);
-  color: #1f1f1f;
-  background-color: #fcfafa;
+  color: var(--lp-text-primary);
+  background-color: var(--lp-canvas);
+  color-scheme: dark;
   /* Design tokens used by the extra layout styles (sidebar, workspace, ...). */
+  --lp-primary: #c98f8f;
+  --lp-primary-hover: #d7a3a3;
+  --lp-on-primary: #14111d;
+  --lp-primary-tint: rgba(201, 143, 143, 0.14);
+  --lp-surface: #1b1826;
+  --lp-canvas: #12101a;
+  --lp-canvas-bg: #12101a;
+  --lp-input-bg: #242033;
+  --lp-text-primary: #f3f1fa;
+  --lp-text-secondary: #a8a2bd;
+  --lp-border: #322c46;
+  --lp-pill-bg: rgba(96, 165, 250, 0.16);
+  --lp-pill-text: #93c5fd;
+  --lp-error: #fca5a5;
+  --lp-error-bg: rgba(239, 68, 68, 0.14);
+  --lp-error-border: rgba(248, 113, 113, 0.35);
+  --lp-success: #86efac;
+  --lp-success-bg: rgba(34, 197, 94, 0.14);
+  --lp-success-border: rgba(74, 222, 128, 0.35);
+  --lp-font-display: "Sora", system-ui, sans-serif;
+  --lp-font-body: "Inter", system-ui, sans-serif;
+}
+
+.app[data-theme="light"] {
+  color-scheme: light;
   --lp-primary: #bb8484;
   --lp-primary-hover: #a87070;
+  --lp-on-primary: #ffffff;
   --lp-primary-tint: #f7eeee;
   --lp-surface: #ffffff;
   --lp-canvas: #fcfafa;
+  --lp-canvas-bg: #fcfafa;
   --lp-input-bg: #f9f7f7;
   --lp-text-primary: #141414;
   --lp-text-secondary: #696565;
   --lp-border: #e8dada;
   --lp-pill-bg: #eef3ff;
   --lp-pill-text: #1d4ed8;
-  --lp-font-display: "Sora", system-ui, sans-serif;
-  --lp-font-body: "Inter", system-ui, sans-serif;
+  --lp-error: #b91c1c;
+  --lp-error-bg: #fef2f2;
+  --lp-error-border: #fecaca;
+  --lp-success: #1d8b4d;
+  --lp-success-bg: #eaf9f0;
+  --lp-success-border: #cbeed9;
 }
 
 .app-header {
@@ -28,8 +60,8 @@
   justify-content: space-between;
   gap: 16px;
   padding: 16px 24px;
-  border-bottom: 1px solid #ebdfdf;
-  background-color: #ffffff;
+  border-bottom: 1px solid var(--lp-border);
+  background-color: var(--lp-surface);
 }
 
 .app-brand {
@@ -46,7 +78,7 @@
   font-size: 1.2rem;
   font-weight: 800;
   letter-spacing: -0.01em;
-  color: var(--auth-color-primary, #bb8484);
+  color: var(--lp-primary);
 }
 
 .app-header-actions {
@@ -57,10 +89,10 @@
 
 .app-language-toggle {
   display: inline-flex;
-  border: 1px solid #ebdcdc;
+  border: 1px solid var(--lp-border);
   border-radius: 999px;
   overflow: hidden;
-  background-color: #ffffff;
+  background-color: var(--lp-surface);
 }
 
 .app-language-button {
@@ -68,7 +100,7 @@
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #6b7280;
+  color: var(--lp-text-secondary);
   background: transparent;
   border: none;
   cursor: pointer;
@@ -76,13 +108,35 @@
 }
 
 .app-language-button--active {
-  color: #ffffff;
-  background: var(--auth-color-primary, #bb8484);
+  color: var(--lp-on-primary);
+  background: var(--lp-primary);
 }
 
-.app-language-button:focus-visible {
-  outline: 2px solid var(--auth-color-primary, #bb8484);
+.app-language-button:focus-visible,
+.app-theme-button:focus-visible {
+  outline: 2px solid var(--lp-primary);
   outline-offset: -2px;
+}
+
+.app-theme-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--lp-text-primary);
+  background-color: var(--lp-surface);
+  border: 1px solid var(--lp-border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.app-theme-button:hover {
+  border-color: var(--lp-primary);
+  background-color: var(--lp-primary-tint);
 }
 
 .app-main {
@@ -110,7 +164,7 @@
     height: 34px;
     border-radius: 999px;
     background: var(--lp-primary);
-    color: #ffffff;
+    color: var(--lp-on-primary);
     font-family: var(--lp-font-display);
     font-size: 0.9375rem;
     font-weight: 700;
@@ -148,7 +202,7 @@
     border: none;
     border-radius: 999px;
     background: var(--lp-primary);
-    color: #ffffff;
+    color: var(--lp-on-primary);
     font-family: var(--lp-font-body);
     font-size: 0.8125rem;
     font-weight: 700;

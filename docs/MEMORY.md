@@ -10,6 +10,7 @@ Memoria de la documentación. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50
 - Filtro de contenido sensible (2026-12-08, rama `feat/messages-content-scan`): `1.2.3` tiene el flujo alterno FA04 en CU-35 (contenido inapropiado) y `1.5.1` incluye los mensajes privados entre los endpoints filtrados, con los casos CP-MOD-07 y CP-MOD-08.
 - Fase social (2026-11-27): privacidad, solicitudes y CU-29/30 implementados en código; CU-31/32 (mute), notificaciones y feed siguen fuera.
 - Búsqueda global (2026-12-07): CU-36 actualizado con filtros contextuales por género/plataforma (solo videojuegos), visibilidad de perfiles y de comunidades, y búsqueda solo con filtros (FA04). RF-114 sin cambios.
+- Bandeja prioritaria de reportes (2026-12-08, rama `feat/sus-cases-admin`): RF-96 ampliado en `1.2.1` y `1.2.2` con la consulta priorizada de cuentas y publicaciones, CU-18 con una extensión que describe el orden por usuarios distintos y la atribución de reportes indirectos, y `1.5.1` con la sección 1.3 y los casos CP-PRI-01 a CP-PRI-06. Sin IDs nuevos.
 
 ## Decisiones (y por qué)
 - IDs canónicos RF-01…RF-136, CU-01…CU-51, RN-01…RN-30. Actores: Visitante, Usuario, Moderador, Administrador.

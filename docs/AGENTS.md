@@ -16,7 +16,7 @@ Aplican también las reglas de `/AGENTS.md`. Este archivo añade las específica
 - Los archivos sueltos antiguos (`Requisitos funcionales.md`, `Casos de uso.md`, etc.) duplican contenido. Edita solo los numerados y no crees duplicados.
 
 ## IDs y actores
-- Mantén consistentes los IDs entre documentos: RF-01…RF-136, CU-01…CU-51, RN-01…RN-30.
+- Mantén consistentes los IDs entre documentos: RF-01…RF-139, CU-01…CU-52, RN-01…RN-30.
 - Actores: Visitante, Usuario, Moderador, Administrador.
 - No asumas IDs antiguos (RF ≤ 97, CU ≤ 19).
 - No trates como completados los documentos 1.5 que estén vacíos.

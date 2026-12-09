@@ -652,6 +652,11 @@ describe("videogameRepository", () => {
         const calls = [];
         const viewerId = "77777777-7777-4777-8777-777777777777";
         const prisma = {
+            report: {
+                async findMany() {
+                    return [];
+                }
+            },
             post: {
                 async findMany(args) {
                     calls.push(args);
@@ -691,6 +696,7 @@ describe("videogameRepository", () => {
                 content: "Boss tip",
                 image_url: null,
                 is_spoiler: false,
+                is_under_review: false,
                 created_at: "2026-01-03T00:00:00.000Z",
                 author_username: "gamer",
                 author_display_name: "Gamer",
