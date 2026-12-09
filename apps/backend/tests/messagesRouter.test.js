@@ -2,6 +2,10 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const { createApp } = require("../src/app");
 const { createMessagesRepository } = require("../src/repositories/messagesRepository");
+const {
+    INAPPROPRIATE_CONTENT_ERROR_KEY,
+    INAPPROPRIATE_CONTENT_MESSAGE
+} = require("../src/moderation/contentModerator");
 
 const SESSION_COOKIE = "letsplay_session=valid-token";
 const VIEWER_ID = "11111111-1111-4111-8111-111111111111";
@@ -209,6 +213,67 @@ describe("messagesRouter", () => {
         await withMessagesServer(repository, createMockRealtime(), async (baseUrl) => {
             const response = await postMessage(baseUrl, { recipientId: PEER_ID, content: "Hola" });
             assert.equal(response.status, 404);
+        });
+    });
+
+    it("should return 400 with the moderation error key when the content is blocked", async () => {
+        const realtime = createMockRealtime();
+        const repository = {
+            ...createMockMessagesRepository(),
+            async sendMessage() {
+                assert.fail("no message must be stored when the content is blocked");
+            }
+        };
+        await withMessagesServer(repository, realtime, async (baseUrl) => {
+            const response = await postMessage(baseUrl, {
+                recipientId: PEER_ID,
+                content: "hablamos de pedofilia"
+            });
+            const body = await response.json();
+
+            assert.equal(response.status, 400);
+            assert.deepEqual(body, {
+                error: INAPPROPRIATE_CONTENT_MESSAGE,
+                errorKey: INAPPROPRIATE_CONTENT_ERROR_KEY
+            });
+            assert.deepEqual(realtime.calls, []);
+        });
+    });
+
+    it("should return 400 when the blocked term is hidden with separated letters", async () => {
+        const repository = createMockMessagesRepository();
+        const realtime = createMockRealtime();
+        await withMessagesServer(repository, realtime, async (baseUrl) => {
+            const response = await postMessage(baseUrl, {
+                recipientId: PEER_ID,
+                content: "p.e.d.o.f.i.l.i.a"
+            });
+            assert.equal(response.status, 400);
+        });
+    });
+
+    it("should store the message when the content is only flagged", async () => {
+        const repository = createMockMessagesRepository();
+        const realtime = createMockRealtime();
+        await withMessagesServer(repository, realtime, async (baseUrl) => {
+            const response = await postMessage(baseUrl, {
+                recipientId: PEER_ID,
+                content: "eres un idiota"
+            });
+            assert.equal(response.status, 201);
+        });
+    });
+
+    it("should return the format error when a blocked message also exceeds 300 words", async () => {
+        const content = Array.from({ length: 301 }, () => "pedofilia").join(" ");
+        const repository = createMockMessagesRepository();
+        const realtime = createMockRealtime();
+        await withMessagesServer(repository, realtime, async (baseUrl) => {
+            const response = await postMessage(baseUrl, { recipientId: PEER_ID, content });
+            const body = await response.json();
+
+            assert.equal(response.status, 400);
+            assert.deepEqual(body, { error: "Invalid message" });
         });
     });
 });

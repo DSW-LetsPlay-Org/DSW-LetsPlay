@@ -14,6 +14,7 @@ import "../CreatePostModal/CreatePostModal.css";
 
 const RETRY_ATTEMPTS = 2;
 const ACCEPTED_IMAGE_TYPES = ALLOWED_POST_IMAGE_TYPES.join(",");
+const INAPPROPRIATE_CONTENT_ERROR_KEY = "inappropriateContent";
 
 /**
  * Validates a selected image and returns a translation key when it is invalid.
@@ -29,6 +30,22 @@ function getImageErrorKey(file) {
         return "editPost.errors.imageSize";
     }
     return null;
+}
+
+/**
+ * Maps a failed update to the translation key shown to the user.
+ *
+ * @param {Object} error - Error thrown by the post service.
+ * @returns {string} Translation key.
+ */
+function resolveSubmitErrorKey(error) {
+    if (error?.errorKey === INAPPROPRIATE_CONTENT_ERROR_KEY) {
+        return "moderation.inappropriateContentError";
+    }
+    if (error?.status === 403) {
+        return "editPost.errors.windowExpired";
+    }
+    return "editPost.errors.submit";
 }
 
 /**
@@ -208,11 +225,7 @@ function EditPostModal({ post, language, onClose, onUpdated, onSessionExpired })
                 return;
             }
             console.error("EditPostModal.submit", error);
-            setSubmitError(translate(
-                error?.status === 403
-                    ? "editPost.errors.windowExpired"
-                    : "editPost.errors.submit"
-            ));
+            setSubmitError(translate(resolveSubmitErrorKey(error)));
             setIsSubmitting(false);
         }
     }

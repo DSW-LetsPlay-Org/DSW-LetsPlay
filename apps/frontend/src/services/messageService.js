@@ -7,14 +7,14 @@ const MESSAGE_SOCKET_PATH = "/ws/messages";
  * Reads an error payload from a failed message request.
  *
  * @param {Response} response - Fetch response.
- * @returns {Promise<{status: number, message: string}>} Normalized error.
+ * @returns {Promise<Error>} Error with status, message and errorKey properties.
  */
 async function toMessageError(response) {
     const payload = await response.json().catch(() => null);
-    return {
-        status: response.status,
-        message: payload?.error || `Message request failed (${response.status})`
-    };
+    const error = new Error(payload?.error || `Message request failed (${response.status})`);
+    error.status = response.status;
+    error.errorKey = typeof payload?.errorKey === "string" ? payload.errorKey : "";
+    return error;
 }
 
 /**
@@ -40,7 +40,7 @@ function buildPaginationQuery(options = {}) {
  *
  * @param {{limit?: number, offset?: number, signal?: AbortSignal}} [options] - Pagination options.
  * @returns {Promise<{conversations: Array<Object>, total: number}>} Conversation page.
- * @throws {{status: number, message: string}} When the server rejects the request.
+ * @throws {Error} When the server rejects the request.
  */
 export async function fetchConversations(options = {}) {
     const response = await apiFetch(
@@ -59,7 +59,7 @@ export async function fetchConversations(options = {}) {
  * @param {string} peerId - Account uuid of the other participant.
  * @param {{limit?: number, offset?: number, signal?: AbortSignal}} [options] - Pagination options.
  * @returns {Promise<{peer: Object, messages: Array<Object>, total: number}>} History page.
- * @throws {{status: number, message: string}} When the server rejects the request.
+ * @throws {Error} When the server rejects the request.
  */
 export async function fetchThread(peerId, options = {}) {
     const path = `${MESSAGES_API_PATH}/users/${encodeURIComponent(peerId)}`;
@@ -78,7 +78,7 @@ export async function fetchThread(peerId, options = {}) {
  * @param {string} recipientId - Account uuid that receives the message.
  * @param {string} content - Message text, at most 300 words.
  * @returns {Promise<{message: Object}>} The stored message.
- * @throws {{status: number, message: string}} When the server rejects the request.
+ * @throws {Error} When the server rejects the request.
  */
 export async function sendMessage(recipientId, content) {
     const response = await apiFetch(MESSAGES_API_PATH, {

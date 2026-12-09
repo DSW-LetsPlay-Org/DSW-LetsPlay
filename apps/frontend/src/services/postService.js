@@ -8,15 +8,17 @@ const POST_EDIT_WINDOW_MS = POST_EDIT_WINDOW_MINUTES * 60 * 1000;
 const RETRYABLE_STATUS = 500;
 
 /**
- * Builds an Error carrying the HTTP status returned by the backend.
+ * Builds an Error carrying the HTTP status and the stable backend error key.
  *
  * @param {string} message - User-safe error message.
  * @param {number} status - HTTP status code.
- * @returns {Error} Error with a status property.
+ * @param {string} [errorKey] - Backend key used to localize the failure.
+ * @returns {Error} Error with status and errorKey properties.
  */
-export function createHttpError(message, status) {
+export function createHttpError(message, status, errorKey = "") {
     const error = new Error(message);
     error.status = status;
+    error.errorKey = errorKey;
     return error;
 }
 
@@ -157,6 +159,7 @@ export async function createPost(payload = {}, options = {}) {
         throw createHttpError(
             errorPayload?.error || `Failed to create post (${response.status})`,
             response.status,
+            typeof errorPayload?.errorKey === "string" ? errorPayload.errorKey : "",
         );
     }
 
@@ -285,6 +288,7 @@ export async function updatePost(postId, payload = {}, options = {}) {
         throw createHttpError(
             errorPayload?.error || `Failed to update post (${response.status})`,
             response.status,
+            typeof errorPayload?.errorKey === "string" ? errorPayload.errorKey : "",
         );
     }
 

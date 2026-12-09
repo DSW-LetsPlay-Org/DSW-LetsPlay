@@ -1,6 +1,12 @@
 const express = require("express");
 const { createRequireSession } = require("../auth/authMiddleware");
 const {
+    MODERATION_ACTIONS,
+    analyzeContent,
+    createAutoReportHelper
+} = require("../moderation/contentModerator");
+const { rejectBlockedContent } = require("../moderation/moderationGuard");
+const {
     MAX_POST_IMAGES,
     isOwnedImageUrl
 } = require("../repositories/postRepository");
@@ -129,6 +135,28 @@ function sendUpdateResult(res, result) {
 }
 
 /**
+ * Records an automatic moderation report for a flagged post without breaking the request.
+ *
+ * @param {{ recordFlaggedContent: Function }} autoReport - Auto-report helper.
+ * @param {{ action: string }} analysis - Moderation analysis of the post text.
+ * @param {{ reporterId: string, reportedContentId: string }} attribution - Report attribution.
+ * @returns {Promise<void>} Resolves once the report attempt finishes.
+ */
+async function recordFlaggedPost(autoReport, analysis, { reporterId, reportedContentId }) {
+    if (analysis.action !== MODERATION_ACTIONS.FLAG) {
+        return;
+    }
+
+    await autoReport.recordFlaggedContent({
+        reporterId,
+        contentType: "POST",
+        reportedContentId,
+        analysis,
+        contextLabel: "Post"
+    });
+}
+
+/**
  * Creates the Express router for general post endpoints.
  *
  * @param {{
@@ -137,10 +165,12 @@ function sendUpdateResult(res, result) {
  *   updatePost: Function
  * }} postRepository - Post repository instance.
  * @param {{ findActiveSessionUser: Function }} [authRepository] - Auth repository instance.
+ * @param {{ createReport?: Function }} [reportRepository] - Optional report repository.
  * @returns {import("express").Router} Configured Express router.
  */
-function createPostsRouter(postRepository, authRepository) {
+function createPostsRouter(postRepository, authRepository, reportRepository) {
     const router = express.Router();
+    const autoReport = createAutoReportHelper(reportRepository);
     const requireSession = authRepository
         ? createRequireSession(authRepository)
         : (_req, _res, next) => next();
@@ -171,6 +201,11 @@ function createPostsRouter(postRepository, authRepository) {
                 return;
             }
 
+            const analysis = analyzeContent(parsed.value.content ?? "");
+            if (rejectBlockedContent(res, analysis)) {
+                return;
+            }
+
             const post = await postRepository.createPost({
                 ...parsed.value,
                 userId: req.currentUser.id_user
@@ -180,6 +215,11 @@ function createPostsRouter(postRepository, authRepository) {
                 res.status(404).json({ error: "Videogame not found" });
                 return;
             }
+
+            await recordFlaggedPost(autoReport, analysis, {
+                reporterId: req.currentUser.id_user,
+                reportedContentId: post.id_post
+            });
 
             res.status(201).json({ post });
         } catch (error) {
@@ -205,11 +245,24 @@ function createPostsRouter(postRepository, authRepository) {
                 return;
             }
 
+            const analysis = analyzeContent(parsed.value.content ?? "");
+            if (rejectBlockedContent(res, analysis)) {
+                return;
+            }
+
             const result = await postRepository.updatePost({
                 postId,
                 userId: req.currentUser.id_user,
                 ...parsed.value
             });
+
+            if (result.outcome === "updated") {
+                await recordFlaggedPost(autoReport, analysis, {
+                    reporterId: req.currentUser.id_user,
+                    reportedContentId: result.post.id_post
+                });
+            }
+
             sendUpdateResult(res, result);
         } catch (error) {
             if (error?.code === "P2025") {

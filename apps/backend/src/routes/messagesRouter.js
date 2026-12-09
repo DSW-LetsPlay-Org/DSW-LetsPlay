@@ -1,5 +1,7 @@
 const express = require("express");
 const { createRequireSession } = require("../auth/authMiddleware");
+const { analyzeContent } = require("../moderation/contentModerator");
+const { rejectBlockedContent } = require("../moderation/moderationGuard");
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DEFAULT_LIST_LIMIT = 20;
@@ -55,6 +57,7 @@ function parseMessageInput(body) {
 
 /**
  * Sends a message through the repository and maps its outcome to an HTTP response.
+ * Content blocked by the moderation engine is rejected before any persistence or notification.
  *
  * @param {object} req - Express request with the validated body and current user.
  * @param {object} res - Express response.
@@ -70,6 +73,11 @@ async function handleSendMessage(req, res, { messagesRepository, realtime }) {
     const senderId = req.currentUser.id_user;
     if (input.recipientId.toLowerCase() === senderId.toLowerCase()) {
         res.status(400).json({ error: "A user cannot message themselves" });
+        return;
+    }
+    // Flagged messages are not auto-reported: a report would expose a private conversation.
+    const analysis = analyzeContent(input.content);
+    if (rejectBlockedContent(res, analysis)) {
         return;
     }
     const result = await messagesRepository.sendMessage(senderId, input.recipientId, input.content);
