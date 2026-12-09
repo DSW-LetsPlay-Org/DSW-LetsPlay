@@ -143,7 +143,8 @@ function resolveRepositories(dependencies) {
             messageHub: dependencies.messageHub,
             requireModerator: dependencies.requireModerator,
             uploadDir: dependencies.uploadDir,
-            maxWriteRequestsPerMinute: dependencies.maxWriteRequestsPerMinute
+            maxWriteRequestsPerMinute: dependencies.maxWriteRequestsPerMinute,
+            errorLogger: dependencies.errorLogger
         };
     }
 
@@ -199,7 +200,8 @@ function createApp(dependencies) {
         messageHub,
         requireModerator,
         uploadDir,
-        maxWriteRequestsPerMinute
+        maxWriteRequestsPerMinute,
+        errorLogger
     } = resolveRepositories(dependencies);
     const configuredUploadDir = typeof process.env.UPLOAD_DIR === "string"
         ? process.env.UPLOAD_DIR.trim()
@@ -380,7 +382,7 @@ function createApp(dependencies) {
         }
     }));
 
-    app.use((err, _req, res, _next) => {
+    app.use((err, req, res, _next) => {
         if (err && (err.type === "entity.parse.failed" || (err instanceof SyntaxError && err.status === 400))) {
             res.status(400).json({
                 error: "Invalid JSON payload",
@@ -395,7 +397,16 @@ function createApp(dependencies) {
             });
             return;
         }
-        console.error(err);
+        if (errorLogger?.logError) {
+            errorLogger.logError(err, {
+                status: 500,
+                method: req.method,
+                path: req.originalUrl,
+                userId: req.currentUser?.id_user ?? null
+            });
+        } else {
+            console.error(err);
+        }
         res.status(500).json({ error: "Internal server error" });
     });
 
