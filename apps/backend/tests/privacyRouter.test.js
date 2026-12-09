@@ -97,6 +97,43 @@ describe("privacyRouter", () => {
         });
     });
 
+    it("should reject missing privacy settings without updating the repository", async () => {
+        const repository = createFollowsRepository();
+        await withPrivacyServer(repository, async (baseUrl) => {
+            const response = await request(baseUrl, "/api/me/privacy", {
+                method: "PATCH",
+                headers: {
+                    Origin: "http://localhost:5173",
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({})
+            });
+            assert.equal(response.status, 400);
+            assert.deepEqual(await response.json(), { error: "Invalid privacy setting" });
+            assert.deepEqual(repository.calls.privacy, []);
+        });
+    });
+
+    it("should accept false as a valid privacy boundary value", async () => {
+        const repository = createFollowsRepository();
+        await withPrivacyServer(repository, async (baseUrl) => {
+            const response = await request(baseUrl, "/api/me/privacy", {
+                method: "PATCH",
+                headers: {
+                    Origin: "http://localhost:5173",
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ isPrivate: false })
+            });
+            assert.equal(response.status, 200);
+            assert.deepEqual(await response.json(), { isPrivate: false });
+            assert.deepEqual(repository.calls.privacy, [{
+                userId: VIEWER_ID,
+                isPrivate: false
+            }]);
+        });
+    });
+
     it("should list incoming requests only for the session account", async () => {
         await withPrivacyServer(createFollowsRepository(), async (baseUrl) => {
             const response = await request(baseUrl, "/api/users/me/follow-requests");
@@ -203,6 +240,20 @@ describe("privacyRouter", () => {
             });
             assert.equal(response.status, 404);
             assert.deepEqual(await response.json(), { error: "Account not found" });
+        });
+    });
+
+    it("should return a safe server error when the privacy repository throws", async () => {
+        const repository = {
+            ...createFollowsRepository(),
+            async findPrivacy() {
+                throw new Error("Database unavailable");
+            }
+        };
+        await withPrivacyServer(repository, async (baseUrl) => {
+            const response = await request(baseUrl, "/api/me/privacy");
+            assert.equal(response.status, 500);
+            assert.deepEqual(await response.json(), { error: "Internal server error" });
         });
     });
 

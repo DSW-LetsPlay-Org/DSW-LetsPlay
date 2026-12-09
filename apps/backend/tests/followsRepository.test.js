@@ -301,6 +301,31 @@ describe("followsRepository", () => {
         assert.deepEqual(requestCalls[0].data, [{ id_follower: VIEWER_ID, id_followed: OTHER_ID }]);
     });
 
+    it("should return pending without inserting a duplicate private follow request", async () => {
+        const createCalls = [];
+        const prisma = createFakePrisma({
+            user: {
+                async findFirst() {
+                    return { is_private: true };
+                }
+            },
+            followRequests: {
+                async findUnique() {
+                    return { id_follower: VIEWER_ID };
+                },
+                async createMany(args) {
+                    createCalls.push(args);
+                    return { count: 0 };
+                }
+            }
+        });
+
+        const result = await createFollowsRepository(prisma).addFollow(VIEWER_ID, OTHER_ID);
+
+        assert.equal(result, "pending");
+        assert.equal(createCalls.length, 0);
+    });
+
     it("should skip the follow when the accepted request is blocked", async () => {
         const createCalls = [];
         const prisma = createFakePrisma({
@@ -340,5 +365,33 @@ describe("followsRepository", () => {
         const saved = await createFollowsRepository(prisma).updatePrivacy(VIEWER_ID, true);
 
         assert.equal(saved, null);
+    });
+
+    it("should return false when resolving a follow request that does not exist", async () => {
+        const prisma = createFakePrisma({
+            followRequests: {
+                async deleteMany() {
+                    return { count: 0 };
+                }
+            }
+        });
+
+        const result = await createFollowsRepository(prisma)
+            .resolveFollowRequest(OTHER_ID, VIEWER_ID, "accept");
+
+        assert.equal(result, false);
+    });
+
+    it("should propagate unexpected errors from follow transactions", async () => {
+        const prisma = createFakePrisma({
+            $queryRaw: async () => {
+                throw new Error("Database unavailable");
+            }
+        });
+
+        await assert.rejects(
+            createFollowsRepository(prisma).updatePrivacy(VIEWER_ID, true),
+            /Database unavailable/
+        );
     });
 });

@@ -85,7 +85,7 @@ describe("messageHub", () => {
         });
     });
 
-    it("should reject the upgrade with 403 when the origin is not the frontend origin", async () => {
+    it("should reject the upgrade with 403 when the origin is not allowed", async () => {
         await withHubServer(async ({ url }) => {
             const socket = connect(url, { Cookie: SESSION_COOKIE, Origin: "https://evil.example" });
             const statusCode = await waitForRejection(socket);
@@ -93,7 +93,7 @@ describe("messageHub", () => {
         });
     });
 
-    it("should push the event to the connected participant when a message is published", async () => {
+    it("should push events to connected participants when published", async () => {
         await withHubServer(async ({ hub, url }) => {
             const socket = connect(url, { Cookie: SESSION_COOKIE, Origin: ALLOWED_ORIGIN });
             await waitForOpen(socket);
@@ -104,7 +104,7 @@ describe("messageHub", () => {
         });
     });
 
-    it("should not push the event to accounts outside the conversation when a message is published", async () => {
+    it("should exclude accounts outside the conversation when publishing", async () => {
         await withHubServer(async ({ hub, url }) => {
             const socket = connect(url, { Cookie: SESSION_COOKIE, Origin: ALLOWED_ORIGIN });
             await waitForOpen(socket);
@@ -116,6 +116,51 @@ describe("messageHub", () => {
             await new Promise((resolve) => setTimeout(resolve, SILENCE_WINDOW_MS));
             assert.equal(received, false);
             socket.close();
+        });
+    });
+
+    it("should deliver only once when a participant id appears more than once", async () => {
+        await withHubServer(async ({ hub, url }) => {
+            const socket = connect(url, { Cookie: SESSION_COOKIE, Origin: ALLOWED_ORIGIN });
+            await waitForOpen(socket);
+            let receivedCount = 0;
+            socket.on("message", () => {
+                receivedCount += 1;
+            });
+            hub.publishToUsers(
+                [PARTICIPANT_ID, PEER_ID, PARTICIPANT_ID],
+                { type: "message.created", id: 3 }
+            );
+            await new Promise((resolve) => setTimeout(resolve, SILENCE_WINDOW_MS));
+            assert.equal(receivedCount, 1);
+            socket.close();
+        });
+    });
+
+    it("should deliver an event to every active socket owned by a participant", async () => {
+        await withHubServer(async ({ hub, url }) => {
+            const firstSocket = connect(url, {
+                Cookie: SESSION_COOKIE,
+                Origin: ALLOWED_ORIGIN
+            });
+            const secondSocket = connect(url, {
+                Cookie: SESSION_COOKIE,
+                Origin: ALLOWED_ORIGIN
+            });
+            await Promise.all([waitForOpen(firstSocket), waitForOpen(secondSocket)]);
+            const firstEvent = waitForEvent(firstSocket);
+            const secondEvent = waitForEvent(secondSocket);
+            hub.publishToUsers([PARTICIPANT_ID], { type: "message.created", id: 4 });
+            const receivedEvents = await Promise.all([firstEvent, secondEvent]);
+            assert.deepEqual(
+                receivedEvents,
+                [
+                    { type: "message.created", id: 4 },
+                    { type: "message.created", id: 4 }
+                ]
+            );
+            firstSocket.close();
+            secondSocket.close();
         });
     });
 });
