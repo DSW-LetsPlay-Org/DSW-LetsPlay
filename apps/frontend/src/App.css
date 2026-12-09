@@ -31,6 +31,29 @@
   --lp-font-body: "Inter", system-ui, sans-serif;
 }
 
+.app[data-theme="light"] {
+  color-scheme: light;
+  --lp-primary: #bb8484;
+  --lp-primary-hover: #a87070;
+  --lp-on-primary: #ffffff;
+  --lp-primary-tint: #f7eeee;
+  --lp-surface: #ffffff;
+  --lp-canvas: #fcfafa;
+  --lp-canvas-bg: #fcfafa;
+  --lp-input-bg: #f9f7f7;
+  --lp-text-primary: #141414;
+  --lp-text-secondary: #696565;
+  --lp-border: #e8dada;
+  --lp-pill-bg: #eef3ff;
+  --lp-pill-text: #1d4ed8;
+  --lp-error: #b91c1c;
+  --lp-error-bg: #fef2f2;
+  --lp-error-border: #fecaca;
+  --lp-success: #1d8b4d;
+  --lp-success-bg: #eaf9f0;
+  --lp-success-border: #cbeed9;
+}
+
 .app-header {
   display: flex;
   align-items: center;
@@ -89,9 +112,31 @@
   background: var(--lp-primary);
 }
 
-.app-language-button:focus-visible {
+.app-language-button:focus-visible,
+.app-theme-button:focus-visible {
   outline: 2px solid var(--lp-primary);
   outline-offset: -2px;
+}
+
+.app-theme-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--lp-text-primary);
+  background-color: var(--lp-surface);
+  border: 1px solid var(--lp-border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.app-theme-button:hover {
+  border-color: var(--lp-primary);
+  background-color: var(--lp-primary-tint);
 }
 
 .app-main {

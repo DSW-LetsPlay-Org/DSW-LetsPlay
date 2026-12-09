@@ -24,6 +24,28 @@
   --auth-color-success-border: rgba(74, 222, 128, 0.35);
 }
 
+:root[data-theme="light"] {
+  --auth-color-primary: #bb8484;
+  --auth-color-primary-hover: #aa7373;
+  --auth-color-primary-active: #9b6565;
+  --auth-color-on-primary: #ffffff;
+  --auth-color-card-bg: #ffffff;
+  --auth-color-card-border: #ebdfdf;
+  --auth-color-input-bg: #f9f7f7;
+  --auth-color-input-border: #f0e7e7;
+  --auth-color-input-text: #1f1f1f;
+  --auth-color-placeholder: #a09898;
+  --auth-color-label: #1f1f1f;
+  --auth-color-subtitle: #6b7280;
+  --auth-color-divider: #f0e7e7;
+  --auth-color-error: #dc2626;
+  --auth-color-error-bg: #fef2f2;
+  --auth-color-error-border: #fecaca;
+  --auth-color-success: #15803d;
+  --auth-color-success-bg: #f0fdf4;
+  --auth-color-success-border: #bbf7d0;
+}
+
 .auth-view-container {
   width: 100%;
   display: flex;
