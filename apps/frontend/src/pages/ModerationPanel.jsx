@@ -6,9 +6,11 @@ import ModerationPriority, {
 } from "../components/ModerationPriority/ModerationPriority.jsx";
 import ModerationAppeals from "../components/ModerationAppeals/ModerationAppeals.jsx";
 import {
+    fetchModerationSummary,
     fetchReports,
     formatReportDate,
     removeReportedContent,
+    restoreReportedContent,
     REPORT_CONTENT_TYPES,
     REPORT_STATUSES,
     updateReportStatus,
@@ -374,7 +376,17 @@ export default function ModerationPanel({ language }) {
     const [submittingAction, setSubmittingAction] = useState("");
     const [confirmingRemove, setConfirmingRemove] = useState(false);
     const [feedback, setFeedback] = useState({ type: "", message: "" });
+    const [contentTypeFilter, setContentTypeFilter] = useState("ALL");
+    const [summary, setSummary] = useState(null);
     const priority = usePriorityReports({ enabled: activeTab === TABS.PRIORITY });
+
+    useEffect(() => {
+        const controller = new AbortController();
+        fetchModerationSummary({ signal: controller.signal })
+            .then((data) => setSummary(data))
+            .catch(() => {});
+        return () => controller.abort();
+    }, [reloadToken]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -414,7 +426,10 @@ export default function ModerationPanel({ language }) {
         (group) => group.id === selectedPriorityGroupId
     ) ?? null;
     const priorityReportIds = selectedPriorityGroup ? selectedPriorityGroup.reportIds : [];
-    const reports = filterReportsByTab(activeTab, allReports, priorityReportIds);
+    const tabReports = filterReportsByTab(activeTab, allReports, priorityReportIds);
+    const reports = contentTypeFilter === "ALL" || activeTab === TABS.PRIORITY
+        ? tabReports
+        : tabReports.filter((item) => item.contentType === contentTypeFilter);
     const pendingCount = allReports.filter((item) =>
         TAB_STATUS_FILTERS[TABS.PENDING].includes(item.status)
     ).length;
@@ -551,6 +566,42 @@ export default function ModerationPanel({ language }) {
         }
     }
 
+    async function handleRestoreContent() {
+        if (!selectedReport || submittingAction) {
+            return;
+        }
+        setSubmittingAction("RESTORE");
+        setFeedback({ type: "", message: "" });
+
+        try {
+            const updatedRaw = await restoreReportedContent(selectedReport.id, {
+                reviewComment: effectiveReviewComment,
+            });
+            const updated = normalizeReport({
+                ...selectedReport,
+                ...updatedRaw,
+                status: updatedRaw?.status || REPORT_STATUSES.CLOSED,
+                reported_content_status: "ACTIVE",
+                removal_scheduled_at: null,
+                reviewComment: effectiveReviewComment,
+            });
+            setAllReports((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+            setFeedback({
+                type: "success",
+                message: translate("moderation.detail.contentRestored"),
+            });
+            setReloadToken((prev) => prev + 1);
+            priority.reload();
+        } catch (error) {
+            setFeedback({
+                type: "error",
+                message: error.message || translate("moderation.detail.actionError"),
+            });
+        } finally {
+            setSubmittingAction("");
+        }
+    }
+
     const reportedAtLabel = formatReportDate(selectedReport?.createdAt, language);
     const selectedContentTypeLabel = selectedReport
         ? getContentTypeLabel(selectedReport.contentType, translate)
@@ -645,6 +696,22 @@ export default function ModerationPanel({ language }) {
                 <p className="mod-subtitle">
                     {translate("moderation.subtitle")}
                 </p>
+                {summary && (
+                    <div className="mod-summary-strip" aria-label={translate("moderation.summary.label")}>
+                        <span className="mod-summary-pill">
+                            {translate("moderation.summary.pending", { count: summary.pending ?? 0 })}
+                        </span>
+                        <span className="mod-summary-pill">
+                            {translate("moderation.summary.inReview", { count: summary.inReview ?? 0 })}
+                        </span>
+                        <span className="mod-summary-pill">
+                            {translate("moderation.summary.attended", { count: summary.attended ?? 0 })}
+                        </span>
+                        <span className="mod-summary-pill">
+                            {translate("moderation.summary.scheduled", { count: summary.scheduledRemovals ?? 0 })}
+                        </span>
+                    </div>
+                )}
             </header>
 
             <div className="mod-tabs" role="tablist" aria-label={translate("moderation.tabsLabel")}>
@@ -675,9 +742,24 @@ export default function ModerationPanel({ language }) {
             ) : (
             <div className="mod-split">
                 <div className="mod-card">
-                    <h2 className="mod-card-title">
-                        {getInboxTitle(activeTab, reports.length, translate)}
-                    </h2>
+                    <div className="mod-card-head-row">
+                        <h2 className="mod-card-title">
+                            {getInboxTitle(activeTab, reports.length, translate)}
+                        </h2>
+                        {activeTab !== TABS.PRIORITY && (
+                            <select
+                                className="mod-type-filter"
+                                aria-label={translate("moderation.filterByTypeLabel")}
+                                value={contentTypeFilter}
+                                onChange={(event) => setContentTypeFilter(event.target.value)}
+                            >
+                                <option value="ALL">{translate("moderation.filterAll")}</option>
+                                <option value={REPORT_CONTENT_TYPES.POST}>{translate("moderation.contentTypes.POST")}</option>
+                                <option value={REPORT_CONTENT_TYPES.COMMENT}>{translate("moderation.contentTypes.COMMENT")}</option>
+                                <option value={REPORT_CONTENT_TYPES.USER}>{translate("moderation.contentTypes.USER")}</option>
+                            </select>
+                        )}
+                    </div>
                     {renderInboxBody()}
                 </div>
 
@@ -866,6 +948,19 @@ export default function ModerationPanel({ language }) {
                                         onClick={() => setConfirmingRemove(true)}
                                     >
                                         {translate("moderation.detail.removeContent")}
+                                    </button>
+                                )}
+                                {(isContentRemoved || selectedReport.status === REPORT_STATUSES.ATTENDED)
+                                    && selectedReport.contentType !== REPORT_CONTENT_TYPES.USER && (
+                                    <button
+                                        type="button"
+                                        className="mod-btn mod-btn--outline"
+                                        disabled={Boolean(submittingAction)}
+                                        onClick={handleRestoreContent}
+                                    >
+                                        {submittingAction === "RESTORE"
+                                            ? translate("moderation.detail.restoring")
+                                            : translate("moderation.detail.restoreContent")}
                                     </button>
                                 )}
                             </div>

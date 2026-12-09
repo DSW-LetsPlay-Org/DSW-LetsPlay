@@ -257,8 +257,9 @@ function createReportsRouter(reportRepository, requireModerator, authRepository)
 
     router.get("/", requireModerator, async (req, res, next) => {
         try {
-            const { status } = req.query;
+            const { status, contentType } = req.query;
             let resolvedStatus;
+            let resolvedContentType;
 
             if (status !== undefined && status !== "") {
                 if (typeof status !== "string" || !VALID_REPORT_STATUSES.includes(status)) {
@@ -268,8 +269,41 @@ function createReportsRouter(reportRepository, requireModerator, authRepository)
                 resolvedStatus = status;
             }
 
-            const reports = await reportRepository.findReports({ status: resolvedStatus });
+            if (contentType !== undefined && contentType !== "") {
+                if (typeof contentType !== "string" || !VALID_CONTENT_TYPES.includes(contentType)) {
+                    res.status(400).json({ error: "Invalid content type" });
+                    return;
+                }
+                resolvedContentType = contentType;
+            }
+
+            const reports = await reportRepository.findReports({
+                status: resolvedStatus,
+                ...(resolvedContentType ? { contentType: resolvedContentType } : {})
+            });
             res.status(200).json({ reports });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.get("/summary", requireModerator, async (_req, res, next) => {
+        try {
+            if (!reportRepository.getModerationSummary) {
+                res.status(200).json({
+                    summary: {
+                        pending: 0,
+                        inReview: 0,
+                        attended: 0,
+                        closed: 0,
+                        scheduledRemovals: 0,
+                        pendingAppeals: 0
+                    }
+                });
+                return;
+            }
+            const summary = await reportRepository.getModerationSummary();
+            res.status(200).json({ summary });
         } catch (error) {
             next(error);
         }
@@ -438,6 +472,38 @@ function createReportsRouter(reportRepository, requireModerator, authRepository)
             }
 
             res.status(200).json({ report, contentRemoved: !report.removal_scheduled_at });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.post("/:id/restore-content", requireModerator, async (req, res, next) => {
+        try {
+            const { id } = req.params;
+            if (typeof id !== "string" || !UUID_REGEX.test(id)) {
+                res.status(400).json({ error: "Invalid report id" });
+                return;
+            }
+
+            const { reviewComment, reviewerId } = req.body || {};
+            const reviewError = validateReviewMetadata({ reviewComment, reviewerId });
+            if (reviewError) {
+                res.status(400).json({ error: reviewError });
+                return;
+            }
+
+            const report = await reportRepository.restoreReportedContentAndClose({
+                reportId: id,
+                reviewComment: typeof reviewComment === "string" ? reviewComment.trim() : undefined,
+                reviewerId: req.currentUser?.id_user ?? reviewerId ?? undefined
+            });
+
+            if (!report) {
+                res.status(404).json({ error: "Report not found" });
+                return;
+            }
+
+            res.status(200).json({ report, contentRestored: true });
         } catch (error) {
             next(error);
         }
