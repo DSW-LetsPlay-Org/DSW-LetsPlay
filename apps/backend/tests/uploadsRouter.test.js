@@ -235,3 +235,122 @@ describe("post images upload", () => {
         }, VALID_SESSION_REPOSITORY);
     });
 });
+
+describe("infrastructure media upload limits", () => {
+    const express = require("express");
+    const { createUploadsRouter } = require("../src/routes/uploadsRouter");
+
+    async function withLimitedUploadServer(options, callback) {
+        const uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), "letsplay-limits-"));
+        const app = express();
+        app.use("/api/uploads", createUploadsRouter({ uploadDir, ...options }));
+        app.use((err, _req, res, _next) => {
+            if (err && (err.type === "entity.too.large" || err.status === 413)) {
+                res.status(413).json({
+                    error: "File exceeds maximum allowed size",
+                    code: "FILE_TOO_LARGE"
+                });
+                return;
+            }
+            res.status(500).json({ error: "Internal server error" });
+        });
+
+        const server = await new Promise((resolve) => {
+            const instance = app.listen(0, "127.0.0.1", () => resolve(instance));
+        });
+        const baseUrl = `http://127.0.0.1:${server.address().port}`;
+        try {
+            await callback(baseUrl, uploadDir);
+        } finally {
+            await new Promise((resolve, reject) => {
+                server.close((err) => (err ? reject(err) : resolve()));
+            });
+            fs.rmSync(uploadDir, { recursive: true, force: true });
+        }
+    }
+
+    it("GET /api/uploads/limits reports limits and live storage usage", async () => {
+        await withLimitedUploadServer({ maxFileBytes: 1024, maxStorageBytes: 2048 }, async (baseUrl) => {
+            const beforeRes = await fetch(`${baseUrl}/api/uploads/limits`);
+            assert.equal(beforeRes.status, 200);
+            const before = await beforeRes.json();
+            assert.equal(before.maxFileBytes, 1024);
+            assert.equal(before.maxStorageBytes, 2048);
+            assert.equal(before.usedStorageBytes, 0);
+            assert.equal(before.availableStorageBytes, 2048);
+
+            await fetch(`${baseUrl}/api/uploads/image`, {
+                method: "POST",
+                headers: { "Content-Type": "image/png" },
+                body: PNG_BYTES
+            });
+
+            const afterRes = await fetch(`${baseUrl}/api/uploads/limits`);
+            const after = await afterRes.json();
+            assert.equal(after.usedStorageBytes, PNG_BYTES.length);
+            assert.equal(after.availableStorageBytes, 2048 - PNG_BYTES.length);
+        });
+    });
+
+    it("rejects files larger than maxFileBytes with 413 FILE_TOO_LARGE", async () => {
+        await withLimitedUploadServer({ maxFileBytes: 8 }, async (baseUrl, uploadDir) => {
+            const response = await fetch(`${baseUrl}/api/uploads/image`, {
+                method: "POST",
+                headers: { "Content-Type": "image/png" },
+                body: PNG_BYTES
+            });
+            const body = await response.json();
+            assert.equal(response.status, 413);
+            assert.equal(body.code, "FILE_TOO_LARGE");
+            assert.deepEqual(fs.readdirSync(uploadDir), []);
+        });
+    });
+
+    it("rejects uploads exceeding infrastructure storage quota with 507 STORAGE_QUOTA_EXCEEDED", async () => {
+        await withLimitedUploadServer(
+            { maxFileBytes: 1024, maxStorageBytes: PNG_BYTES.length + 2 },
+            async (baseUrl) => {
+                const first = await fetch(`${baseUrl}/api/uploads/image`, {
+                    method: "POST",
+                    headers: { "Content-Type": "image/png" },
+                    body: PNG_BYTES
+                });
+                assert.equal(first.status, 201);
+
+                const second = await fetch(`${baseUrl}/api/uploads/image`, {
+                    method: "POST",
+                    headers: { "Content-Type": "image/png" },
+                    body: PNG_BYTES
+                });
+                const body = await second.json();
+                assert.equal(second.status, 507);
+                assert.equal(body.code, "STORAGE_QUOTA_EXCEEDED");
+            }
+        );
+    });
+
+    it("enforces per-minute upload rate limit with 429 UPLOAD_RATE_LIMITED", async () => {
+        await withLimitedUploadServer(
+            { maxFileBytes: 1024, maxStorageBytes: 10240, maxUploadsPerMinute: 2 },
+            async (baseUrl) => {
+                for (let i = 0; i < 2; i += 1) {
+                    const res = await fetch(`${baseUrl}/api/uploads/image`, {
+                        method: "POST",
+                        headers: { "Content-Type": "image/png" },
+                        body: PNG_BYTES
+                    });
+                    assert.equal(res.status, 201);
+                }
+
+                const limited = await fetch(`${baseUrl}/api/uploads/image`, {
+                    method: "POST",
+                    headers: { "Content-Type": "image/png" },
+                    body: PNG_BYTES
+                });
+                const body = await limited.json();
+                assert.equal(limited.status, 429);
+                assert.equal(body.code, "UPLOAD_RATE_LIMITED");
+            }
+        );
+    });
+});

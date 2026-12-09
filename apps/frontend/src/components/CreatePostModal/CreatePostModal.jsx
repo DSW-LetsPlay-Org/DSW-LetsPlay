@@ -1,6 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import { ALLOWED_POST_IMAGE_TYPES, MAX_POST_IMAGE_BYTES } from "../../services/videogameService.js";
+import {
+    DEFAULT_MEDIA_LIMITS,
+    fetchMediaLimits,
+    resolveUploadErrorKey,
+} from "../../services/mediaUploadService.js";
 import { loadPostDraft, savePostDraft, clearPostDraft } from "../../services/postDraftService.js";
 import {
     MAX_POST_IMAGES,
@@ -22,11 +27,11 @@ const INAPPROPRIATE_CONTENT_ERROR_KEY = "inappropriateContent";
  * @param {File} file - File chosen by the user.
  * @returns {string|null} Translation key describing the problem, or null when valid.
  */
-function getImageErrorKey(file) {
+function getImageErrorKey(file, maxFileBytes = MAX_POST_IMAGE_BYTES) {
     if (!ALLOWED_POST_IMAGE_TYPES.includes(file.type)) {
         return "createPost.errors.imageType";
     }
-    if (file.size <= 0 || file.size > MAX_POST_IMAGE_BYTES) {
+    if (file.size <= 0 || file.size > maxFileBytes) {
         return "createPost.errors.imageSize";
     }
     return null;
@@ -42,7 +47,7 @@ function resolveSubmitErrorKey(error) {
     if (error?.errorKey === INAPPROPRIATE_CONTENT_ERROR_KEY) {
         return "moderation.inappropriateContentError";
     }
-    return "createPost.errors.submit";
+    return resolveUploadErrorKey(error, "createPost.errors.submit");
 }
 
 /**
@@ -94,6 +99,7 @@ function CreatePostModalContent({ language, user, community = null, onClose, onC
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState(null);
     const [imagesError, setImagesError] = useState(null);
+    const [mediaLimits, setMediaLimits] = useState(DEFAULT_MEDIA_LIMITS);
     const [postId] = useState(() => crypto.randomUUID());
     const fileInputRef = useRef(null);
     const isPublishedRef = useRef(false);
@@ -123,6 +129,14 @@ function CreatePostModalContent({ language, user, community = null, onClose, onC
     }, []);
 
     useEffect(() => {
+        const controller = new AbortController();
+        fetchMediaLimits({ signal: controller.signal })
+            .then((limits) => setMediaLimits(limits))
+            .catch(() => {});
+        return () => controller.abort();
+    }, []);
+
+    useEffect(() => {
         function handleKeyDown(event) {
             if (event.key === "Escape" && !isSubmitting) {
                 onClose();
@@ -140,13 +154,15 @@ function CreatePostModalContent({ language, user, community = null, onClose, onC
     }
 
     function handleAddImages(selectedFiles) {
-        const remainingSlots = MAX_POST_IMAGES - images.length;
+        const maxImages = mediaLimits.maxPostImages || MAX_POST_IMAGES;
+        const maxFileBytes = mediaLimits.maxFileBytes || MAX_POST_IMAGE_BYTES;
+        const remainingSlots = maxImages - images.length;
         const candidateFiles = Array.from(selectedFiles).slice(0, remainingSlots);
         const nextImages = [];
         let errorKey = null;
 
         candidateFiles.forEach((file) => {
-            const validationKey = getImageErrorKey(file);
+            const validationKey = getImageErrorKey(file, maxFileBytes);
             if (validationKey !== null) {
                 errorKey = validationKey;
                 return;
@@ -167,8 +183,8 @@ function CreatePostModalContent({ language, user, community = null, onClose, onC
 
         setImages((previous) => [...previous, ...nextImages]);
         setImagesError(errorKey === null ? null : translate(errorKey, {
-            count: MAX_POST_IMAGES,
-            size: MAX_POST_IMAGE_BYTES / (1024 * 1024),
+            count: maxImages,
+            size: Math.max(1, Math.round(maxFileBytes / (1024 * 1024))),
         }));
     }
 
@@ -386,9 +402,15 @@ function CreatePostModalContent({ language, user, community = null, onClose, onC
                             type="button"
                             className="create-post-attach"
                             onClick={() => fileInputRef.current?.click()}
-                            disabled={isSubmitting || images.length >= MAX_POST_IMAGES}
+                            disabled={
+                                isSubmitting
+                                || images.length >= (mediaLimits.maxPostImages || MAX_POST_IMAGES)
+                                || mediaLimits.availableStorageBytes <= 0
+                            }
                         >
-                            {translate("createPost.addImages", { count: MAX_POST_IMAGES })}
+                            {translate("createPost.addImages", {
+                                count: mediaLimits.maxPostImages || MAX_POST_IMAGES,
+                            })}
                         </button>
                         <label className="create-post-spoiler">
                             <input
@@ -400,6 +422,18 @@ function CreatePostModalContent({ language, user, community = null, onClose, onC
                             <span>{translate("createPost.spoiler")}</span>
                         </label>
                     </div>
+
+                    <p className="create-post-media-hint">
+                        {mediaLimits.availableStorageBytes <= 0
+                            ? translate("createPost.errors.storageFull")
+                            : translate("createPost.mediaLimitsHint", {
+                                count: mediaLimits.maxPostImages || MAX_POST_IMAGES,
+                                size: Math.max(
+                                    1,
+                                    Math.round((mediaLimits.maxFileBytes || MAX_POST_IMAGE_BYTES) / (1024 * 1024))
+                                ),
+                            })}
+                    </p>
 
                     {imagesError && (
                         <p className="create-post-error" role="alert">{imagesError}</p>
