@@ -1,7 +1,8 @@
 const crypto = require("node:crypto");
 const {
     buildNotBlockedFilter,
-    buildPublicCommunityConditions
+    buildPublicCommunityConditions,
+    buildVisibleAccountFilter
 } = require("./visibilityFilters");
 
 const MAX_POST_IMAGES = 3;
@@ -61,6 +62,7 @@ function mapPublicPost(post) {
 
 /**
  * Builds the Prisma filter for active posts of an account visible to the viewer.
+ * Posts of a private account are only readable by its owner and by accepted followers.
  *
  * @param {string} userId - Author account UUID.
  * @param {string|null} viewerId - Current account UUID.
@@ -72,7 +74,8 @@ function buildVisibleAuthorPostWhere(userId, viewerId) {
         status: "ACTIVE",
         User: {
             account_status: "ACTIVE",
-            ...buildNotBlockedFilter(viewerId)
+            ...buildNotBlockedFilter(viewerId),
+            ...buildVisibleAccountFilter(viewerId)
         },
         OR: buildPublicCommunityConditions()
     };

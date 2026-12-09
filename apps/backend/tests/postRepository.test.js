@@ -8,6 +8,7 @@ const {
 
 const POST_ID = "11111111-1111-4111-8111-111111111111";
 const USER_ID = "22222222-2222-4222-8222-222222222222";
+const VIEWER_ID = "66666666-6666-4666-8666-666666666666";
 const VIDEOGAME_ID = "33333333-3333-4333-8333-333333333333";
 const IMAGE_URLS = [
     "/uploads/posts/first.jpg",
@@ -38,11 +39,13 @@ function buildPostRow(overrides = {}) {
 function createFakePrisma({
     videogame = { id_videogame: VIDEOGAME_ID },
     existingPost = null,
-    updatedPost = null
+    updatedPost = null,
+    postRows = []
 } = {}) {
     const createArgs = [];
     const updateArgs = [];
     const findFirstArgs = [];
+    const findManyArgs = [];
     const deleteManyArgs = [];
     const prisma = {
         videogames: {
@@ -54,6 +57,10 @@ function createFakePrisma({
             async findFirst(args) {
                 findFirstArgs.push(args);
                 return existingPost;
+            },
+            async findMany(args) {
+                findManyArgs.push(args);
+                return postRows;
             }
         },
         async $transaction(callback) {
@@ -77,7 +84,7 @@ function createFakePrisma({
             });
         }
     };
-    return { prisma, createArgs, updateArgs, findFirstArgs, deleteManyArgs };
+    return { prisma, createArgs, updateArgs, findFirstArgs, findManyArgs, deleteManyArgs };
 }
 
 function buildExistingPost(overrides = {}) {
@@ -165,6 +172,73 @@ describe("postRepository.createPost", () => {
 
         assert.equal(post.author_username, "sam");
         assert.equal(post.author_profile_photo_url, "/uploads/sam.png");
+    });
+});
+
+describe("postRepository.findPostsByUserId", () => {
+    it("should restrict the author to visible accounts when the viewer is signed in", async () => {
+        const { prisma, findManyArgs } = createFakePrisma();
+        const repository = createPostRepository(prisma);
+
+        await repository.findPostsByUserId(USER_ID, VIEWER_ID);
+
+        assert.deepEqual(findManyArgs[0].where.User.OR, [
+            { is_private: false },
+            { id_user: VIEWER_ID },
+            { Follows_Follows_id_followedToUser: { some: { id_follower: VIEWER_ID } } }
+        ]);
+    });
+
+    it("should keep only public accounts when there is no viewer", async () => {
+        const { prisma, findManyArgs } = createFakePrisma();
+        const repository = createPostRepository(prisma);
+
+        await repository.findPostsByUserId(USER_ID, null);
+
+        assert.equal(findManyArgs[0].where.User.is_private, false);
+    });
+
+    it("should exclude accounts blocked in either direction when the viewer is signed in",
+        async () => {
+            const { prisma, findManyArgs } = createFakePrisma();
+            const repository = createPostRepository(prisma);
+
+            await repository.findPostsByUserId(USER_ID, VIEWER_ID);
+
+            assert.deepEqual(findManyArgs[0].where.User.Blocks_Blocks_id_blockedToUser, {
+                none: { id_blocker: VIEWER_ID }
+            });
+        });
+
+    it("should keep posts outside communities or in public communities when listing by user",
+        async () => {
+            const { prisma, findManyArgs } = createFakePrisma();
+            const repository = createPostRepository(prisma);
+
+            await repository.findPostsByUserId(USER_ID, VIEWER_ID);
+
+            assert.deepEqual(findManyArgs[0].where.OR, [
+                { id_community: null },
+                { Communities: { status: "ACTIVE", type: "PUBLIC" } }
+            ]);
+        });
+
+    it("should list the posts newest first when the account has posts", async () => {
+        const { prisma, findManyArgs } = createFakePrisma();
+        const repository = createPostRepository(prisma);
+
+        await repository.findPostsByUserId(USER_ID, VIEWER_ID);
+
+        assert.deepEqual(findManyArgs[0].orderBy, { created_at: "desc" });
+    });
+
+    it("should map the posts when the account has posts", async () => {
+        const { prisma } = createFakePrisma({ postRows: [buildPostRow()] });
+        const repository = createPostRepository(prisma);
+
+        const posts = await repository.findPostsByUserId(USER_ID, VIEWER_ID);
+
+        assert.equal(posts[0].author_username, "sam");
     });
 });
 

@@ -15,6 +15,7 @@ Aplican también las reglas de `/AGENTS.md`. Este archivo añade las específica
 - Excepción aprobada: `SELECT ... FOR UPDATE` con `tx.$queryRaw` en plantilla etiquetada (`userPairLock.js`, `updatePrivacy`). Nunca concatenes entrada del usuario en SQL crudo.
 - Igualdad sin distinguir mayúsculas: usa `caseInsensitiveEquals`. Prisma la compila a `ILIKE`, donde `_` y `%` son comodines.
 - Visibilidad y bloqueos: usa `visibilityFilters.js`, no repitas filtros.
+- `GET /api/posts/user/:userId` aplica `buildVisibleAccountFilter`, `buildNotBlockedFilter` y `buildPublicCommunityConditions`: los posts de una cuenta privada solo se devuelven a su dueño y a sus seguidores aceptados, y los de comunidades privadas no se devuelven.
 - La búsqueda global (`/api/search`) solo expone la identidad pública de cuentas privadas; no devuelve su biografía ni conteos.
 - `/api/search` acepta `genre`, `platform`, `accountVisibility` y `communityVisibility`. `genre` y `platform` pueden repetirse (varios géneros/plataformas) y aplican solo a videojuegos; `accountVisibility` aplica a usuarios; `communityVisibility` a comunidades. Las igualdades exactas usan `caseInsensitiveEquals`, los conteos usan los mismos filtros y `q` puede ir vacío si hay al menos un filtro. Sin texto, solo se consultan los grupos con un filtro activo.
 - El esquema vive en `prisma/schema.prisma` y se genera con `db pull` desde la base de `database/`. No uses `prisma migrate`: las migraciones son de `database/`.

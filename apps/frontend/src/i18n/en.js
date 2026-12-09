@@ -860,7 +860,6 @@ const en = {
             empty: "There are no users to show.",
             unavailable: "This list is not available.",
             error: "We could not complete the action. Try again.",
-            comingSoon: "Coming soon",
         },
         errors: {
             load: "We could not load this profile.",
