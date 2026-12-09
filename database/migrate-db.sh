@@ -54,6 +54,7 @@ fi
 
 apply_if_missing_table "UserReview" "addUserReviews.sql"
 apply_if_missing_table "ReportAppeals" "addReportAppealsAndNotifications.sql"
+apply_if_missing_table "SocialNotifications" "addSocialNotifications.sql"
 
 echo "Ensuring letsplay_admin privileges on all tables..."
 run_sql -c 'GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public TO letsplay_admin;'

@@ -15,6 +15,7 @@ const { createSearchRepository } = require("./repositories/searchRepository");
 const { createUserReviewsRepository } = require("./repositories/userReviewsRepository");
 const { createRecommendationsRepository } = require("./repositories/recommendationsRepository");
 const { createCommunitiesRepository } = require("./repositories/communitiesRepository");
+const { createNotificationsRepository } = require("./repositories/notificationsRepository");
 const { createMessageHub } = require("./realtime/messageHub");
 const { createApp, resolveAllowedOrigins } = require("./app");
 
@@ -42,6 +43,7 @@ function startServer() {
     const userReviewsRepository = createUserReviewsRepository(prisma);
     const recommendationsRepository = createRecommendationsRepository(prisma);
     const communitiesRepository = createCommunitiesRepository(prisma);
+    const notificationsRepository = createNotificationsRepository(prisma);
     const messageHub = createMessageHub({
         authRepository,
         allowedOrigin: resolveAllowedOrigins()
@@ -63,6 +65,7 @@ function startServer() {
         userReviewsRepository,
         recommendationsRepository,
         communitiesRepository,
+        notificationsRepository,
         messageHub
     });
 

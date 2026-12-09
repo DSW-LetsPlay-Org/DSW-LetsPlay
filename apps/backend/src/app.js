@@ -18,6 +18,7 @@ const { createSearchRouter } = require("./routes/searchRouter");
 const { createUserReviewsRouter } = require("./routes/userReviewsRouter");
 const { createRecommendationsRouter } = require("./routes/recommendationsRouter");
 const { createCommunitiesRouter } = require("./routes/communitiesRouter");
+const { createNotificationsRouter } = require("./routes/notificationsRouter");
 const {
     createRequireModerator,
     createOriginGuard,
@@ -136,6 +137,7 @@ function resolveRepositories(dependencies) {
             userReviewsRepository: dependencies.userReviewsRepository,
             recommendationsRepository: dependencies.recommendationsRepository,
             communitiesRepository: dependencies.communitiesRepository,
+            notificationsRepository: dependencies.notificationsRepository,
             messageHub: dependencies.messageHub,
             requireModerator: dependencies.requireModerator,
             uploadDir: dependencies.uploadDir
@@ -190,6 +192,7 @@ function createApp(dependencies) {
         userReviewsRepository,
         recommendationsRepository,
         communitiesRepository,
+        notificationsRepository,
         messageHub,
         requireModerator,
         uploadDir
@@ -219,7 +222,12 @@ function createApp(dependencies) {
     if (commentRepository) {
         app.use(
             "/api/posts",
-            createCommentsRouter(commentRepository, authRepository, reportRepository)
+            createCommentsRouter(
+                commentRepository,
+                authRepository,
+                reportRepository,
+                notificationsRepository
+            )
         );
     }
 
@@ -243,7 +251,11 @@ function createApp(dependencies) {
             );
         }
         if (followsRepository) {
-            const followsRouter = createFollowsRouter(authRepository, followsRepository);
+            const followsRouter = createFollowsRouter(
+                authRepository,
+                followsRepository,
+                notificationsRepository
+            );
             app.use("/api/users", originGuard, followsRouter);
             app.use(
                 "/api/me/privacy",
@@ -269,7 +281,12 @@ function createApp(dependencies) {
             app.use(
                 "/api/posts",
                 originGuard,
-                createPostsRouter(postRepository, authRepository, reportRepository)
+                createPostsRouter(
+                    postRepository,
+                    authRepository,
+                    reportRepository,
+                    notificationsRepository
+                )
             );
         }
         if (feedRepository) {
@@ -296,6 +313,13 @@ function createApp(dependencies) {
                 "/api/communities",
                 originGuard,
                 createCommunitiesRouter(authRepository, communitiesRepository)
+            );
+        }
+        if (notificationsRepository) {
+            app.use(
+                "/api/notifications",
+                originGuard,
+                createNotificationsRouter(authRepository, notificationsRepository)
             );
         }
     }

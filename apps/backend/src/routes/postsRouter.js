@@ -182,7 +182,12 @@ async function recordFlaggedPost(autoReport, analysis, { reporterId, reportedCon
  * @param {{ createReport?: Function }} [reportRepository] - Optional report repository.
  * @returns {import("express").Router} Configured Express router.
  */
-function createPostsRouter(postRepository, authRepository, reportRepository) {
+function createPostsRouter(
+    postRepository,
+    authRepository,
+    reportRepository,
+    notificationsRepository = null
+) {
     const router = express.Router();
     const autoReport = createAutoReportHelper(reportRepository);
     const spamGuard = createSpamFloodGuard();
@@ -250,12 +255,50 @@ function createPostsRouter(postRepository, authRepository, reportRepository) {
                 reportedContentId: post.id_post
             });
 
+            if (notificationsRepository?.notifyMentions) {
+                try {
+                    await notificationsRepository.notifyMentions({
+                        actorId: req.currentUser.id_user,
+                        text: parsed.value.content ?? "",
+                        postId: post.id_post
+                    });
+                } catch (notifError) {
+                    console.error("Failed to create post mention notifications:", notifError);
+                }
+            }
+
             res.status(201).json({ post });
         } catch (error) {
             if (error?.code === "P2002") {
                 res.status(409).json({ error: "Post already exists" });
                 return;
             }
+            next(error);
+        }
+    });
+
+    router.post("/:postId/reactions", requireSession, async (req, res, next) => {
+        try {
+            const { postId } = req.params;
+            if (!UUID_REGEX.test(postId)) {
+                res.status(400).json({ error: "Invalid post id" });
+                return;
+            }
+            if (!notificationsRepository?.togglePostReaction) {
+                res.status(501).json({ error: "Reactions not configured" });
+                return;
+            }
+
+            const result = await notificationsRepository.togglePostReaction(
+                postId,
+                req.currentUser.id_user
+            );
+            if (!result) {
+                res.status(404).json({ error: "Post not found" });
+                return;
+            }
+            res.status(200).json(result);
+        } catch (error) {
             next(error);
         }
     });
