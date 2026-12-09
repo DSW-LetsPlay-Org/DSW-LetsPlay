@@ -7,6 +7,7 @@ const {
     analyzeContent,
     createAutoReportHelper
 } = require("../moderation/contentModerator");
+const { createSpamFloodGuard, rejectSpamFlood } = require("../moderation/moderationGuard");
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_COMMENT_LENGTH = 500;
@@ -25,6 +26,7 @@ const MAX_COMMENT_LENGTH = 500;
 function createCommentsRouter(commentRepository, authRepository, reportRepository) {
     const router = express.Router();
     const autoReport = createAutoReportHelper(reportRepository);
+    const spamGuard = createSpamFloodGuard();
     const requireSession = authRepository
         ? createRequireSession(authRepository)
         : (_req, _res, next) => next();
@@ -79,6 +81,9 @@ function createCommentsRouter(commentRepository, authRepository, reportRepositor
                     error: INAPPROPRIATE_CONTENT_MESSAGE,
                     errorKey: INAPPROPRIATE_CONTENT_ERROR_KEY
                 });
+                return;
+            }
+            if (rejectSpamFlood(res, spamGuard, req.currentUser?.id_user ?? userId, "comments", trimmedContent)) {
                 return;
             }
 

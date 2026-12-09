@@ -626,3 +626,55 @@ describe("createAutoReportHelper", () => {
         }
     });
 });
+
+describe("spam repetition, phishing links, and flood guard", () => {
+    const {
+        SPAM_DETECTED_ERROR_KEY,
+        createSpamFloodGuard,
+        rejectSpamFlood
+    } = require("../src/moderation/moderationGuard");
+
+    it("flags repeated consecutive words as spam_repeated_words", () => {
+        const result = analyzeContent("compra compra compra compra compra");
+        assert.equal(result.action, MODERATION_ACTIONS.FLAG);
+        assert.equal(result.reason, "SPAM");
+        assert.ok(result.matchedRules.includes("spam_repeated_words"));
+    });
+
+    it("blocks phishing phrases paired with a URL as spam_phishing_link", () => {
+        const result = analyzeContent("Claim your free nitro at https://scam.example/claim");
+        assert.equal(result.action, MODERATION_ACTIONS.BLOCK);
+        assert.equal(result.reason, "SPAM");
+        assert.ok(result.matchedRules.includes("spam_phishing_link"));
+    });
+
+    it("blocks duplicate submissions and rapid flooding with 429 spamDetected", () => {
+        const guard = createSpamFloodGuard({ maxDuplicates: 2, maxSubmissions: 5, windowMs: 60000 });
+        const userId = REPORTER_ID;
+
+        const first = guard.checkAndRecord(userId, "posts", "GG everyone!");
+        const second = guard.checkAndRecord(userId, "posts", "GG   everyone!");
+        const third = guard.checkAndRecord(userId, "posts", "gg everyone!");
+        assert.equal(first.blocked, false);
+        assert.equal(second.blocked, false);
+        assert.equal(third.blocked, true);
+        assert.equal(third.reason, "duplicate_spam");
+
+        let statusWritten = null;
+        let jsonWritten = null;
+        const mockRes = {
+            status(code) {
+                statusWritten = code;
+                return this;
+            },
+            json(payload) {
+                jsonWritten = payload;
+            }
+        };
+
+        const wasRejected = rejectSpamFlood(mockRes, guard, userId, "posts", "gg everyone!");
+        assert.equal(wasRejected, true);
+        assert.equal(statusWritten, 429);
+        assert.equal(jsonWritten.errorKey, SPAM_DETECTED_ERROR_KEY);
+    });
+});
