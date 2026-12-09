@@ -12,10 +12,13 @@ import {
     unblockUser
 } from "../services/followService.js";
 import UserAvatar from "../components/UserAvatar/UserAvatar.jsx";
+import ProfilePosts from "../components/ProfilePosts/ProfilePosts.jsx";
 import "./UserProfile.css";
 
 const UNAUTHORIZED_STATUS = 401;
 const NOT_FOUND_STATUS = 404;
+const POSTS_TAB = "posts";
+const ABOUT_TAB = "about";
 
 /**
  * Public profile of another account, including follow actions and connections.
@@ -55,6 +58,7 @@ function UserProfile({
     const [openList, setOpenList] = useState(null);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [reportTarget, setReportTarget] = useState(null);
+    const [activeTab, setActiveTab] = useState(POSTS_TAB);
     const menuWrapperRef = useRef(null);
 
     useEffect(() => {
@@ -236,6 +240,7 @@ function UserProfile({
 
     const displayName = profile.display_name || profile.username;
     const isSelf = profile.id_user === currentUserId;
+    const canViewPosts = isSelf || !profile.is_private || connectionState === "following";
 
     return (
         <section className="user-profile">
@@ -410,25 +415,68 @@ function UserProfile({
                 </div>
 
                 <div className="user-profile-tabs" role="tablist">
-                    <button type="button" role="tab" aria-selected={false} disabled
-                        title={translate("follows.states.comingSoon")}>
+                    <button
+                        type="button"
+                        role="tab"
+                        id={`user-profile-tab-${POSTS_TAB}`}
+                        aria-controls={`user-profile-panel-${POSTS_TAB}`}
+                        aria-selected={activeTab === POSTS_TAB}
+                        className={activeTab === POSTS_TAB ? "user-profile-tab--active" : undefined}
+                        onClick={() => setActiveTab(POSTS_TAB)}
+                    >
                         {translate("follows.postsTab")}
                     </button>
                     <button
                         type="button"
                         role="tab"
-                        aria-selected={true}
-                        className="user-profile-tab--active"
+                        id={`user-profile-tab-${ABOUT_TAB}`}
+                        aria-controls={`user-profile-panel-${ABOUT_TAB}`}
+                        aria-selected={activeTab === ABOUT_TAB}
+                        className={activeTab === ABOUT_TAB ? "user-profile-tab--active" : undefined}
+                        onClick={() => setActiveTab(ABOUT_TAB)}
                     >
                         {translate("follows.aboutTab")}
                     </button>
                 </div>
 
-                <p className="user-profile-bio">
-                    {profile.description
-                        ? profile.description
-                        : translate("follows.noBio")}
-                </p>
+                {activeTab === POSTS_TAB && canViewPosts && (
+                    <div
+                        className="user-profile-posts"
+                        role="tabpanel"
+                        id={`user-profile-panel-${POSTS_TAB}`}
+                        aria-labelledby={`user-profile-tab-${POSTS_TAB}`}
+                    >
+                        <ProfilePosts
+                            userId={userId}
+                            language={language}
+                            onSessionExpired={onSessionExpired}
+                        />
+                    </div>
+                )}
+
+                {activeTab === POSTS_TAB && !canViewPosts && (
+                    <p
+                        className="user-profile-tab-message"
+                        role="tabpanel"
+                        id={`user-profile-panel-${POSTS_TAB}`}
+                        aria-labelledby={`user-profile-tab-${POSTS_TAB}`}
+                    >
+                        {translate("privacy.privateProfile")}
+                    </p>
+                )}
+
+                {activeTab === ABOUT_TAB && (
+                    <p
+                        className="user-profile-bio"
+                        role="tabpanel"
+                        id={`user-profile-panel-${ABOUT_TAB}`}
+                        aria-labelledby={`user-profile-tab-${ABOUT_TAB}`}
+                    >
+                        {profile.description
+                            ? profile.description
+                            : translate("follows.noBio")}
+                    </p>
+                )}
             </article>
 
             {openList !== null && (

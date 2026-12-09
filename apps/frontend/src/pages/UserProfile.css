@@ -244,13 +244,21 @@
     font-size: 15px;
 }
 
-.user-profile-tabs button:disabled {
-    cursor: not-allowed;
-}
-
 .user-profile-tab--active {
     border-bottom-color: var(--lp-primary);
     color: var(--lp-text-primary);
+}
+
+.user-profile-posts {
+    padding: 20px 24px 24px;
+}
+
+.user-profile-tab-message {
+    margin: 0;
+    padding: 20px 24px 24px;
+    color: var(--lp-text-secondary);
+    font-size: 15px;
+    line-height: 1.5;
 }
 
 .user-profile-bio {
