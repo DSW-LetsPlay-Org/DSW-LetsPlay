@@ -750,6 +750,7 @@ const es = {
         title: "Panel de revisión de reportes",
         subtitle: "Supervisa y actualiza el estado de los reportes enviados por la comunidad (Moderador / Administrador).",
         inappropriateContentError: "Tu contenido incumple las normas de la comunidad y no pudo publicarse.",
+        spamDetectedError: "Detectamos envíos repetidos o spam. Espera un momento antes de volver a publicar.",
         autoDetectedBadge: "Detección automática",
         tabsLabel: "Vistas del panel de moderación",
         tabs: {

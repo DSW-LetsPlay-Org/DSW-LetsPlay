@@ -44,6 +44,9 @@ function toSendErrorKey(error) {
     if (error.errorKey === INAPPROPRIATE_CONTENT_ERROR_KEY) {
         return "moderation.inappropriateContentError";
     }
+    if (error.errorKey === "spamDetected") {
+        return "moderation.spamDetectedError";
+    }
     if (error.status === FORBIDDEN_STATUS) {
         return "messages.errors.followRequired";
     }

@@ -47,6 +47,9 @@ function resolveSubmitErrorKey(error) {
     if (error?.errorKey === INAPPROPRIATE_CONTENT_ERROR_KEY) {
         return "moderation.inappropriateContentError";
     }
+    if (error?.errorKey === "spamDetected") {
+        return "moderation.spamDetectedError";
+    }
     return resolveUploadErrorKey(error, "createPost.errors.submit");
 }
 

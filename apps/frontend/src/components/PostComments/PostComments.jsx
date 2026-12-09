@@ -201,7 +201,9 @@ function PostComments({ postId, language, isOpen, onCommentAdded, onReportCommen
             }
             const message = error?.errorKey === "inappropriateContent"
                 ? translate("moderation.inappropriateContentError")
-                : translate("comments.submitError");
+                : error?.errorKey === "spamDetected"
+                    ? translate("moderation.spamDetectedError")
+                    : translate("comments.submitError");
             setSubmitError(message);
             setIsSubmitting(false);
         } finally {

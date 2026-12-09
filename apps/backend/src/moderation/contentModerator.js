@@ -57,6 +57,7 @@ const URL_REGEX = /(?:https?:\/\/|www\.)[^\s]+/gi;
 const LETTER_REGEX = /\p{L}/gu;
 const UPPERCASE_LETTER_REGEX = /\p{Lu}/gu;
 const EXTREME_REPETITION_REGEX = /(\p{L}|[!?])\1{6,}/u;
+const REPEATED_WORD_SPAM_REGEX = /\b(\p{L}{2,})\b(?:\s+\1\b){4,}/iu;
 const PIRACY_KEYWORD_REGEX =
     /\b(?:crackeado|warez|keygen|repack|pirateado|pirated|serial\s+keygen|free\s+crack)\b/i;
 
@@ -297,6 +298,22 @@ function evaluateSpamHeuristics(rawText) {
         matches.push({
             code: "spam_repetition",
             severity: MODERATION_SEVERITIES.MEDIUM,
+            reason: "SPAM"
+        });
+    }
+
+    if (REPEATED_WORD_SPAM_REGEX.test(rawText)) {
+        matches.push({
+            code: "spam_repeated_words",
+            severity: MODERATION_SEVERITIES.MEDIUM,
+            reason: "SPAM"
+        });
+    }
+
+    if (urls && urls.length > 0 && matchesAnyPattern(SPAM_PHISHING_PATTERNS, [rawText.toLowerCase()])) {
+        matches.push({
+            code: "spam_phishing_link",
+            severity: MODERATION_SEVERITIES.HIGH,
             reason: "SPAM"
         });
     }
