@@ -750,6 +750,7 @@ const en = {
         title: "Report review panel",
         subtitle: "Monitor and update the status of reports submitted by the community (Moderator / Administrator).",
         inappropriateContentError: "Your content violates community guidelines and could not be published.",
+        spamDetectedError: "Repeated submissions or spam detected. Please wait a moment before posting again.",
         autoDetectedBadge: "Auto-detected",
         tabsLabel: "Moderation panel views",
         tabs: {

@@ -5,7 +5,11 @@ const {
     analyzeContent,
     createAutoReportHelper
 } = require("../moderation/contentModerator");
-const { rejectBlockedContent } = require("../moderation/moderationGuard");
+const {
+    rejectBlockedContent,
+    createSpamFloodGuard,
+    rejectSpamFlood
+} = require("../moderation/moderationGuard");
 const {
     MAX_POST_IMAGES,
     isOwnedImageUrl
@@ -181,6 +185,7 @@ async function recordFlaggedPost(autoReport, analysis, { reporterId, reportedCon
 function createPostsRouter(postRepository, authRepository, reportRepository) {
     const router = express.Router();
     const autoReport = createAutoReportHelper(reportRepository);
+    const spamGuard = createSpamFloodGuard();
     const requireSession = authRepository
         ? createRequireSession(authRepository)
         : (_req, _res, next) => next();
@@ -213,6 +218,9 @@ function createPostsRouter(postRepository, authRepository, reportRepository) {
 
             const analysis = analyzeContent(parsed.value.content ?? "");
             if (rejectBlockedContent(res, analysis)) {
+                return;
+            }
+            if (rejectSpamFlood(res, spamGuard, req.currentUser?.id_user, "posts", parsed.value.content ?? "")) {
                 return;
             }
 
@@ -268,6 +276,9 @@ function createPostsRouter(postRepository, authRepository, reportRepository) {
 
             const analysis = analyzeContent(parsed.value.content ?? "");
             if (rejectBlockedContent(res, analysis)) {
+                return;
+            }
+            if (rejectSpamFlood(res, spamGuard, req.currentUser?.id_user, "posts", parsed.value.content ?? "")) {
                 return;
             }
 

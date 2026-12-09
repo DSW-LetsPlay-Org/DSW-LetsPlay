@@ -1,7 +1,11 @@
 const express = require("express");
 const { createRequireSession } = require("../auth/authMiddleware");
 const { analyzeContent } = require("../moderation/contentModerator");
-const { rejectBlockedContent } = require("../moderation/moderationGuard");
+const {
+    rejectBlockedContent,
+    createSpamFloodGuard,
+    rejectSpamFlood
+} = require("../moderation/moderationGuard");
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DEFAULT_LIST_LIMIT = 20;
@@ -64,7 +68,7 @@ function parseMessageInput(body) {
  * @param {{messagesRepository: object, realtime: object}} context - Repository and notifier.
  * @returns {Promise<void>} Resolves after the response is written.
  */
-async function handleSendMessage(req, res, { messagesRepository, realtime }) {
+async function handleSendMessage(req, res, { messagesRepository, realtime, spamGuard }) {
     const input = parseMessageInput(req.body);
     if (input === null) {
         res.status(400).json({ error: "Invalid message" });
@@ -78,6 +82,9 @@ async function handleSendMessage(req, res, { messagesRepository, realtime }) {
     // Flagged messages are not auto-reported: a report would expose a private conversation.
     const analysis = analyzeContent(input.content);
     if (rejectBlockedContent(res, analysis)) {
+        return;
+    }
+    if (rejectSpamFlood(res, spamGuard, senderId, "messages", input.content)) {
         return;
     }
     const result = await messagesRepository.sendMessage(senderId, input.recipientId, input.content);
@@ -106,6 +113,7 @@ async function handleSendMessage(req, res, { messagesRepository, realtime }) {
  */
 function createMessagesRouter(authRepository, messagesRepository, realtime = { publishToUsers() {} }) {
     const router = express.Router();
+    const spamGuard = createSpamFloodGuard();
     const requireSession = createRequireSession(authRepository);
     router.use(requireSession);
 
@@ -168,7 +176,7 @@ function createMessagesRouter(authRepository, messagesRepository, realtime = { p
 
     router.post("/", async (req, res, next) => {
         try {
-            await handleSendMessage(req, res, { messagesRepository, realtime });
+            await handleSendMessage(req, res, { messagesRepository, realtime, spamGuard });
         } catch (error) {
             next(error);
         }
