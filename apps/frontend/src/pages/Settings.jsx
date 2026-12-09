@@ -2,6 +2,7 @@ import { useTranslation } from "../hooks/useTranslation.js";
 import AccountPrivacySection from "../components/AccountPrivacySection.jsx";
 import GamerPreferencesSection from "../components/GamerPreferencesSection.jsx";
 import MessageNotificationsSection from "../components/MessageNotificationsSection.jsx";
+import ReceivedReportsSection from "../components/ReceivedReports/ReceivedReportsSection.jsx";
 // The preferences card reuses the profile card and button styles.
 import "../ProfileForm.css";
 import "./Settings.css";
@@ -35,11 +36,18 @@ function Settings({
         <div className="settings">
             <h1 className="settings-title">{translate("settings.title")}</h1>
             <div className="settings-grid">
-                <AccountPrivacySection
-                    translate={translate}
-                    onSessionExpired={onSessionExpired}
-                    onOpenUserProfile={onOpenUserProfile}
-                />
+                <div className="settings-column">
+                    <AccountPrivacySection
+                        translate={translate}
+                        onSessionExpired={onSessionExpired}
+                        onOpenUserProfile={onOpenUserProfile}
+                    />
+                    <ReceivedReportsSection
+                        language={language}
+                        translate={translate}
+                        onSessionExpired={onSessionExpired}
+                    />
+                </div>
                 <div className="settings-column">
                     <GamerPreferencesSection
                         language={language}

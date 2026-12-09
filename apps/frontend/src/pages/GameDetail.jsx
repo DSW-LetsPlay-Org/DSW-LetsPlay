@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import PostComments from "../components/PostComments/PostComments.jsx";
+import PostReviewNotice from "../components/PostReviewNotice/PostReviewNotice.jsx";
 import ReportModal from "../components/ReportModal/ReportModal.jsx";
 import UserAvatar from "../components/UserAvatar/UserAvatar.jsx";
 import { useTranslation } from "../hooks/useTranslation.js";
@@ -464,7 +465,7 @@ function GamePostCard({
             </header>
 
             <div className="game-detail-post-body">
-                {showSpoilerOverlay ? (
+                {showSpoilerOverlay && !post.is_under_review ? (
                     <div className="game-detail-spoiler-box">
                         <p className="game-detail-spoiler-warning">
                             {translate("gameDetail.posts.spoilerWarning")}
@@ -479,6 +480,7 @@ function GamePostCard({
                     </div>
                 ) : (
                     <>
+                        {post.is_under_review && <PostReviewNotice language={language} />}
                         {post.content && (
                             <p className="game-detail-post-content">{post.content}</p>
                         )}

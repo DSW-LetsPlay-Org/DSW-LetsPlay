@@ -257,11 +257,11 @@ model Post {
   status              post_status
   Comment             Comment[]
   Poll                Poll?
-  PostImages          PostImages[]
   Communities         Communities?         @relation(fields: [id_community], references: [id_community], onDelete: NoAction, onUpdate: NoAction)
   CommunityVideogames CommunityVideogames? @relation(fields: [id_community, id_videogame], references: [id_community, id_videogame], onDelete: NoAction, onUpdate: NoAction)
   User                User                 @relation(fields: [id_user], references: [id_user], onDelete: Cascade, onUpdate: NoAction)
   Videogames          Videogames?          @relation(fields: [id_videogame], references: [id_videogame], onDelete: NoAction, onUpdate: NoAction)
+  PostImages          PostImages[]
   Reaction            Reaction[]
 }
 
@@ -271,7 +271,7 @@ model PostImages {
   image_url  String   @db.VarChar(500)
   position   Int      @db.SmallInt
   created_at DateTime @default(now()) @db.Timestamptz(6)
-  Post       Post     @relation(fields: [id_post], references: [id_post], onDelete: Cascade, onUpdate: NoAction)
+  Post       Post     @relation(fields: [id_post], references: [id_post], onDelete: Cascade, onUpdate: NoAction, map: "fk_post_images_post")
 
   @@unique([id_post, position], map: "uq_post_images_position")
 }
@@ -302,8 +302,11 @@ model Report {
   review_comment                   String?
   created_at                       DateTime            @default(now()) @db.Timestamptz(6)
   reviewed_at                      DateTime?           @db.Timestamptz(6)
+  removal_scheduled_at             DateTime?           @db.Timestamptz(6)
   User_Report_id_reporterToUser    User                @relation("Report_id_reporterToUser", fields: [id_reporter], references: [id_user], onDelete: NoAction, onUpdate: NoAction)
   User_Report_id_reviewed_byToUser User?               @relation("Report_id_reviewed_byToUser", fields: [id_reviewed_by], references: [id_user], onDelete: NoAction, onUpdate: NoAction)
+  ReportAppeals                    ReportAppeals?
+  UserNotifications                UserNotifications[]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -346,6 +349,9 @@ model User {
   Reaction                                                   Reaction[]
   Report_Report_id_reporterToUser                            Report[]                @relation("Report_id_reporterToUser")
   Report_Report_id_reviewed_byToUser                         Report[]                @relation("Report_id_reviewed_byToUser")
+  ReportAppeals_ReportAppeals_id_reviewed_byToUser           ReportAppeals[]         @relation("ReportAppeals_id_reviewed_byToUser")
+  ReportAppeals_ReportAppeals_id_userToUser                  ReportAppeals[]         @relation("ReportAppeals_id_userToUser")
+  UserNotifications                                          UserNotifications[]
   UserVideogames                                             UserVideogames[]
   VideogameRequests_VideogameRequests_id_adminToUser         VideogameRequests[]     @relation("VideogameRequests_id_adminToUser")
   VideogameRequests_VideogameRequests_id_requesterToUser     VideogameRequests[]     @relation("VideogameRequests_id_requesterToUser")
@@ -399,6 +405,38 @@ model Videogames {
   Post                Post[]
   UserVideogames      UserVideogames[]
   VideogameRequests   VideogameRequests[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model ReportAppeals {
+  id_appeal                               String               @id @db.Uuid
+  id_report                               String               @unique @db.Uuid
+  id_user                                 String               @db.Uuid
+  appeal_type                             report_appeal_type
+  message                                 String
+  status                                  report_appeal_status @default(PENDING)
+  id_reviewed_by                          String?              @db.Uuid
+  review_comment                          String?
+  created_at                              DateTime             @default(now()) @db.Timestamptz(6)
+  reviewed_at                             DateTime?            @db.Timestamptz(6)
+  Report                                  Report               @relation(fields: [id_report], references: [id_report], onDelete: NoAction, onUpdate: NoAction)
+  User_ReportAppeals_id_reviewed_byToUser User?                @relation("ReportAppeals_id_reviewed_byToUser", fields: [id_reviewed_by], references: [id_user], onDelete: NoAction, onUpdate: NoAction)
+  User_ReportAppeals_id_userToUser        User                 @relation("ReportAppeals_id_userToUser", fields: [id_user], references: [id_user], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model UserNotifications {
+  id_notification String                 @id @db.Uuid
+  id_user         String                 @db.Uuid
+  id_report       String?                @db.Uuid
+  type            user_notification_type
+  created_at      DateTime               @default(now()) @db.Timestamptz(6)
+  read_at         DateTime?              @db.Timestamptz(6)
+  Report          Report?                @relation(fields: [id_report], references: [id_report], onDelete: NoAction, onUpdate: NoAction)
+  User            User                   @relation(fields: [id_user], references: [id_user], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([id_user, created_at], map: "idx_user_notifications_user_created_at")
 }
 
 enum account_status {
@@ -484,4 +522,19 @@ enum request_status {
 enum videogame_status {
   ACTIVE
   DISABLED
+}
+
+enum report_appeal_status {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum report_appeal_type {
+  UNJUST
+  MISTAKE
+}
+
+enum user_notification_type {
+  REMOVAL_SCHEDULED
 }

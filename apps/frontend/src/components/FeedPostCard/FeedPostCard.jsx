@@ -2,6 +2,7 @@ import { useTranslation } from "../../hooks/useTranslation.js";
 import UserAvatar from "../UserAvatar/UserAvatar.jsx";
 import { resolveMediaUrl } from "../../services/apiConfig.js";
 import { formatPostDate } from "../../services/postService.js";
+import PostReviewNotice from "../PostReviewNotice/PostReviewNotice.jsx";
 import "./FeedPostCard.css";
 
 /**
@@ -73,6 +74,8 @@ function FeedPostCard({ post, language }) {
                     {translate("profile.posts.spoiler")}
                 </p>
             )}
+
+            {post.is_under_review && <PostReviewNotice language={language} />}
 
             {post.content && <p className="feed-post-content">{post.content}</p>}
 

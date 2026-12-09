@@ -8,6 +8,7 @@ import {
     formatPostDate,
     isPostEditable,
 } from "../../services/postService.js";
+import PostReviewNotice from "../PostReviewNotice/PostReviewNotice.jsx";
 import "./ProfilePosts.css";
 
 const UNAUTHORIZED_STATUS = 401;
@@ -157,8 +158,12 @@ function ProfilePosts({
                         isEdited={Boolean(post.updated_at)}
                         editedLabel={translate("profile.posts.edited")}
                         editLabel={translate("profile.posts.edit")}
-                        onEdit={canEdit && isPostEditable(post) ? setEditingPost : null}
+                        onEdit={canEdit && !post.is_under_review && isPostEditable(post)
+                            ? setEditingPost
+                            : null}
                     />
+
+                    {post.is_under_review && <PostReviewNotice language={language} />}
 
                     {post.is_spoiler && (
                         <p className="profile-post-spoiler" role="note">

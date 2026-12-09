@@ -1,0 +1,103 @@
+.mod-priority {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.mod-priority-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.mod-priority-section-title {
+    margin: 0;
+    font-family: var(--lp-font-display);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--lp-text-primary);
+}
+
+.mod-priority-empty {
+    margin: 0;
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--lp-input-bg);
+    font-size: 0.75rem;
+    line-height: 1.45;
+    color: var(--lp-text-secondary);
+}
+
+.mod-priority-item {
+    width: 100%;
+    padding: 14px;
+    box-sizing: border-box;
+    border-radius: 12px;
+    border: 1px solid var(--lp-border);
+    background: var(--lp-surface);
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.mod-priority-item:hover {
+    border-color: var(--lp-primary);
+    background: var(--lp-primary-tint);
+}
+
+.mod-priority-item:focus-visible {
+    outline: 2px solid var(--lp-primary);
+    outline-offset: 1px;
+}
+
+.mod-priority-item-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: 100%;
+}
+
+.mod-priority-item-title {
+    font-family: var(--lp-font-body);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--lp-text-primary);
+    word-break: break-word;
+}
+
+.mod-priority-item-meta {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--lp-text-secondary);
+}
+
+.mod-priority-group-header {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding-bottom: 4px;
+}
+
+.mod-priority-group-title {
+    margin: 0;
+    font-family: var(--lp-font-display);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--lp-text-primary);
+    word-break: break-word;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mod-priority-item {
+        transition: none;
+    }
+}

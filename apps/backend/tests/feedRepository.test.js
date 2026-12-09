@@ -53,6 +53,11 @@ function createFakePrisma({
                 return preference;
             }
         },
+        report: {
+            async findMany() {
+                return [];
+            }
+        },
         post: {
             async findFirst(args) {
                 findFirstArgs.push(args);

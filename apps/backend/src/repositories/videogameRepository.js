@@ -1,5 +1,6 @@
 const crypto = require("node:crypto");
 const { createCommentRepository } = require("./commentRepository");
+const { applyReviewCensorship } = require("./reportRepository");
 const {
     buildVisibleAccountFilter,
     buildNotBlockedFilter,
@@ -233,7 +234,7 @@ function createVideogameRepository(prisma) {
             orderBy: { created_at: "desc" }
         });
 
-        return posts.map(mapPublicPost);
+        return applyReviewCensorship(prisma, posts.map(mapPublicPost));
     }
 
     /**

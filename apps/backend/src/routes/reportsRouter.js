@@ -7,6 +7,17 @@ const VALID_CONTENT_TYPES = ["POST", "COMMENT", "USER", "COMMUNITY"];
 const VALID_REASONS = ["TOXICITY", "INAPPROPRIATE", "SPAM", "SPOILER", "PIRACY", "OTHER"];
 const VALID_REPORT_STATUSES = ["PENDING", "IN_REVIEW", "ATTENDED", "CLOSED"];
 const VALID_REVIEW_STATUSES = ["IN_REVIEW", "ATTENDED", "CLOSED"];
+const VALID_PRIORITY_CONTENT_TYPES = ["POST", "USER"];
+const INTEGER_REGEX = /^\d+$/;
+const MIN_PRIORITY_VALUE = 1;
+const DEFAULT_MIN_REPORTERS = 2;
+const MAX_MIN_REPORTERS = 50;
+const DEFAULT_PRIORITY_LIMIT = 10;
+const MAX_PRIORITY_LIMIT = 50;
+const VALID_APPEAL_TYPES = ["UNJUST", "MISTAKE"];
+const VALID_APPEAL_STATUSES = ["PENDING", "ACCEPTED", "REJECTED"];
+const VALID_APPEAL_REVIEW_STATUSES = ["ACCEPTED", "REJECTED"];
+const MAX_APPEAL_MESSAGE_LENGTH = 1000;
 
 function sanitizeReportDescription(description) {
     if (typeof description !== "string") {
@@ -51,12 +62,186 @@ function validateReviewMetadata({ reviewComment, reviewerId }) {
     return null;
 }
 
+function validateAppealBody({ appealType, message }) {
+    if (!VALID_APPEAL_TYPES.includes(appealType)) {
+        return "Invalid appeal type";
+    }
+    if (typeof message !== "string" || message.trim().length === 0) {
+        return "Appeal message is required";
+    }
+    if (message.trim().length > MAX_APPEAL_MESSAGE_LENGTH) {
+        return "Appeal message is too long";
+    }
+    return null;
+}
+
+const APPEAL_ERROR_RESPONSES = {
+    APPEAL_NOT_FOUND: { status: 404, error: "Report not found" },
+    REPORT_CLOSED: { status: 409, error: "Closed reports cannot be appealed" },
+    APPEAL_EXISTS: { status: 409, error: "Report already appealed" }
+};
+
+/**
+ * Registers the endpoints that let an account read and appeal the reports it received.
+ *
+ * @param {import("express").Router} router - Router to extend.
+ * @param {object} reportRepository - Report repository instance.
+ * @param {import("express").RequestHandler} requireSession - Middleware that requires a session.
+ * @returns {void}
+ */
+function registerReceivedReportRoutes(router, reportRepository, requireSession) {
+    router.get("/received", requireSession, async (req, res, next) => {
+        try {
+            const reports = await reportRepository.findReceivedReports(req.currentUser.id_user);
+            res.status(200).json({ reports });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.get("/received/:id", requireSession, async (req, res, next) => {
+        try {
+            const { id } = req.params;
+            if (typeof id !== "string" || !UUID_REGEX.test(id)) {
+                res.status(400).json({ error: "Invalid report id" });
+                return;
+            }
+
+            const report = await reportRepository.findReceivedReport(req.currentUser.id_user, id);
+            if (!report) {
+                res.status(404).json({ error: "Report not found" });
+                return;
+            }
+            res.status(200).json({ report });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.post("/received/:id/appeals", requireSession, async (req, res, next) => {
+        try {
+            const { id } = req.params;
+            if (typeof id !== "string" || !UUID_REGEX.test(id)) {
+                res.status(400).json({ error: "Invalid report id" });
+                return;
+            }
+
+            const { appealType, message } = req.body || {};
+            const bodyError = validateAppealBody({ appealType, message });
+            if (bodyError) {
+                res.status(400).json({ error: bodyError });
+                return;
+            }
+
+            const result = await reportRepository.createReportAppeal({
+                userId: req.currentUser.id_user,
+                reportId: id,
+                appealType,
+                message: message.trim()
+            });
+            if (result.error) {
+                const { status, error } = APPEAL_ERROR_RESPONSES[result.error];
+                res.status(status).json({ error });
+                return;
+            }
+            res.status(201).json({ appeal: result.appeal });
+        } catch (error) {
+            next(error);
+        }
+    });
+}
+
+/**
+ * Registers the moderation endpoints that list and review appeals.
+ *
+ * @param {import("express").Router} router - Router to extend.
+ * @param {object} reportRepository - Report repository instance.
+ * @param {import("express").RequestHandler} requireModerator - Middleware that enforces moderation.
+ * @returns {void}
+ */
+function registerAppealModerationRoutes(router, reportRepository, requireModerator) {
+    router.get("/appeals", requireModerator, async (req, res, next) => {
+        try {
+            const { status } = req.query;
+            if (status !== undefined && (typeof status !== "string" || !VALID_APPEAL_STATUSES.includes(status))) {
+                res.status(400).json({ error: "Invalid appeal status" });
+                return;
+            }
+
+            const appeals = await reportRepository.findModerationAppeals({
+                status: status || undefined
+            });
+            res.status(200).json({ appeals });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.patch("/appeals/:id", requireModerator, async (req, res, next) => {
+        try {
+            const { id } = req.params;
+            if (typeof id !== "string" || !UUID_REGEX.test(id)) {
+                res.status(400).json({ error: "Invalid appeal id" });
+                return;
+            }
+
+            const { status, reviewComment } = req.body || {};
+            if (!VALID_APPEAL_REVIEW_STATUSES.includes(status)) {
+                res.status(400).json({ error: "Invalid appeal status" });
+                return;
+            }
+
+            const reviewError = validateReviewMetadata({ reviewComment });
+            if (reviewError) {
+                res.status(400).json({ error: reviewError });
+                return;
+            }
+
+            const appeal = await reportRepository.reviewReportAppeal({
+                appealId: id,
+                status,
+                reviewComment: typeof reviewComment === "string" ? reviewComment.trim() : undefined,
+                reviewerId: req.currentUser?.id_user
+            });
+            if (!appeal) {
+                res.status(404).json({ error: "Appeal not found or already reviewed" });
+                return;
+            }
+            res.status(200).json({ appeal });
+        } catch (error) {
+            next(error);
+        }
+    });
+}
+
+/**
+ * Parses an optional positive integer query parameter within the allowed range.
+ *
+ * @param {unknown} value - Raw query parameter value.
+ * @param {{ fallback: number, max: number }} options - Default value and upper bound.
+ * @returns {number|null} Parsed value, the fallback when absent, or null when invalid.
+ */
+function parsePriorityInteger(value, { fallback, max }) {
+    if (value === undefined || value === "") {
+        return fallback;
+    }
+    if (typeof value !== "string" || !INTEGER_REGEX.test(value)) {
+        return null;
+    }
+    const parsed = Number(value);
+    if (parsed < MIN_PRIORITY_VALUE || parsed > max) {
+        return null;
+    }
+    return parsed;
+}
+
 /**
  * Creates the Express router for content report and moderation endpoints.
  *
  * @param {{
  *   createReport: Function,
  *   findReports: Function,
+ *   findPriorityReports: Function,
  *   updateReportStatus: Function,
  *   removeReportedContentAndAttend: Function
  * }} reportRepository - Report repository instance.
@@ -85,6 +270,46 @@ function createReportsRouter(reportRepository, requireModerator, authRepository)
 
             const reports = await reportRepository.findReports({ status: resolvedStatus });
             res.status(200).json({ reports });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.get("/priority", requireModerator, async (req, res, next) => {
+        try {
+            const { contentType, minReporters, limit } = req.query;
+            if (
+                typeof contentType !== "string"
+                || !VALID_PRIORITY_CONTENT_TYPES.includes(contentType)
+            ) {
+                res.status(400).json({ error: "Invalid priority content type" });
+                return;
+            }
+
+            const resolvedMinReporters = parsePriorityInteger(minReporters, {
+                fallback: DEFAULT_MIN_REPORTERS,
+                max: MAX_MIN_REPORTERS
+            });
+            if (resolvedMinReporters === null) {
+                res.status(400).json({ error: "Invalid min reporters" });
+                return;
+            }
+
+            const resolvedLimit = parsePriorityInteger(limit, {
+                fallback: DEFAULT_PRIORITY_LIMIT,
+                max: MAX_PRIORITY_LIMIT
+            });
+            if (resolvedLimit === null) {
+                res.status(400).json({ error: "Invalid priority limit" });
+                return;
+            }
+
+            const items = await reportRepository.findPriorityReports({
+                contentType,
+                minReporters: resolvedMinReporters,
+                limit: resolvedLimit
+            });
+            res.status(200).json({ items });
         } catch (error) {
             next(error);
         }
@@ -212,11 +437,14 @@ function createReportsRouter(reportRepository, requireModerator, authRepository)
                 return;
             }
 
-            res.status(200).json({ report, contentRemoved: true });
+            res.status(200).json({ report, contentRemoved: !report.removal_scheduled_at });
         } catch (error) {
             next(error);
         }
     });
+
+    registerReceivedReportRoutes(router, reportRepository, requireSession);
+    registerAppealModerationRoutes(router, reportRepository, requireModerator);
 
     return router;
 }
@@ -226,5 +454,6 @@ module.exports = {
     VALID_REASONS,
     VALID_REPORT_STATUSES,
     VALID_REVIEW_STATUSES,
+    VALID_PRIORITY_CONTENT_TYPES,
     createReportsRouter
 };

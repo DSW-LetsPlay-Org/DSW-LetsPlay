@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "../hooks/useTranslation.js";
+import { usePriorityReports } from "../hooks/usePriorityReports.js";
+import ModerationPriority, {
+    PriorityGroupHeader,
+} from "../components/ModerationPriority/ModerationPriority.jsx";
+import ModerationAppeals from "../components/ModerationAppeals/ModerationAppeals.jsx";
 import {
     fetchReports,
+    formatReportDate,
     removeReportedContent,
     REPORT_CONTENT_TYPES,
     REPORT_STATUSES,
@@ -12,6 +18,8 @@ import "./ModerationPanel.css";
 const TABS = {
     PENDING: "pending",
     HISTORY: "history",
+    PRIORITY: "priority",
+    APPEALS: "appeals",
 };
 
 const TAB_STATUS_FILTERS = {
@@ -115,28 +123,6 @@ function formatShortReportId(reportId) {
 }
 
 /**
- * Formats an ISO timestamp into a localized short date/time string.
- *
- * @param {string|null} isoDate - Date string from API.
- * @param {string} language - Active UI language code.
- * @returns {string} Formatted date string or empty string if unavailable.
- */
-function formatDate(isoDate, language) {
-    if (!isoDate) {
-        return "";
-    }
-    const parsed = new Date(isoDate);
-    if (Number.isNaN(parsed.getTime())) {
-        return "";
-    }
-    const locale = language === "en" ? "en-US" : "es-MX";
-    return parsed.toLocaleString(locale, {
-        dateStyle: "medium",
-        timeStyle: "short",
-    });
-}
-
-/**
  * Returns the CSS modifier class for a report status pill.
  *
  * @param {string} status - Report status enum value.
@@ -153,9 +139,222 @@ function getStatusPillClass(status) {
 }
 
 /**
+ * Translates the label of a reported content type.
+ *
+ * @param {string} contentType - Report content type enum value.
+ * @param {Function} translate - Translation function.
+ * @returns {string} Localized content type label.
+ */
+function getContentTypeLabel(contentType, translate) {
+    return translate(`moderation.contentTypes.${contentType}`);
+}
+
+/**
+ * Translates the label of a report status.
+ *
+ * @param {string} status - Report status enum value.
+ * @param {Function} translate - Translation function.
+ * @returns {string} Localized status label.
+ */
+function getStatusLabel(status, translate) {
+    return translate(`moderation.statuses.${status}`);
+}
+
+/**
+ * Translates the label of a report reason.
+ *
+ * @param {string} reason - Report reason enum value.
+ * @param {Function} translate - Translation function.
+ * @returns {string} Localized reason label.
+ */
+function getReasonLabel(reason, translate) {
+    return translate(`report.reasons.${reason}`);
+}
+
+/**
+ * Translates the label of the status of the reported content.
+ *
+ * @param {string} contentStatus - Content status reported by the backend.
+ * @param {Function} translate - Translation function.
+ * @returns {string} Localized content status label.
+ */
+function getContentStatusLabel(contentStatus, translate) {
+    const key = String(contentStatus || "UNKNOWN").toUpperCase();
+    return translate(`moderation.contentStatuses.${key}`);
+}
+
+/**
+ * Filters the reports that belong to the active tab.
+ *
+ * @param {string} tab - Active tab key.
+ * @param {Array<Object>} reports - Normalized reports.
+ * @param {Array<string>} priorityReportIds - Report ids of the selected priority group.
+ * @returns {Array<Object>} Reports visible in the tab.
+ */
+function filterReportsByTab(tab, reports, priorityReportIds) {
+    if (tab === TABS.PRIORITY) {
+        return reports.filter((item) => priorityReportIds.includes(item.id));
+    }
+    if (tab === TABS.APPEALS) {
+        return [];
+    }
+    return reports.filter((item) => TAB_STATUS_FILTERS[tab].includes(item.status));
+}
+
+/**
+ * Builds the heading of the inbox card for the active tab.
+ *
+ * @param {string} tab - Active tab key.
+ * @param {number} count - Number of visible reports.
+ * @param {Function} translate - Translation function.
+ * @returns {string} Localized inbox heading.
+ */
+function getInboxTitle(tab, count, translate) {
+    if (tab === TABS.PRIORITY) {
+        return translate("moderation.inbox.priorityTitle", { count });
+    }
+    if (tab === TABS.HISTORY) {
+        return translate("moderation.inbox.historyTitle", { count });
+    }
+    return translate("moderation.inbox.pendingTitle", { count });
+}
+
+/**
+ * Builds the empty state texts of the inbox card for the active tab.
+ *
+ * @param {string} tab - Active tab key.
+ * @param {Function} translate - Translation function.
+ * @returns {{ title: string, message: string }} Localized empty state texts.
+ */
+function getInboxEmptyState(tab, translate) {
+    if (tab === TABS.PRIORITY) {
+        return {
+            title: translate("moderation.inbox.emptyGroupTitle"),
+            message: translate("moderation.inbox.emptyGroupMessage"),
+        };
+    }
+    if (tab === TABS.HISTORY) {
+        return {
+            title: translate("moderation.inbox.emptyHistoryTitle"),
+            message: translate("moderation.inbox.emptyHistoryMessage"),
+        };
+    }
+    return {
+        title: translate("moderation.inbox.emptyPendingTitle"),
+        message: translate("moderation.inbox.emptyPendingMessage"),
+    };
+}
+
+/**
+ * Returns the i18n key of the status line shown in the report detail.
+ *
+ * @param {string} tab - Active tab key.
+ * @returns {string} Translation key of the status line.
+ */
+function getStatusMetaKey(tab) {
+    return tab === TABS.HISTORY
+        ? "moderation.detail.statusCurrent"
+        : "moderation.detail.statusFlow";
+}
+
+/**
+ * Renders one tab of the moderation panel.
+ *
+ * @param {Object} props - Component props.
+ * @param {string} props.label - Already translated tab label.
+ * @param {boolean} props.isActive - Whether the tab is the active one.
+ * @param {Function} props.onSelect - Callback that activates the tab.
+ * @returns {JSX.Element} Rendered tab button.
+ */
+function ModerationTab({ label, isActive, onSelect }) {
+    return (
+        <button
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            className={`mod-tab${isActive ? " mod-tab--active" : ""}`}
+            onClick={onSelect}
+        >
+            {label}
+        </button>
+    );
+}
+
+/**
+ * Renders the loading, error, or empty state of the inbox card.
+ *
+ * @param {Object} props - Component props.
+ * @param {string} [props.title] - Optional state title.
+ * @param {string} props.message - State message.
+ * @param {string} [props.actionLabel] - Label of the optional action button.
+ * @param {Function} [props.onAction] - Callback of the optional action button.
+ * @param {string} [props.role] - ARIA role of the state box.
+ * @returns {JSX.Element} Rendered state box.
+ */
+function InboxStateBox({ title, message, actionLabel, onAction, role }) {
+    return (
+        <div className="mod-state-box" role={role}>
+            {title && <p className="mod-state-title">{title}</p>}
+            <p className="mod-state-message">{message}</p>
+            {onAction && (
+                <button type="button" className="mod-btn mod-btn--primary" onClick={onAction}>
+                    {actionLabel}
+                </button>
+            )}
+        </div>
+    );
+}
+
+/**
+ * Renders one report row of the inbox list.
+ *
+ * @param {Object} props - Component props.
+ * @param {Object} props.report - Normalized report.
+ * @param {boolean} props.isSelected - Whether the report is the selected one.
+ * @param {string} props.language - Active i18n language code.
+ * @param {Function} props.onSelect - Callback invoked with the selected report.
+ * @returns {JSX.Element} Rendered report row.
+ */
+function ReportInboxItem({ report, isSelected, language, onSelect }) {
+    const translate = useTranslation(language);
+    const shortId = formatShortReportId(report.id);
+
+    return (
+        <button
+            type="button"
+            aria-pressed={isSelected}
+            className={`mod-report-item${isSelected ? " mod-report-item--selected" : ""}`}
+            onClick={() => onSelect(report)}
+        >
+            <div className="mod-report-item-top">
+                <span className="mod-report-item-id">
+                    {`${shortId} · ${getContentTypeLabel(report.contentType, translate)}`}
+                </span>
+                <div className="mod-report-item-pills">
+                    {isAutoModeratedReport(report) && (
+                        <span className="mod-auto-badge">
+                            {translate("moderation.autoDetectedBadge")}
+                        </span>
+                    )}
+                    <span className={getStatusPillClass(report.status)}>
+                        {getStatusLabel(report.status, translate)}
+                    </span>
+                </div>
+            </div>
+            <p className="mod-report-item-reason">
+                {translate("moderation.inbox.reasonLabel", {
+                    reason: getReasonLabel(report.reason, translate),
+                })}
+            </p>
+        </button>
+    );
+}
+
+/**
  * Moderation and administration panel aligned with Figma node 75:766.
- * Displays pending reports and action history in a two-column split view
- * with internal review notes, status updates, and inline content removal.
+ * Displays pending reports, action history, and the most reported accounts and posts
+ * in a two-column split view with internal review notes, status updates, and inline
+ * content removal.
  *
  * @param {Object} props - Component props.
  * @param {string} props.language - Active i18n language code ("es" or "en").
@@ -166,6 +365,7 @@ export default function ModerationPanel({ language }) {
     const [activeTab, setActiveTab] = useState(TABS.PENDING);
     const [allReports, setAllReports] = useState([]);
     const [selectedReportId, setSelectedReportId] = useState(null);
+    const [selectedPriorityGroupId, setSelectedPriorityGroupId] = useState(null);
     const [reviewComment, setReviewComment] = useState("");
     const [loading, setLoading] = useState(true);
     const [hasLoadError, setHasLoadError] = useState(false);
@@ -174,6 +374,7 @@ export default function ModerationPanel({ language }) {
     const [submittingAction, setSubmittingAction] = useState("");
     const [confirmingRemove, setConfirmingRemove] = useState(false);
     const [feedback, setFeedback] = useState({ type: "", message: "" });
+    const priority = usePriorityReports({ enabled: activeTab === TABS.PRIORITY });
 
     useEffect(() => {
         const controller = new AbortController();
@@ -208,13 +409,19 @@ export default function ModerationPanel({ language }) {
         return () => controller.abort();
     }, [reloadToken]);
 
-    const pendingReports = allReports.filter((item) =>
+    const rankedPriorityGroups = [...priority.accounts, ...priority.posts];
+    const selectedPriorityGroup = rankedPriorityGroups.find(
+        (group) => group.id === selectedPriorityGroupId
+    ) ?? null;
+    const priorityReportIds = selectedPriorityGroup ? selectedPriorityGroup.reportIds : [];
+    const reports = filterReportsByTab(activeTab, allReports, priorityReportIds);
+    const pendingCount = allReports.filter((item) =>
         TAB_STATUS_FILTERS[TABS.PENDING].includes(item.status)
-    );
-    const historyReports = allReports.filter((item) =>
+    ).length;
+    const historyCount = allReports.filter((item) =>
         TAB_STATUS_FILTERS[TABS.HISTORY].includes(item.status)
-    );
-    const reports = activeTab === TABS.PENDING ? pendingReports : historyReports;
+    ).length;
+    const priorityCount = priority.accounts.length + priority.posts.length;
 
     const selectedReport =
         reports.find((item) => item.id === selectedReportId) || reports[0] || null;
@@ -224,24 +431,35 @@ export default function ModerationPanel({ language }) {
             ? selectedReport.reviewComment || ""
             : reviewComment;
 
-    function handleTabChange(nextTab) {
-        if (nextTab === activeTab) {
-            return;
-        }
-        const nextReports = nextTab === TABS.PENDING ? pendingReports : historyReports;
-        const nextFirst = nextReports[0] || null;
-        setActiveTab(nextTab);
-        setSelectedReportId(nextFirst ? nextFirst.id : null);
-        setReviewComment(nextFirst ? nextFirst.reviewComment || "" : "");
+    function resetReviewState(nextReport) {
+        setSelectedReportId(nextReport ? nextReport.id : null);
+        setReviewComment(nextReport ? nextReport.reviewComment || "" : "");
         setFeedback({ type: "", message: "" });
         setConfirmingRemove(false);
     }
 
+    function handleTabChange(nextTab) {
+        if (nextTab === activeTab) {
+            return;
+        }
+        setActiveTab(nextTab);
+        setSelectedPriorityGroupId(null);
+        resetReviewState(filterReportsByTab(nextTab, allReports, [])[0] || null);
+    }
+
     function handleSelectReport(report) {
-        setSelectedReportId(report.id);
-        setReviewComment(report.reviewComment || "");
-        setConfirmingRemove(false);
-        setFeedback({ type: "", message: "" });
+        resetReviewState(report);
+    }
+
+    function handleSelectPriorityGroup(group) {
+        const groupReports = allReports.filter((item) => group.reportIds.includes(item.id));
+        setSelectedPriorityGroupId(group.id);
+        resetReviewState(groupReports[0] || null);
+    }
+
+    function handleBackToPriorityList() {
+        setSelectedPriorityGroupId(null);
+        resetReviewState(null);
     }
 
     async function handleStatusUpdate(targetStatus) {
@@ -264,9 +482,7 @@ export default function ModerationPanel({ language }) {
             });
             setAllReports((prev) => {
                 const nextAll = prev.map((item) => (item.id === updated.id ? updated : item));
-                const nextInTab = nextAll.filter((item) =>
-                    TAB_STATUS_FILTERS[activeTab].includes(item.status)
-                );
+                const nextInTab = filterReportsByTab(activeTab, nextAll, priorityReportIds);
                 const stillInTab = nextInTab.find((item) => item.id === updated.id);
                 const nextSelected = stillInTab || nextInTab[0] || null;
                 setSelectedReportId(nextSelected ? nextSelected.id : null);
@@ -278,6 +494,7 @@ export default function ModerationPanel({ language }) {
                 type: "success",
                 message: translate("moderation.detail.statusUpdated"),
             });
+            priority.reload();
         } catch (error) {
             setFeedback({
                 type: "error",
@@ -309,9 +526,7 @@ export default function ModerationPanel({ language }) {
             });
             setAllReports((prev) => {
                 const nextAll = prev.map((item) => (item.id === updated.id ? updated : item));
-                const nextInTab = nextAll.filter((item) =>
-                    TAB_STATUS_FILTERS[activeTab].includes(item.status)
-                );
+                const nextInTab = filterReportsByTab(activeTab, nextAll, priorityReportIds);
                 const stillInTab = nextInTab.find((item) => item.id === updated.id);
                 const nextSelected = stillInTab || nextInTab[0] || null;
                 setSelectedReportId(nextSelected ? nextSelected.id : null);
@@ -321,8 +536,11 @@ export default function ModerationPanel({ language }) {
             setConfirmingRemove(false);
             setFeedback({
                 type: "success",
-                message: translate("moderation.detail.contentRemoved"),
+                message: updatedRaw?.removal_scheduled_at
+                    ? translate("moderation.detail.removalScheduled")
+                    : translate("moderation.detail.contentRemoved"),
             });
+            priority.reload();
         } catch (error) {
             setFeedback({
                 type: "error",
@@ -333,26 +551,10 @@ export default function ModerationPanel({ language }) {
         }
     }
 
-    function getContentTypeLabel(contentType) {
-        return translate(`moderation.contentTypes.${contentType}`) || contentType;
-    }
-
-    function getStatusLabel(status) {
-        return translate(`moderation.statuses.${status}`) || status;
-    }
-
-    function getReasonLabel(reason) {
-        return translate(`report.reasons.${reason}`) || reason;
-    }
-
-    function getContentStatusLabel(contentStatus) {
-        const key = String(contentStatus || "UNKNOWN").toUpperCase();
-        return translate(`moderation.contentStatuses.${key}`) || contentStatus;
-    }
-
-    const inboxTitle = activeTab === TABS.PENDING
-        ? translate("moderation.inbox.pendingTitle", { count: reports.length })
-        : translate("moderation.inbox.historyTitle", { count: reports.length });
+    const reportedAtLabel = formatReportDate(selectedReport?.createdAt, language);
+    const selectedContentTypeLabel = selectedReport
+        ? getContentTypeLabel(selectedReport.contentType, translate)
+        : "";
 
     const canRemoveSelected = Boolean(
         selectedReport &&
@@ -368,6 +570,72 @@ export default function ModerationPanel({ language }) {
         )
     );
 
+    function renderInboxBody() {
+        if (activeTab === TABS.PRIORITY && !selectedPriorityGroup) {
+            return (
+                <ModerationPriority
+                    accounts={priority.accounts}
+                    posts={priority.posts}
+                    isLoading={priority.isLoading}
+                    hasError={priority.hasError}
+                    errorMessage={priority.errorMessage}
+                    onRetry={priority.reload}
+                    onSelectGroup={handleSelectPriorityGroup}
+                    language={language}
+                />
+            );
+        }
+
+        if (loading) {
+            return (
+                <InboxStateBox
+                    message={translate("moderation.inbox.loading")}
+                    role="status"
+                />
+            );
+        }
+
+        if (hasLoadError) {
+            return (
+                <InboxStateBox
+                    title={translate("moderation.inbox.errorTitle")}
+                    message={loadError || translate("moderation.inbox.errorMessage")}
+                    actionLabel={translate("moderation.inbox.retry")}
+                    onAction={() => setReloadToken((prev) => prev + 1)}
+                    role="alert"
+                />
+            );
+        }
+
+        if (reports.length === 0) {
+            const emptyState = getInboxEmptyState(activeTab, translate);
+            return <InboxStateBox title={emptyState.title} message={emptyState.message} />;
+        }
+
+        return (
+            <>
+                {selectedPriorityGroup && (
+                    <PriorityGroupHeader
+                        group={selectedPriorityGroup}
+                        language={language}
+                        onBack={handleBackToPriorityList}
+                    />
+                )}
+                <div className="mod-inbox-list">
+                    {reports.map((report) => (
+                        <ReportInboxItem
+                            key={report.id}
+                            report={report}
+                            isSelected={report.id === effectiveSelectedId}
+                            language={language}
+                            onSelect={handleSelectReport}
+                        />
+                    ))}
+                </div>
+            </>
+        );
+    }
+
     return (
         <section className="mod-page" aria-labelledby="moderation-panel-title">
             <header className="mod-header">
@@ -380,100 +648,37 @@ export default function ModerationPanel({ language }) {
             </header>
 
             <div className="mod-tabs" role="tablist" aria-label={translate("moderation.tabsLabel")}>
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === TABS.PENDING}
-                    className={`mod-tab${activeTab === TABS.PENDING ? " mod-tab--active" : ""}`}
-                    onClick={() => handleTabChange(TABS.PENDING)}
-                >
-                    {`${translate("moderation.tabs.pending")} (${pendingReports.length})`}
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === TABS.HISTORY}
-                    className={`mod-tab${activeTab === TABS.HISTORY ? " mod-tab--active" : ""}`}
-                    onClick={() => handleTabChange(TABS.HISTORY)}
-                >
-                    {`${translate("moderation.tabs.history")} (${historyReports.length})`}
-                </button>
+                <ModerationTab
+                    label={`${translate("moderation.tabs.pending")} (${pendingCount})`}
+                    isActive={activeTab === TABS.PENDING}
+                    onSelect={() => handleTabChange(TABS.PENDING)}
+                />
+                <ModerationTab
+                    label={`${translate("moderation.tabs.history")} (${historyCount})`}
+                    isActive={activeTab === TABS.HISTORY}
+                    onSelect={() => handleTabChange(TABS.HISTORY)}
+                />
+                <ModerationTab
+                    label={`${translate("moderation.tabs.priority")} (${priorityCount})`}
+                    isActive={activeTab === TABS.PRIORITY}
+                    onSelect={() => handleTabChange(TABS.PRIORITY)}
+                />
+                <ModerationTab
+                    label={translate("moderation.tabs.appeals")}
+                    isActive={activeTab === TABS.APPEALS}
+                    onSelect={() => handleTabChange(TABS.APPEALS)}
+                />
             </div>
 
+            {activeTab === TABS.APPEALS ? (
+                <ModerationAppeals language={language} translate={translate} />
+            ) : (
             <div className="mod-split">
                 <div className="mod-card">
-                    <h2 className="mod-card-title">{inboxTitle}</h2>
-
-                    {loading ? (
-                        <div className="mod-state-box" role="status" aria-live="polite">
-                            <p className="mod-state-message">{translate("moderation.inbox.loading")}</p>
-                        </div>
-                    ) : hasLoadError ? (
-                        <div className="mod-state-box" role="alert">
-                            <p className="mod-state-title">{translate("moderation.inbox.errorTitle")}</p>
-                            <p className="mod-state-message">
-                                {loadError || translate("moderation.inbox.errorMessage")}
-                            </p>
-                            <button
-                                type="button"
-                                className="mod-btn mod-btn--primary"
-                                onClick={() => setReloadToken((prev) => prev + 1)}
-                            >
-                                {translate("moderation.inbox.retry")}
-                            </button>
-                        </div>
-                    ) : reports.length === 0 ? (
-                        <div className="mod-state-box">
-                            <p className="mod-state-title">
-                                {activeTab === TABS.PENDING
-                                    ? translate("moderation.inbox.emptyPendingTitle")
-                                    : translate("moderation.inbox.emptyHistoryTitle")}
-                            </p>
-                            <p className="mod-state-message">
-                                {activeTab === TABS.PENDING
-                                    ? translate("moderation.inbox.emptyPendingMessage")
-                                    : translate("moderation.inbox.emptyHistoryMessage")}
-                            </p>
-                        </div>
-                    ) : (
-                        <div className="mod-inbox-list">
-                            {reports.map((report) => {
-                                const isSelected = report.id === effectiveSelectedId;
-                                const shortId = formatShortReportId(report.id);
-                                const isAutoModerated = isAutoModeratedReport(report);
-                                return (
-                                    <button
-                                        key={report.id}
-                                        type="button"
-                                        aria-pressed={isSelected}
-                                        className={`mod-report-item${isSelected ? " mod-report-item--selected" : ""}`}
-                                        onClick={() => handleSelectReport(report)}
-                                    >
-                                        <div className="mod-report-item-top">
-                                            <span className="mod-report-item-id">
-                                                {`${shortId} · ${getContentTypeLabel(report.contentType)}`}
-                                            </span>
-                                            <div className="mod-report-item-pills">
-                                                {isAutoModerated && (
-                                                    <span className="mod-auto-badge">
-                                                        {translate("moderation.autoDetectedBadge")}
-                                                    </span>
-                                                )}
-                                                <span className={getStatusPillClass(report.status)}>
-                                                    {getStatusLabel(report.status)}
-                                                </span>
-                                            </div>
-                                        </div>
-                                        <p className="mod-report-item-reason">
-                                            {translate("moderation.inbox.reasonLabel", {
-                                                reason: getReasonLabel(report.reason),
-                                            })}
-                                        </p>
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    )}
+                    <h2 className="mod-card-title">
+                        {getInboxTitle(activeTab, reports.length, translate)}
+                    </h2>
+                    {renderInboxBody()}
                 </div>
 
                 <div className="mod-card mod-card--detail">
@@ -499,19 +704,15 @@ export default function ModerationPanel({ language }) {
                             </div>
 
                             <p className="mod-detail-meta">
-                                {activeTab === TABS.PENDING
-                                    ? translate("moderation.detail.statusFlow", {
-                                        status: getStatusLabel(selectedReport.status),
-                                    })
-                                    : translate("moderation.detail.statusCurrent", {
-                                        status: getStatusLabel(selectedReport.status),
-                                    })}
+                                {translate(getStatusMetaKey(activeTab), {
+                                    status: getStatusLabel(selectedReport.status, translate),
+                                })}
                             </p>
 
                             <div className="mod-detail-info-row">
                                 <span>
                                     {translate("moderation.detail.reasonLabel", {
-                                        reason: getReasonLabel(selectedReport.reason),
+                                        reason: getReasonLabel(selectedReport.reason, translate),
                                     })}
                                 </span>
                                 {selectedReport.reporterName && (
@@ -524,7 +725,7 @@ export default function ModerationPanel({ language }) {
                                 {selectedReport.createdAt && (
                                     <span>
                                         {translate("moderation.detail.reportedAt", {
-                                            date: formatDate(selectedReport.createdAt, language),
+                                            date: reportedAtLabel,
                                         })}
                                     </span>
                                 )}
@@ -546,13 +747,16 @@ export default function ModerationPanel({ language }) {
                                 <div className="mod-preview-box">
                                     <div className="mod-preview-header">
                                         <span className="mod-preview-type">
-                                            {getContentTypeLabel(selectedReport.contentType)}
+                                            {selectedContentTypeLabel}
                                         </span>
                                         <span
                                             className={`mod-preview-status${isContentRemoved ? " mod-preview-status--removed" : ""}`}
                                         >
                                             {translate("moderation.detail.contentStatusLabel", {
-                                                status: getContentStatusLabel(selectedReport.contentStatus),
+                                                status: getContentStatusLabel(
+                                                    selectedReport.contentStatus,
+                                                    translate
+                                                ),
                                             })}
                                         </span>
                                     </div>
@@ -669,6 +873,7 @@ export default function ModerationPanel({ language }) {
                     )}
                 </div>
             </div>
+            )}
         </section>
     );
 }
