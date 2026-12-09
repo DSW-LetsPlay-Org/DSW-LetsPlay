@@ -183,6 +183,18 @@ function createVideogamesRouter(repository, authRepository, reportRepository) {
         res.status(201).json({ post });
     });
 
+    const rejectCatalogMutation = (_req, res) => {
+        res.status(403).json({
+            error: "Official videogame catalog cannot be modified by users",
+            code: "CATALOG_READ_ONLY"
+        });
+    };
+
+    router.post("/", rejectCatalogMutation);
+    router.put("/:id", rejectCatalogMutation);
+    router.patch("/:id", rejectCatalogMutation);
+    router.delete("/:id", rejectCatalogMutation);
+
     return router;
 }
 

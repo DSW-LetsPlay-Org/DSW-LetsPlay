@@ -3,6 +3,62 @@ const { hashSessionToken } = require("./sessionToken");
 const { canModerate } = require("./moderationPolicy");
 
 const SAFE_HTTP_METHODS = ["GET", "HEAD", "OPTIONS"];
+const DEFAULT_MAX_WRITE_REQUESTS_PER_MINUTE = 120;
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+
+/**
+ * Sets defensive HTTP security headers on all responses (RNF-SEG-005).
+ *
+ * @param {import("express").Request} _req - Express request.
+ * @param {import("express").Response} res - Express response.
+ * @param {import("express").NextFunction} next - Next middleware.
+ */
+function applySecurityHeaders(_req, res, next) {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    next();
+}
+
+/**
+ * Creates a sliding-window rate limiter for state-changing API requests
+ * to prevent automated flooding and illicit platform abuse (RNF-SEG-005).
+ *
+ * @param {{ maxWriteRequestsPerMinute?: number, windowMs?: number }} [options] - Rate limit options.
+ * @returns {import("express").RequestHandler} Express middleware.
+ */
+function createApiAbuseGuard({
+    maxWriteRequestsPerMinute = DEFAULT_MAX_WRITE_REQUESTS_PER_MINUTE,
+    windowMs = RATE_LIMIT_WINDOW_MS
+} = {}) {
+    const timestampsByClient = new Map();
+
+    return function apiAbuseGuard(req, res, next) {
+        if (SAFE_HTTP_METHODS.includes(req.method)) {
+            next();
+            return;
+        }
+
+        const key = req.currentUser?.id_user || req.ip || "anonymous";
+        const now = Date.now();
+        const cutoff = now - windowMs;
+        const recent = (timestampsByClient.get(key) || []).filter((ts) => ts > cutoff);
+
+        if (recent.length >= maxWriteRequestsPerMinute) {
+            timestampsByClient.set(key, recent);
+            res.status(429).json({
+                error: "Too many requests. Please slow down.",
+                code: "RATE_LIMIT_EXCEEDED"
+            });
+            return;
+        }
+
+        recent.push(now);
+        timestampsByClient.set(key, recent);
+        next();
+    };
+}
 
 /**
  * Creates middleware that resolves the account of the session cookie into
@@ -20,6 +76,13 @@ function createRequireSession(authRepository) {
                 : await authRepository.findActiveSessionUser(hashSessionToken(token));
             if (user === null) {
                 res.status(401).json({ error: "Authentication required" });
+                return;
+            }
+            if (user.account_status && user.account_status !== "ACTIVE") {
+                res.status(403).json({
+                    error: "Account is not active",
+                    code: "ACCOUNT_INACTIVE"
+                });
                 return;
             }
             req.currentUser = user;
@@ -104,5 +167,7 @@ module.exports = {
     parseAllowedOrigins,
     createRequireSession,
     createRequireModerator,
-    createOriginGuard
+    createOriginGuard,
+    applySecurityHeaders,
+    createApiAbuseGuard
 };

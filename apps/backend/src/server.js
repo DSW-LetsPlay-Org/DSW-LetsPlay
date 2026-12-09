@@ -15,7 +15,9 @@ const { createSearchRepository } = require("./repositories/searchRepository");
 const { createUserReviewsRepository } = require("./repositories/userReviewsRepository");
 const { createRecommendationsRepository } = require("./repositories/recommendationsRepository");
 const { createCommunitiesRepository } = require("./repositories/communitiesRepository");
+const { createNotificationsRepository } = require("./repositories/notificationsRepository");
 const { createMessageHub } = require("./realtime/messageHub");
+const { createErrorLogger } = require("./logging/errorLogger");
 const { createApp, resolveAllowedOrigins } = require("./app");
 
 /**
@@ -42,6 +44,8 @@ function startServer() {
     const userReviewsRepository = createUserReviewsRepository(prisma);
     const recommendationsRepository = createRecommendationsRepository(prisma);
     const communitiesRepository = createCommunitiesRepository(prisma);
+    const notificationsRepository = createNotificationsRepository(prisma);
+    const errorLogger = createErrorLogger({ logDir: process.env.LOG_DIR });
     const messageHub = createMessageHub({
         authRepository,
         allowedOrigin: resolveAllowedOrigins()
@@ -63,7 +67,16 @@ function startServer() {
         userReviewsRepository,
         recommendationsRepository,
         communitiesRepository,
+        notificationsRepository,
+        errorLogger,
         messageHub
+    });
+
+    process.on("unhandledRejection", (reason) => {
+        errorLogger.logProcessFatal("unhandledRejection", reason);
+    });
+    process.on("uncaughtException", (error) => {
+        errorLogger.logProcessFatal("uncaughtException", error);
     });
 
     const server = app.listen(port, () => {

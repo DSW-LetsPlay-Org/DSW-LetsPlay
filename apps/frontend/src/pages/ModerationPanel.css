@@ -455,3 +455,38 @@
         grid-template-columns: 1fr;
     }
 }
+
+.mod-summary-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.mod-summary-pill {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--lp-primary-tint);
+    border: 1px solid var(--lp-border);
+    color: var(--lp-text-primary);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.mod-card-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.mod-type-filter {
+    padding: 6px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--lp-border);
+    background: var(--lp-surface);
+    color: var(--lp-text-primary);
+    font-size: 0.82rem;
+    font-family: inherit;
+}

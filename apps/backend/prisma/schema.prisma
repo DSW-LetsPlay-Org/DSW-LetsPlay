@@ -42,6 +42,7 @@ model Comment {
   created_at DateTime @default(now()) @db.Timestamptz(6)
   Post       Post     @relation(fields: [id_post], references: [id_post], onDelete: Cascade, onUpdate: NoAction)
   User       User     @relation(fields: [id_user], references: [id_user], onDelete: NoAction, onUpdate: NoAction)
+  SocialNotifications SocialNotifications[]
 }
 
 /// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
@@ -263,6 +264,7 @@ model Post {
   Videogames          Videogames?          @relation(fields: [id_videogame], references: [id_videogame], onDelete: NoAction, onUpdate: NoAction)
   PostImages          PostImages[]
   Reaction            Reaction[]
+  SocialNotifications SocialNotifications[]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -372,6 +374,8 @@ model User {
   ReportAppeals_ReportAppeals_id_reviewed_byToUser           ReportAppeals[]         @relation("ReportAppeals_id_reviewed_byToUser")
   ReportAppeals_ReportAppeals_id_userToUser                  ReportAppeals[]         @relation("ReportAppeals_id_userToUser")
   UserNotifications                                          UserNotifications[]
+  SocialNotifications_SocialNotifications_id_userToUser      SocialNotifications[]   @relation("SocialNotifications_id_userToUser")
+  SocialNotifications_SocialNotifications_id_actorToUser     SocialNotifications[]   @relation("SocialNotifications_id_actorToUser")
   UserReview_UserReview_id_reviewed_userToUser               UserReview[]            @relation("UserReview_id_reviewed_userToUser")
   UserReview_UserReview_id_reviewerToUser                    UserReview[]            @relation("UserReview_id_reviewerToUser")
   UserVideogames                                             UserVideogames[]
@@ -391,6 +395,24 @@ model UserNotifications {
   User            User                   @relation(fields: [id_user], references: [id_user], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([id_user, created_at], map: "idx_user_notifications_user_created_at")
+}
+
+model SocialNotifications {
+  id_notification                    String                   @id @db.Uuid
+  id_user                            String                   @db.Uuid
+  id_actor                           String                   @db.Uuid
+  type                               social_notification_type
+  id_post                            String?                  @db.Uuid
+  id_comment                         String?                  @db.Uuid
+  created_at                         DateTime                 @default(now()) @db.Timestamptz(6)
+  read_at                            DateTime?                @db.Timestamptz(6)
+  User_SocialNotifications_id_userToUser  User                @relation("SocialNotifications_id_userToUser", fields: [id_user], references: [id_user], onDelete: Cascade, onUpdate: NoAction)
+  User_SocialNotifications_id_actorToUser User                @relation("SocialNotifications_id_actorToUser", fields: [id_actor], references: [id_user], onDelete: Cascade, onUpdate: NoAction)
+  Post                               Post?                    @relation(fields: [id_post], references: [id_post], onDelete: Cascade, onUpdate: NoAction)
+  Comment                            Comment?                 @relation(fields: [id_comment], references: [id_comment], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([id_user, created_at], map: "idx_social_notifications_user_created_at")
+  @@index([id_user, read_at], map: "idx_social_notifications_user_unread")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -553,6 +575,13 @@ enum request_status {
 
 enum user_notification_type {
   REMOVAL_SCHEDULED
+}
+
+enum social_notification_type {
+  NEW_FOLLOWER
+  NEW_COMMENT
+  NEW_REACTION
+  MENTION
 }
 
 enum videogame_status {
