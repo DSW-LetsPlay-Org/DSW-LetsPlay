@@ -353,10 +353,43 @@ function createPostRepository(prisma) {
     };
 }
 
+/**
+ * Annotates mapped posts with viewer_has_reacted when a viewer session is present.
+ *
+ * @param {import("@prisma/client").PrismaClient} prisma - Prisma client instance.
+ * @param {Array<object>} posts - Mapped posts.
+ * @param {string|null|undefined} viewerId - Signed-in viewer UUID.
+ * @returns {Promise<Array<object>>} Posts annotated with viewer_has_reacted.
+ */
+async function attachViewerReactions(prisma, posts, viewerId) {
+    if (!viewerId || !Array.isArray(posts) || posts.length === 0 || !prisma?.reaction?.findMany) {
+        return posts;
+    }
+
+    const postIds = posts.map((post) => post.id_post).filter(Boolean);
+    if (postIds.length === 0) {
+        return posts;
+    }
+
+    const rows = await prisma.reaction.findMany({
+        where: {
+            id_user: viewerId,
+            id_post: { in: postIds }
+        },
+        select: { id_post: true }
+    });
+    const reactedSet = new Set(rows.map((row) => row.id_post));
+    return posts.map((post) => ({
+        ...post,
+        viewer_has_reacted: reactedSet.has(post.id_post)
+    }));
+}
+
 module.exports = {
     MAX_POST_IMAGES,
     POST_EDIT_WINDOW_MINUTES,
     POST_SELECT,
+    attachViewerReactions,
     createPostRepository,
     isOwnedImageUrl,
     isWithinPostEditWindow,

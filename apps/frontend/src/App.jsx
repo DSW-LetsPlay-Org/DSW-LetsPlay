@@ -13,12 +13,18 @@ import ModerationPanel from "./pages/ModerationPanel.jsx";
 import SearchResults from "./pages/SearchResults.jsx";
 import Settings from "./pages/Settings.jsx";
 import CreatePostModal from "./components/CreatePostModal/CreatePostModal.jsx";
+import NotificationsPopover from "./components/NotificationsPopover/NotificationsPopover.jsx";
 import Omnibox from "./components/Omnibox/Omnibox.jsx";
 import UserAvatar from "./components/UserAvatar/UserAvatar.jsx";
 import LoginForm from "./components/LoginForm.jsx";
 import RegisterForm from "./components/RegisterForm.jsx";
 import RecoveryForm from "./components/RecoveryForm.jsx";
 import { fetchCurrentUser, logout } from "./services/authService.js";
+import {
+    fetchNotifications,
+    markAllNotificationsRead,
+    markNotificationRead,
+} from "./services/notificationsService.js";
 import { MIN_SEARCH_LENGTH } from "./services/searchService.js";
 import { EMPTY_SEARCH_FILTERS, hasActiveFilters } from "./data/searchFilters.js";
 import { useVideogameFilterOptions } from "./hooks/useVideogameFilterOptions.js";
@@ -234,6 +240,12 @@ function App() {
     const [isAdminRoute, setIsAdminRoute] = useState(() =>
         isAdminPathname(window.location.pathname)
     );
+    const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+    const [notifications, setNotifications] = useState([]);
+    const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
+    const [isLoadingNotifications, setIsLoadingNotifications] = useState(false);
+    const [hasNotificationsError, setHasNotificationsError] = useState(false);
+    const notifWrapperRef = useRef(null);
     const [initialViewState] = useState(() => normalizeViewState(loadViewState()));
     const [activeView, setActiveView] = useState(initialViewState.activeView);
     const [selectedUserId, setSelectedUserId] = useState(initialViewState.selectedUserId);
@@ -601,30 +613,141 @@ function App() {
         );
     }
 
+    const currentUserId = currentUser?.id ?? null;
+
+    const loadNotifications = useCallback(async () => {
+        if (!currentUserId) {
+            return;
+        }
+        setIsLoadingNotifications(true);
+        setHasNotificationsError(false);
+        try {
+            const data = await fetchNotifications({ limit: 30 });
+            setNotifications(Array.isArray(data.notifications) ? data.notifications : []);
+            setUnreadNotificationsCount(Number(data.unreadCount) || 0);
+        } catch {
+            setHasNotificationsError(true);
+        } finally {
+            setIsLoadingNotifications(false);
+        }
+    }, [currentUserId]);
+
+    useEffect(() => {
+        if (!currentUserId) {
+            return undefined;
+        }
+        let isActive = true;
+        const controller = new AbortController();
+        fetchNotifications({ limit: 30, signal: controller.signal })
+            .then((data) => {
+                if (!isActive) {
+                    return;
+                }
+                setNotifications(Array.isArray(data.notifications) ? data.notifications : []);
+                setUnreadNotificationsCount(Number(data.unreadCount) || 0);
+            })
+            .catch(() => {});
+        return () => {
+            isActive = false;
+            controller.abort();
+        };
+    }, [currentUserId]);
+
+    useEffect(() => {
+        if (!isNotificationsOpen) {
+            return undefined;
+        }
+        function handleOutsideClick(event) {
+            if (notifWrapperRef.current && !notifWrapperRef.current.contains(event.target)) {
+                setIsNotificationsOpen(false);
+            }
+        }
+        function handleEscape(event) {
+            if (event.key === "Escape") {
+                setIsNotificationsOpen(false);
+            }
+        }
+        document.addEventListener("mousedown", handleOutsideClick);
+        window.addEventListener("keydown", handleEscape);
+        return () => {
+            document.removeEventListener("mousedown", handleOutsideClick);
+            window.removeEventListener("keydown", handleEscape);
+        };
+    }, [isNotificationsOpen]);
+
+    async function handleMarkNotificationRead(notificationId) {
+        try {
+            const { notification } = await markNotificationRead(notificationId);
+            setNotifications((prev) =>
+                prev.map((item) => (item.id_notification === notificationId ? notification : item))
+            );
+            setUnreadNotificationsCount((prev) => Math.max(0, prev - 1));
+        } catch {
+            // Keep current state on transient failure.
+        }
+    }
+
+    async function handleMarkAllNotificationsRead() {
+        try {
+            await markAllNotificationsRead();
+            const now = new Date().toISOString();
+            setNotifications((prev) => prev.map((item) => ({ ...item, read_at: item.read_at ?? now })));
+            setUnreadNotificationsCount(0);
+        } catch {
+            // Keep current state on transient failure.
+        }
+    }
+
     function renderNotificationsButton() {
         return (
-            <button
-                type="button"
-                className="app-notif-button"
-                disabled
-                aria-label={translate("header.notifications")}
-                title={translate("common.comingSoon")}
-            >
-                <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
+            <div className="app-notif-wrapper" ref={notifWrapperRef}>
+                <button
+                    type="button"
+                    className="app-notif-button"
+                    aria-label={translate("header.notifications")}
+                    aria-expanded={isNotificationsOpen}
+                    onClick={() => {
+                        const nextOpen = !isNotificationsOpen;
+                        setIsNotificationsOpen(nextOpen);
+                        if (nextOpen) {
+                            loadNotifications();
+                        }
+                    }}
                 >
-                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-                </svg>
-            </button>
+                    <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                    </svg>
+                    {unreadNotificationsCount > 0 && (
+                        <span className="app-notif-badge">
+                            {unreadNotificationsCount > 99 ? "99+" : unreadNotificationsCount}
+                        </span>
+                    )}
+                </button>
+                <NotificationsPopover
+                    isOpen={isNotificationsOpen}
+                    language={language}
+                    notifications={notifications}
+                    unreadCount={unreadNotificationsCount}
+                    isLoading={isLoadingNotifications}
+                    hasError={hasNotificationsError}
+                    onRetry={loadNotifications}
+                    onMarkRead={handleMarkNotificationRead}
+                    onMarkAllRead={handleMarkAllNotificationsRead}
+                    onOpenUserProfile={handleOpenUserProfile}
+                    onClose={() => setIsNotificationsOpen(false)}
+                />
+            </div>
         );
     }
 

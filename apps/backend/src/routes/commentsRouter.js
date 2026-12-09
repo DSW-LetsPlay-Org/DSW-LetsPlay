@@ -23,7 +23,12 @@ const MAX_COMMENT_LENGTH = 500;
  * @param {{ createReport?: Function }} [reportRepository] - Optional report repository.
  * @returns {import("express").Router} Configured Express router.
  */
-function createCommentsRouter(commentRepository, authRepository, reportRepository) {
+function createCommentsRouter(
+    commentRepository,
+    authRepository,
+    reportRepository,
+    notificationsRepository = null
+) {
     const router = express.Router();
     const autoReport = createAutoReportHelper(reportRepository);
     const spamGuard = createSpamFloodGuard();
@@ -108,6 +113,31 @@ function createCommentsRouter(commentRepository, authRepository, reportRepositor
                     analysis,
                     contextLabel: "Post comment"
                 });
+            }
+
+            if (notificationsRepository && req.currentUser?.id_user) {
+                try {
+                    const actorId = req.currentUser.id_user;
+                    const postOwnerId = await notificationsRepository.findPostOwnerId?.(postId);
+                    if (postOwnerId) {
+                        await notificationsRepository.createNotification({
+                            recipientId: postOwnerId,
+                            actorId,
+                            type: "NEW_COMMENT",
+                            postId,
+                            commentId: comment.id_comment
+                        });
+                    }
+                    await notificationsRepository.notifyMentions({
+                        actorId,
+                        text: trimmedContent,
+                        postId,
+                        commentId: comment.id_comment,
+                        excludeUserIds: postOwnerId ? [postOwnerId] : []
+                    });
+                } catch (notifError) {
+                    console.error("Failed to create comment notification:", notifError);
+                }
             }
 
             res.status(201).json({ comment });

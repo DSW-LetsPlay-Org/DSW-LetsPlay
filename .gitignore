@@ -5,6 +5,8 @@ dist/
 opencode.json
 node_modules/
 apps/backend/uploads/
+apps/backend/logs/
+database/backups/
 apps/uploads/
 .routing/
 .tickets/

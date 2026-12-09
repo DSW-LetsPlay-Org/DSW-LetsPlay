@@ -2501,3 +2501,78 @@ describe("applyReviewCensorship", () => {
         assert.deepEqual(result, []);
     });
 });
+
+describe("moderation actions management (summary, contentType filter, restore)", () => {
+    it("GET /api/reports/summary returns moderation workload counts for moderator", async () => {
+        const mockRepo = createMockReportRepository();
+        mockRepo.getModerationSummary = async () => ({
+            pending: 4,
+            inReview: 2,
+            attended: 5,
+            closed: 3,
+            scheduledRemovals: 1,
+            pendingAppeals: 2
+        });
+
+        await withServer(mockRepo, async (baseUrl) => {
+            const res = await fetch(`${baseUrl}/api/reports/summary`);
+            assert.equal(res.status, 200);
+            const body = await res.json();
+            assert.deepEqual(body.summary, {
+                pending: 4,
+                inReview: 2,
+                attended: 5,
+                closed: 3,
+                scheduledRemovals: 1,
+                pendingAppeals: 2
+            });
+        });
+    });
+
+    it("GET /api/reports validates and forwards optional contentType filter", async () => {
+        let capturedFilter = null;
+        const mockRepo = createMockReportRepository();
+        mockRepo.findReports = async (filters) => {
+            capturedFilter = filters;
+            return [];
+        };
+
+        await withServer(mockRepo, async (baseUrl) => {
+            const badRes = await fetch(`${baseUrl}/api/reports?contentType=INVALID`);
+            assert.equal(badRes.status, 400);
+
+            const okRes = await fetch(`${baseUrl}/api/reports?status=PENDING&contentType=POST`);
+            assert.equal(okRes.status, 200);
+            assert.deepEqual(capturedFilter, { status: "PENDING", contentType: "POST" });
+        });
+    });
+
+    it("POST /api/reports/:id/restore-content restores content and closes report", async () => {
+        const mockRepo = createMockReportRepository();
+        mockRepo.restoreReportedContentAndClose = async ({ reportId, reviewComment }) => ({
+            id_report: reportId,
+            status: "CLOSED",
+            removal_scheduled_at: null,
+            review_comment: reviewComment
+        });
+
+        await withServer(mockRepo, async (baseUrl) => {
+            const badIdRes = await fetch(`${baseUrl}/api/reports/not-a-uuid/restore-content`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({})
+            });
+            assert.equal(badIdRes.status, 400);
+
+            const okRes = await fetch(`${baseUrl}/api/reports/${SAMPLE_REPORT_ID}/restore-content`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ reviewComment: "False positive, restored" })
+            });
+            assert.equal(okRes.status, 200);
+            const body = await okRes.json();
+            assert.equal(body.contentRestored, true);
+            assert.equal(body.report.status, "CLOSED");
+        });
+    });
+});
