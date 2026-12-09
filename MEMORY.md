@@ -3,6 +3,8 @@
 Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `apps/frontend/MEMORY.md`, `apps/backend/MEMORY.md`, `database/MEMORY.md`.
 
 ## Estado actual
+- Pruebas automatizadas de chat y mensajes (2026-12-09, rama `feat/backend-tests`): un assert por test en `messagesRouter.test.js` y `messageHub.test.js`; cubren HTTP, repositorio y WebSocket. 37/37 focalizadas y suite backend 531/531. Notificaciones de no leídos siguen siendo estado local del cliente.
+- Pruebas de perfiles, seguimiento y privacidad (2026-12-09, rama `feat/backend-tests`): se amplió cobertura automatizada de límites, entradas inválidas, duplicados, efectos y excepciones; suite backend 520/520 y sección de resultados en `docs/1.5.1.Pruebas.md`.
 - Shell responsivo (2026-12-09, rama `feat/responsive-ui`): a 1150px o menos, header compacto con omnibox y drawer lateral; acciones del header quedan dentro del drawer. Validado con DevTools a 375, 393, 412, 1024, 1150, 1151, 1440 y 2000px; sin overflow horizontal en móvil.
 - User reviews (`2026-12-09`, rama `feat/sus-cases-admin`): migración aplicada a la DB de desarrollo, `schema.prisma` introspectado para incluir reseñas y apelaciones, Prisma Client regenerado; backend 487/487.
 - Publicaciones en revisión censuradas (2026-12-09, sin commit): una publicación con reporte sin resolver, apelación pendiente o eliminación programada devuelve `content: null`, sin imágenes, y `is_under_review: true`. Lo aplica `applyReviewCensorship` (en `reportRepository.js`) en feed, perfil, búsqueda, comunidades y juegos. El cliente muestra "En revisión por faltas a las políticas de la red" (`components/PostReviewNotice`). RF-139. Suite backend 477/477; `lint` y `build` limpios; i18n 826.

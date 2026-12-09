@@ -14,6 +14,9 @@ function createMockProfileRepository(overrides = {}) {
     return {
         calls,
         async findProfileByUserId(userId) {
+            if (overrides.readError) {
+                throw new Error("Profile read failed");
+            }
             if (overrides.missingUser) {
                 return null;
             }
@@ -30,6 +33,9 @@ function createMockProfileRepository(overrides = {}) {
         },
         async updateProfile(userId, data) {
             calls.update.push({ userId, data });
+            if (overrides.updateError) {
+                throw new Error("Profile update failed");
+            }
             if (overrides.invalidVideogames) {
                 return { error: "INVALID_VIDEOGAMES" };
             }
@@ -192,6 +198,119 @@ describe("profileRouter", () => {
             assert.deepEqual(repo.calls.update[0].data.selectedVideogames, [GAME_1, GAME_2]);
         });
     });
+
+    it("should accept profile fields and game selections at their maximum limits", async () => {
+        const repo = createMockProfileRepository();
+        const selectedVideogames = [
+            GAME_1,
+            GAME_2,
+            "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+            "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+        ];
+        await withProfileServer(repo, async (baseUrl) => {
+            const response = await request(baseUrl, "/api/me/profile", {
+                method: "PUT",
+                body: JSON.stringify({
+                    visibleName: "N".repeat(100),
+                    bio: "B".repeat(500),
+                    avatarUrl: `https://${"a".repeat(492)}`,
+                    selectedVideogames
+                })
+            });
+            assert.equal(response.status, 200);
+            assert.equal(repo.calls.update[0].data.visibleName.length, 100);
+            assert.equal(repo.calls.update[0].data.bio.length, 500);
+            assert.equal(repo.calls.update[0].data.selectedVideogames.length, 5);
+        });
+    });
+
+    it("should reject profile fields just beyond their maximum limits", async () => {
+        const repo = createMockProfileRepository();
+        await withProfileServer(repo, async (baseUrl) => {
+            for (const payload of [
+                { visibleName: "N".repeat(101), selectedVideogames: [GAME_1] },
+                { visibleName: "Leo", bio: "B".repeat(501), selectedVideogames: [GAME_1] },
+                {
+                    visibleName: "Leo",
+                    avatarUrl: `https://${"a".repeat(493)}`,
+                    selectedVideogames: [GAME_1]
+                },
+                {
+                    visibleName: "Leo",
+                    selectedVideogames: [
+                        GAME_1,
+                        GAME_2,
+                        "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                        "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+                        "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+                        "ffffffff-ffff-4fff-8fff-ffffffffffff"
+                    ]
+                }
+            ]) {
+                const response = await request(baseUrl, "/api/me/profile", {
+                    method: "PUT",
+                    body: JSON.stringify(payload)
+                });
+                assert.equal(response.status, 400);
+            }
+            assert.equal(repo.calls.update.length, 0);
+        });
+    });
+
+    it("should reject malformed profile payloads without updating the repository", async () => {
+        const repo = createMockProfileRepository();
+        await withProfileServer(repo, async (baseUrl) => {
+            for (const payload of [
+                [],
+                { visibleName: "Leo", bio: 42, selectedVideogames: [GAME_1] },
+                { visibleName: "Leo", avatarUrl: 42, selectedVideogames: [GAME_1] },
+                { visibleName: "Leo", selectedVideogames: GAME_1 },
+                { visibleName: "Leo", selectedVideogames: ["not-a-uuid"] }
+            ]) {
+                const response = await request(baseUrl, "/api/me/profile", {
+                    method: "PUT",
+                    body: JSON.stringify(payload)
+                });
+                assert.equal(response.status, 400);
+            }
+            assert.equal(repo.calls.update.length, 0);
+        });
+    });
+
+    it("should return 404 when the profile account does not exist", async () => {
+        const repository = createMockProfileRepository({ missingUser: true });
+        await withProfileServer(repository, async (baseUrl) => {
+            const response = await request(baseUrl, "/api/me/profile");
+            assert.equal(response.status, 404);
+            assert.deepEqual(await response.json(), { error: "Account not found" });
+        });
+    });
+
+    it("should return a safe server error when the profile repository throws", async () => {
+        const repository = createMockProfileRepository({ readError: true });
+        await withProfileServer(repository, async (baseUrl) => {
+            const response = await request(baseUrl, "/api/me/profile");
+            assert.equal(response.status, 500);
+            assert.deepEqual(await response.json(), { error: "Internal server error" });
+        });
+    });
+
+    it("should return a safe server error when updating the profile throws", async () => {
+        const repository = createMockProfileRepository({ updateError: true });
+        await withProfileServer(repository, async (baseUrl) => {
+            const response = await request(baseUrl, "/api/me/profile", {
+                method: "PUT",
+                body: JSON.stringify({
+                    visibleName: "Leo",
+                    bio: "",
+                    selectedVideogames: [GAME_1]
+                })
+            });
+            assert.equal(response.status, 500);
+            assert.deepEqual(await response.json(), { error: "Internal server error" });
+        });
+    });
 });
 
 describe("profileRepository", () => {
@@ -276,5 +395,64 @@ describe("profileRepository", () => {
         assert.equal(ops[0][0], "user.update");
         assert.equal(ops[1][0], "userVideogames.deleteMany");
         assert.equal(ops[2][0], "userVideogames.createMany");
+    });
+
+    it("should not mutate profile data when selected videogames are inactive", async () => {
+        const writes = [];
+        const repo = createProfileRepository({
+            async $transaction(work) {
+                return work({
+                    user: {
+                        async findUnique() {
+                            return { id_user: VIEWER_ID };
+                        },
+                        async update(args) {
+                            writes.push(["user.update", args]);
+                        }
+                    },
+                    videogames: {
+                        async findMany() {
+                            return [];
+                        }
+                    },
+                    userVideogames: {
+                        async deleteMany(args) {
+                            writes.push(["userVideogames.deleteMany", args]);
+                        },
+                        async createMany(args) {
+                            writes.push(["userVideogames.createMany", args]);
+                        }
+                    }
+                });
+            }
+        });
+
+        const result = await repo.updateProfile(VIEWER_ID, {
+            visibleName: "Leo",
+            bio: "",
+            avatarUrl: "",
+            selectedVideogames: [GAME_1]
+        });
+
+        assert.deepEqual(result, { error: "INVALID_VIDEOGAMES" });
+        assert.equal(writes.length, 0);
+    });
+
+    it("should propagate repository exceptions from the profile update transaction", async () => {
+        const repo = createProfileRepository({
+            async $transaction() {
+                throw new Error("Database unavailable");
+            }
+        });
+
+        await assert.rejects(
+            repo.updateProfile(VIEWER_ID, {
+                visibleName: "Leo",
+                bio: "",
+                avatarUrl: "",
+                selectedVideogames: [GAME_1]
+            }),
+            /Database unavailable/
+        );
     });
 });

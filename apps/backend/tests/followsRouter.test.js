@@ -242,6 +242,24 @@ describe("followsRouter", () => {
         });
     });
 
+    it("should reject invalid and unsafe pagination values", async () => {
+        await withFollowsServer(createMockFollowsRepository(), async (baseUrl) => {
+            for (const query of [
+                "limit=0",
+                "offset=-1",
+                "offset=1.5",
+                "offset=9007199254740992"
+            ]) {
+                const response = await request(
+                    baseUrl,
+                    `/api/users/${OTHER_ID}/followers?${query}`
+                );
+                assert.equal(response.status, 400);
+                assert.deepEqual(await response.json(), { error: "Invalid pagination" });
+            }
+        });
+    });
+
     it("should return 200 with a bounded list and pagination values", async () => {
         await withFollowsServer(createMockFollowsRepository(), async (baseUrl) => {
             const path = `/api/users/${OTHER_ID}/followers?limit=500&offset=5`;
@@ -258,6 +276,25 @@ describe("followsRouter", () => {
         await withFollowsServer(createMockFollowsRepository({ hidden: true }), async (baseUrl) => {
             const response = await request(baseUrl, `/api/users/${OTHER_ID}/following`);
             assert.equal(response.status, 404);
+        });
+    });
+
+    it("should reject a batch containing more than the maximum number of ids", async () => {
+        await withFollowsServer(createMockFollowsRepository(), async (baseUrl) => {
+            const ids = Array(51).fill(OTHER_ID).join(",");
+            const response = await request(baseUrl, `/api/users/follow-states?ids=${ids}`);
+            assert.equal(response.status, 400);
+            assert.deepEqual(await response.json(), { error: "Invalid user ids" });
+        });
+    });
+
+    it("should return the default page size when pagination is omitted", async () => {
+        await withFollowsServer(createMockFollowsRepository(), async (baseUrl) => {
+            const response = await request(baseUrl, `/api/users/${OTHER_ID}/followers`);
+            const body = await response.json();
+            assert.equal(response.status, 200);
+            assert.equal(body.limit, 20);
+            assert.equal(body.offset, 0);
         });
     });
 });
