@@ -113,11 +113,15 @@ function CommunityFormContent({ language, initialCommunity = null, onClose, onSa
                 : await createCommunity(payload);
             onSaved(data.community);
         } catch (error) {
-            if (error?.errorKey === "inappropriateContent") {
-                setErrorMessage(translate("moderation.inappropriateContentError"));
-            } else {
-                setErrorMessage(translate("communities.form.errors.submit"));
-            }
+            const errorKeyMap = {
+                inappropriateContent: "moderation.inappropriateContentError",
+                communityNameRequired: "communities.form.errors.nameRequired",
+                communityDescriptionRequired: "communities.form.errors.descriptionRequired",
+                communityGamesRange: "communities.form.errors.gamesRange",
+                communityInvalidGames: "communities.form.errors.gamesRange",
+            };
+            const mappedKey = errorKeyMap[error?.errorKey] || "communities.form.errors.submit";
+            setErrorMessage(translate(mappedKey));
             setIsSaving(false);
         }
     };
