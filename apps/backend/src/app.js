@@ -22,7 +22,9 @@ const { createNotificationsRouter } = require("./routes/notificationsRouter");
 const {
     createRequireModerator,
     createOriginGuard,
-    parseAllowedOrigins
+    parseAllowedOrigins,
+    applySecurityHeaders,
+    createApiAbuseGuard
 } = require("./auth/authMiddleware");
 const { normalizeSameSite } = require("./auth/sessionCookie");
 
@@ -140,7 +142,8 @@ function resolveRepositories(dependencies) {
             notificationsRepository: dependencies.notificationsRepository,
             messageHub: dependencies.messageHub,
             requireModerator: dependencies.requireModerator,
-            uploadDir: dependencies.uploadDir
+            uploadDir: dependencies.uploadDir,
+            maxWriteRequestsPerMinute: dependencies.maxWriteRequestsPerMinute
         };
     }
 
@@ -195,7 +198,8 @@ function createApp(dependencies) {
         notificationsRepository,
         messageHub,
         requireModerator,
-        uploadDir
+        uploadDir,
+        maxWriteRequestsPerMinute
     } = resolveRepositories(dependencies);
     const configuredUploadDir = typeof process.env.UPLOAD_DIR === "string"
         ? process.env.UPLOAD_DIR.trim()
@@ -206,9 +210,23 @@ function createApp(dependencies) {
     const allowedOrigins = resolveAllowedOrigins();
     const { secureCookies, cookieSameSite } = resolveCookieOptions();
 
+    app.disable("x-powered-by");
     app.set("trust proxy", 1);
-    app.use(express.json());
+    app.use(applySecurityHeaders);
+    app.use(express.json({ limit: "1mb" }));
     app.use(createCorsMiddleware(allowedOrigins));
+    const configuredWriteLimit = Number.parseInt(
+        String(maxWriteRequestsPerMinute ?? process.env.API_WRITE_RATE_LIMIT ?? ""),
+        10
+    );
+    app.use(
+        "/api",
+        createApiAbuseGuard(
+            Number.isFinite(configuredWriteLimit) && configuredWriteLimit > 0
+                ? { maxWriteRequestsPerMinute: configuredWriteLimit }
+                : undefined
+        )
+    );
 
     app.get("/api/health", (_req, res) => {
         res.status(200).json({ ok: true });
@@ -220,15 +238,17 @@ function createApp(dependencies) {
     );
 
     if (commentRepository) {
-        app.use(
-            "/api/posts",
-            createCommentsRouter(
-                commentRepository,
-                authRepository,
-                reportRepository,
-                notificationsRepository
-            )
+        const commentsRouter = createCommentsRouter(
+            commentRepository,
+            authRepository,
+            reportRepository,
+            notificationsRepository
         );
+        if (authRepository) {
+            app.use("/api/posts", createOriginGuard(allowedOrigins), commentsRouter);
+        } else {
+            app.use("/api/posts", commentsRouter);
+        }
     }
 
     if (authRepository) {
@@ -339,10 +359,20 @@ function createApp(dependencies) {
     }
 
     if (lfgRepository) {
-        app.use("/api/lfg", createLfgRouter(lfgRepository, authRepository, reportRepository));
+        const lfgRouter = createLfgRouter(lfgRepository, authRepository, reportRepository);
+        if (authRepository) {
+            app.use("/api/lfg", createOriginGuard(allowedOrigins), lfgRouter);
+        } else {
+            app.use("/api/lfg", lfgRouter);
+        }
     }
 
-    app.use("/api/uploads", createUploadsRouter({ uploadDir: resolvedUploadDir, authRepository }));
+    const uploadsRouter = createUploadsRouter({ uploadDir: resolvedUploadDir, authRepository });
+    if (authRepository) {
+        app.use("/api/uploads", createOriginGuard(allowedOrigins), uploadsRouter);
+    } else {
+        app.use("/api/uploads", uploadsRouter);
+    }
     app.use("/uploads", express.static(resolvedUploadDir, {
         setHeaders: (res) => {
             res.setHeader("X-Content-Type-Options", "nosniff");
@@ -351,6 +381,13 @@ function createApp(dependencies) {
     }));
 
     app.use((err, _req, res, _next) => {
+        if (err && (err.type === "entity.parse.failed" || (err instanceof SyntaxError && err.status === 400))) {
+            res.status(400).json({
+                error: "Invalid JSON payload",
+                code: "INVALID_JSON"
+            });
+            return;
+        }
         if (err && (err.type === "entity.too.large" || err.status === 413)) {
             res.status(413).json({
                 error: "File exceeds maximum allowed size",
