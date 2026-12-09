@@ -145,9 +145,22 @@
     cursor: pointer;
 }
 
-.feed-post-react-btn:hover:not(:disabled) {
+.feed-post-react-btn:hover:not(:disabled),
+.feed-post-react-btn.is-active,
+.feed-post-react-btn.is-reacted {
     background: var(--lp-primary-tint);
     color: var(--lp-primary);
+    font-weight: 700;
+}
+
+.feed-post-game {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--lp-bg);
+    border: 1px solid var(--lp-border);
+    color: var(--lp-text-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
 }
 
 .feed-post-meta {

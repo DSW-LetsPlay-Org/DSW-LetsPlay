@@ -1,3 +1,4 @@
+const crypto = require("node:crypto");
 const express = require("express");
 const { createRequireSession } = require("../auth/authMiddleware");
 const {
@@ -33,7 +34,13 @@ const POST_UPDATE_FAILURES = {
 function parsePostPayload(body) {
     const { idPost, content, imageUrls, isSpoiler, videogameId, communityId } = body || {};
 
-    if (typeof idPost !== "string" || !UUID_REGEX.test(idPost)) {
+    const rawImages = imageUrls === undefined || imageUrls === null ? [] : imageUrls;
+    let resolvedPostId = idPost;
+    if ((resolvedPostId === undefined || resolvedPostId === null)
+        && (!Array.isArray(rawImages) || rawImages.length === 0)) {
+        resolvedPostId = crypto.randomUUID();
+    }
+    if (typeof resolvedPostId !== "string" || !UUID_REGEX.test(resolvedPostId)) {
         return { error: "Invalid post id" };
     }
 
@@ -46,12 +53,11 @@ function parsePostPayload(body) {
         return { error: "Post content must be 2000 characters or fewer" };
     }
 
-    const rawImages = imageUrls === undefined || imageUrls === null ? [] : imageUrls;
     if (!Array.isArray(rawImages) || rawImages.length > MAX_POST_IMAGES) {
         return { error: "A post can include up to 3 images" };
     }
 
-    if (!rawImages.every((imageUrl) => isOwnedImageUrl(imageUrl, idPost))) {
+    if (!rawImages.every((imageUrl) => isOwnedImageUrl(imageUrl, resolvedPostId))) {
         return { error: "Invalid post image" };
     }
 
@@ -75,7 +81,7 @@ function parsePostPayload(body) {
 
     return {
         value: {
-            idPost,
+            idPost: resolvedPostId,
             content: trimmedContent || null,
             imageUrls: rawImages,
             isSpoiler: Boolean(isSpoiler),

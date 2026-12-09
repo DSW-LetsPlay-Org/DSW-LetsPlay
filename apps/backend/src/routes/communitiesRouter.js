@@ -25,12 +25,18 @@ function parseCommunityPayload(body) {
 
     const trimmedName = typeof name === "string" ? name.trim() : "";
     if (trimmedName.length === 0 || trimmedName.length > MAX_NAME_LENGTH) {
-        return { error: "Community name must be between 1 and 150 characters" };
+        return {
+            error: "Community name must be between 1 and 150 characters",
+            errorKey: "communityNameRequired"
+        };
     }
 
     const trimmedDescription = typeof description === "string" ? description.trim() : "";
     if (trimmedDescription.length === 0 || trimmedDescription.length > MAX_DESCRIPTION_LENGTH) {
-        return { error: "Community description must be between 1 and 2000 characters" };
+        return {
+            error: "Community description must be between 1 and 2000 characters",
+            errorKey: "communityDescriptionRequired"
+        };
     }
 
     if (typeof type !== "string" || !VALID_COMMUNITY_TYPES.has(type)) {
@@ -62,7 +68,10 @@ function parseCommunityPayload(body) {
     }
 
     if (!Array.isArray(videogameIds)) {
-        return { error: "Between 1 and 5 valid videogames are required" };
+        return {
+            error: "Between 1 and 5 valid videogames are required",
+            errorKey: "communityGamesRange"
+        };
     }
     const uniqueGameIds = Array.from(
         new Set(videogameIds.filter((id) => typeof id === "string" && UUID_REGEX.test(id)))
@@ -72,7 +81,10 @@ function parseCommunityPayload(body) {
         || uniqueGameIds.length < MIN_COMMUNITY_VIDEOGAMES
         || uniqueGameIds.length > MAX_COMMUNITY_VIDEOGAMES
     ) {
-        return { error: "Between 1 and 5 valid videogames are required" };
+        return {
+            error: "Between 1 and 5 valid videogames are required",
+            errorKey: "communityGamesRange"
+        };
     }
 
     return {
@@ -210,7 +222,7 @@ function createCommunitiesRouter(authRepository, communitiesRepository) {
         try {
             const parsed = parseCommunityPayload(req.body);
             if (parsed.error) {
-                res.status(400).json({ error: parsed.error });
+                res.status(400).json({ error: parsed.error, errorKey: parsed.errorKey });
                 return;
             }
 
@@ -229,7 +241,10 @@ function createCommunitiesRouter(authRepository, communitiesRepository) {
                 parsed.value
             );
             if ("error" in result && result.error === "INVALID_VIDEOGAMES") {
-                res.status(400).json({ error: "Selected videogames must exist and be active" });
+                res.status(400).json({
+                    error: "Selected videogames must exist and be active",
+                    errorKey: "communityInvalidGames"
+                });
                 return;
             }
             res.status(201).json(result);
@@ -247,7 +262,7 @@ function createCommunitiesRouter(authRepository, communitiesRepository) {
             }
             const parsed = parseCommunityPayload(req.body);
             if (parsed.error) {
-                res.status(400).json({ error: parsed.error });
+                res.status(400).json({ error: parsed.error, errorKey: parsed.errorKey });
                 return;
             }
 

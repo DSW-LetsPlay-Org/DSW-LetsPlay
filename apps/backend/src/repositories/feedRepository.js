@@ -3,7 +3,7 @@ const {
     buildPublicCommunityConditions,
     buildVisibleAccountFilter
 } = require("./visibilityFilters");
-const { POST_SELECT, mapPublicPost } = require("./postRepository");
+const { POST_SELECT, attachViewerReactions, mapPublicPost } = require("./postRepository");
 const { applyReviewCensorship } = require("./reportRepository");
 
 const CURSOR_SEPARATOR = "|";
@@ -257,10 +257,11 @@ function createFeedRepository(prisma) {
         const pageRows = rows.slice(0, limit);
         const joinedCommunities = new Set(memberIds);
 
-        const posts = await applyReviewCensorship(prisma, pageRows.map((row) => ({
+        const censoredPosts = await applyReviewCensorship(prisma, pageRows.map((row) => ({
             ...mapPublicPost(row),
             is_community_member: joinedCommunities.has(row.id_community)
         })));
+        const posts = await attachViewerReactions(prisma, censoredPosts, viewerId);
 
         return {
             posts,

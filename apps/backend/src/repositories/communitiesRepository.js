@@ -3,7 +3,7 @@ const {
     buildNotBlockedFilter,
     buildVisibleAccountFilter
 } = require("./visibilityFilters");
-const { mapPublicPost, POST_SELECT } = require("./postRepository");
+const { attachViewerReactions, mapPublicPost, POST_SELECT } = require("./postRepository");
 const { applyReviewCensorship } = require("./reportRepository");
 
 const COMMUNITY_SELECT = {
@@ -200,7 +200,8 @@ function createCommunitiesRepository(prisma) {
             skip: offset
         });
 
-        const visiblePosts = await applyReviewCensorship(prisma, posts.map(mapPublicPost));
+        const censoredPosts = await applyReviewCensorship(prisma, posts.map(mapPublicPost));
+        const visiblePosts = await attachViewerReactions(prisma, censoredPosts, viewerId);
         return {
             isPrivateRestricted: false,
             posts: visiblePosts
