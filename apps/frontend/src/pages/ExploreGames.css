@@ -302,7 +302,7 @@
 }
 
 .explore-game-library-button--saved:hover {
-    background: #efe2e2;
+    background: rgba(201, 143, 143, 0.24);
     border-color: var(--lp-primary);
 }
 
@@ -311,7 +311,7 @@
     border-radius: 999px;
     border: none;
     background: var(--lp-primary);
-    color: #ffffff;
+    color: var(--lp-on-primary, #14111d);
     font-family: var(--lp-font-body);
     font-size: 0.75rem;
     font-weight: 700;

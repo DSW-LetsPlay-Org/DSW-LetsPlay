@@ -265,6 +265,8 @@ model Post {
   Reaction            Reaction[]
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
 model PostImages {
   id_image   String   @id @db.Uuid
   id_post    String   @db.Uuid
@@ -310,6 +312,24 @@ model Report {
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model ReportAppeals {
+  id_appeal                               String               @id @db.Uuid
+  id_report                               String               @unique @db.Uuid
+  id_user                                 String               @db.Uuid
+  appeal_type                             report_appeal_type
+  message                                 String
+  status                                  report_appeal_status @default(PENDING)
+  id_reviewed_by                          String?              @db.Uuid
+  review_comment                          String?
+  created_at                              DateTime             @default(now()) @db.Timestamptz(6)
+  reviewed_at                             DateTime?            @db.Timestamptz(6)
+  Report                                  Report               @relation(fields: [id_report], references: [id_report], onDelete: NoAction, onUpdate: NoAction)
+  User_ReportAppeals_id_reviewed_byToUser User?                @relation("ReportAppeals_id_reviewed_byToUser", fields: [id_reviewed_by], references: [id_user], onDelete: NoAction, onUpdate: NoAction)
+  User_ReportAppeals_id_userToUser        User                 @relation("ReportAppeals_id_userToUser", fields: [id_user], references: [id_user], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model User {
   id_user                                                    String                  @id @db.Uuid
   username                                                   String                  @unique @db.VarChar(12)
@@ -352,9 +372,42 @@ model User {
   ReportAppeals_ReportAppeals_id_reviewed_byToUser           ReportAppeals[]         @relation("ReportAppeals_id_reviewed_byToUser")
   ReportAppeals_ReportAppeals_id_userToUser                  ReportAppeals[]         @relation("ReportAppeals_id_userToUser")
   UserNotifications                                          UserNotifications[]
+  UserReview_UserReview_id_reviewed_userToUser               UserReview[]            @relation("UserReview_id_reviewed_userToUser")
+  UserReview_UserReview_id_reviewerToUser                    UserReview[]            @relation("UserReview_id_reviewerToUser")
   UserVideogames                                             UserVideogames[]
   VideogameRequests_VideogameRequests_id_adminToUser         VideogameRequests[]     @relation("VideogameRequests_id_adminToUser")
   VideogameRequests_VideogameRequests_id_requesterToUser     VideogameRequests[]     @relation("VideogameRequests_id_requesterToUser")
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model UserNotifications {
+  id_notification String                 @id @db.Uuid
+  id_user         String                 @db.Uuid
+  id_report       String?                @db.Uuid
+  type            user_notification_type
+  created_at      DateTime               @default(now()) @db.Timestamptz(6)
+  read_at         DateTime?              @db.Timestamptz(6)
+  Report          Report?                @relation(fields: [id_report], references: [id_report], onDelete: NoAction, onUpdate: NoAction)
+  User            User                   @relation(fields: [id_user], references: [id_user], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([id_user, created_at], map: "idx_user_notifications_user_created_at")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model UserReview {
+  id_review                              String    @id @db.Uuid
+  id_reviewer                            String    @db.Uuid
+  id_reviewed_user                       String    @db.Uuid
+  rating                                 Int
+  comment                                String?
+  created_at                             DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at                             DateTime? @db.Timestamptz(6)
+  User_UserReview_id_reviewed_userToUser User      @relation("UserReview_id_reviewed_userToUser", fields: [id_reviewed_user], references: [id_user], onDelete: Cascade, onUpdate: NoAction, map: "fk_user_review_reviewed_user")
+  User_UserReview_id_reviewerToUser      User      @relation("UserReview_id_reviewerToUser", fields: [id_reviewer], references: [id_user], onDelete: Cascade, onUpdate: NoAction, map: "fk_user_review_reviewer")
+
+  @@unique([id_reviewer, id_reviewed_user], map: "uq_user_review_pair")
+  @@index([id_reviewed_user, created_at(sort: Desc)], map: "idx_user_review_reviewed_created")
 }
 
 /// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
@@ -405,38 +458,6 @@ model Videogames {
   Post                Post[]
   UserVideogames      UserVideogames[]
   VideogameRequests   VideogameRequests[]
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
-model ReportAppeals {
-  id_appeal                               String               @id @db.Uuid
-  id_report                               String               @unique @db.Uuid
-  id_user                                 String               @db.Uuid
-  appeal_type                             report_appeal_type
-  message                                 String
-  status                                  report_appeal_status @default(PENDING)
-  id_reviewed_by                          String?              @db.Uuid
-  review_comment                          String?
-  created_at                              DateTime             @default(now()) @db.Timestamptz(6)
-  reviewed_at                             DateTime?            @db.Timestamptz(6)
-  Report                                  Report               @relation(fields: [id_report], references: [id_report], onDelete: NoAction, onUpdate: NoAction)
-  User_ReportAppeals_id_reviewed_byToUser User?                @relation("ReportAppeals_id_reviewed_byToUser", fields: [id_reviewed_by], references: [id_user], onDelete: NoAction, onUpdate: NoAction)
-  User_ReportAppeals_id_userToUser        User                 @relation("ReportAppeals_id_userToUser", fields: [id_user], references: [id_user], onDelete: NoAction, onUpdate: NoAction)
-}
-
-/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
-model UserNotifications {
-  id_notification String                 @id @db.Uuid
-  id_user         String                 @db.Uuid
-  id_report       String?                @db.Uuid
-  type            user_notification_type
-  created_at      DateTime               @default(now()) @db.Timestamptz(6)
-  read_at         DateTime?              @db.Timestamptz(6)
-  Report          Report?                @relation(fields: [id_report], references: [id_report], onDelete: NoAction, onUpdate: NoAction)
-  User            User                   @relation(fields: [id_user], references: [id_user], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([id_user, created_at], map: "idx_user_notifications_user_created_at")
 }
 
 enum account_status {
@@ -490,6 +511,17 @@ enum post_status {
   DELETED
 }
 
+enum report_appeal_status {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum report_appeal_type {
+  UNJUST
+  MISTAKE
+}
+
 enum report_content_type {
   POST
   COMMENT
@@ -519,22 +551,11 @@ enum request_status {
   REJECTED
 }
 
+enum user_notification_type {
+  REMOVAL_SCHEDULED
+}
+
 enum videogame_status {
   ACTIVE
   DISABLED
-}
-
-enum report_appeal_status {
-  PENDING
-  ACCEPTED
-  REJECTED
-}
-
-enum report_appeal_type {
-  UNJUST
-  MISTAKE
-}
-
-enum user_notification_type {
-  REMOVAL_SCHEDULED
 }

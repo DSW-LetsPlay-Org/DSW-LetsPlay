@@ -3,6 +3,7 @@
 Memoria de PostgreSQL. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 
 ## Estado actual
+- `database/migrations/addUserReviews.sql` (2026-12-09): aplicada a la DB de desarrollo; crea `UserReview` con validaciones, FK en cascada, índice por usuario reseñado/fecha y trigger `updated_at`. Confirmado con introspección Prisma.
 - `database/migrations/addReportAppealsAndNotifications.sql` (2026-12-09): `Report.removal_scheduled_at`, enums `report_appeal_type`, `report_appeal_status` y `user_notification_type`, y tablas `ReportAppeals` (una apelación por reporte, `chk_report_appeal_review`) y `UserNotifications` (índice por usuario y fecha). Aplicada a la base de desarrollo; `tables.sql` y `LetsPlay.dbml` ya la reflejan.
 - 27 tablas con `PostImages` (2026-12-06), `FollowRequests` (2026-11-27) y `ActiveSessions` (token_hash, id_user, created_at, expires_at), ambas con FK a `User`.
 - Fase social (2026-11-27, schema/migración sin aplicar a DB compartida): `User.is_private DEFAULT false`, `FollowRequests` con PK dirigida y `idx_follow_requests_followed_requested_at`; `Follows` indexada por seguido.
