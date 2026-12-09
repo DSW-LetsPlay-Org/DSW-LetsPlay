@@ -3,6 +3,7 @@
 Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 
 ## Estado actual
+- Publicaciones en el perfil de otra cuenta (2026-12-08, sin commit, rama `fix/other-proile-posts`): la pestaña "Publicaciones" de `pages/UserProfile.jsx` dejó de estar `disabled`, es la activa por defecto y monta `components/ProfilePosts` con `canEdit={false}` (sin "Editar" ni `EditPostModal`). Estado `activeTab` (`POSTS_TAB`/`ABOUT_TAB`), `role="tabpanel"` con `aria-labelledby`, y sin ternarios anidados. Cuenta privada sin follow aceptado: no se monta la lista y se muestra `privacy.privateProfile`. Se eliminó la clave muerta `follows.states.comingSoon` y la regla CSS `:disabled` de las pestañas. i18n: 750 claves por idioma; `npm run lint` y `npm run build` limpios.
 - Configuración y preferencias (2026-12-08, sin commit): `pages/Settings.jsx` y `pages/Settings.css` (Figma `78:989`, dos columnas). `AccountPrivacySection` y `GamerPreferencesSection` ya no se montan en `ProfileForm`; se entra por el ítem `settings` de la barra lateral y por un botón junto a "Editar perfil" (`ConfirmedProfilePanel` → `onOpenSettings`). `VIEWS.SETTINGS` se persiste en `viewState` y está en `PROFILE_RETURN_VIEWS`. `AccountPrivacySection` perdió la prop `onRequestAccepted`. El título de preferencias va fuera de su tarjeta para que ambas columnas queden con encabezado + tarjeta a la misma altura. Claves `profile.gamerPreferences.*` movidas a `settings.gamerPreferences.*`; i18n: 745 claves por idioma.
 - Follows públicos: commit `bcc8e43`. Privacidad y bloqueos (2026-11-27, sin commit): solicitudes entrantes, toggler privado/público y listas de bloqueados; `UserProfile` con bloquear/desbloquear junto a Follow. LFG, listas, perfil, posts y comentarios consultan estados remotos sin localStorage.
 - Los autores de tarjetas de convocatoria LFG abren perfil con el mismo botón de accesibilidad que los compañeros compatibles.
@@ -36,6 +37,7 @@ Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 - Filtro de contenido sensible (2026-12-08, sin commit, rama `feat/messages-content-scan`): `postService` (`createPost`, `updatePost`) y `messageService` (`toMessageError`) propagan `errorKey`; `messageService` ahora lanza un `Error` real con `.status` y `.errorKey`. `CreatePostModal`, `EditPostModal` y `useMessaging.toSendErrorKey` muestran `moderation.inappropriateContentError` cuando llega `errorKey: "inappropriateContent"`. Sin claves de i18n nuevas; `npm run lint` y `npm run build` limpios.
 
 ## Decisiones (y por qué)
+- 2026-12-08: el perfil ajeno reutiliza `ProfilePosts` en lugar de crear una tarjeta nueva (DRY; el componente ya trae estados, spoiler, imágenes y contadores). La pestaña "Publicaciones" es la de por defecto, como en Figma `80-725`. En cuenta privada sin follow aceptado se muestra la clave existente `privacy.privateProfile` y no se monta la lista, para no gastar una petición que el backend responde vacía (decisión del usuario). `ProfilePosts` no cambió de props: el `h2` "Publicaciones" se repite con la pestaña; se deja así para no tocar el `aria-labelledby` de la sección.
 - 2026-12-08: `Settings` importa `ProfileForm.css` en lugar de duplicar las clases `profile-card` y `profile-button*` que usa la tarjeta de preferencias (decisión del usuario). No crear un CSS paralelo para `GamerPreferencesSection` mientras esas clases sirvan.
 - 2026-11-26: la encuesta es obligatoria tras el primer registro o inicio de sesión. Géneros y plataformas: mínimo 1 y máximo 5. Disponibilidad: mínimo 1. Al guardar va directo al home, sin pantalla de confirmación. Motivo no registrado.
 - i18n con mini-diccionario propio en `es.js` y `en.js`, sin librerías.
@@ -61,6 +63,7 @@ Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 - Indentación: varios JSX usan 2 espacios y el estándar exige 4. Se reformatearán más adelante, no antes. `i18n/es.js` y `i18n/en.js` ya quedaron a 4 espacios (2026-12-08); en esos dos archivos quedan 75 líneas de strings por encima de 100 caracteres.
 
 ## Errores a evitar
+- No vuelvas a deshabilitar la pestaña "Publicaciones" de `UserProfile` ni reintroduzcas `follows.states.comingSoon` (la clave se borró de `es.js` y `en.js`). No montes `ProfilePosts` en `UserProfile` con `canEdit`: la edición de posts vive solo en `ProfileForm`.
 - No vuelvas a montar `AccountPrivacySection` ni `GamerPreferencesSection` en `ProfileForm`: ahora viven en `pages/Settings.jsx`. No reintroduzcas la prop `onRequestAccepted`.
 - El usuario de sesión de `/api/auth/session` expone `id`, no `id_user`. Los componentes que reciben `currentUserId` desde `App` usan `currentUser.id`.
 - `.app-body` se dimensiona por la barra lateral, no por la ventana. Con `flex: 1` el chat no llena la ventana; por eso Mensajes usa altura calculada. Si cambia el header, ajustar los 240px de `Messages.css`.
@@ -74,6 +77,7 @@ Memoria del cliente. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 - No gates `ConversationList` ni `useMessaging` con la preferencia de avisos de mensajes: solo el punto de la barra lateral depende de ella. No leas ni escribas `letsPlay.messageNotifications` desde la tarjeta; el estado vive en `App`.
 
 ## Próximos pasos
+- Perfil de otro usuario (Figma `80-725`): faltan la columna derecha ("Sobre mí", "Comunidades", "Juegos que juega", "Juego favorito") y el pie de las tarjetas con votos, comentarios y compartir. Auditoría `figma-parity` con la app en ejecución pendiente.
 - Feed (Figma `21-14`): faltan la pestaña "Para ti / Explorar", la columna derecha y las comunidades reales de la barra lateral (hoy placeholders). Auditoría `figma-parity` pendiente con la app en ejecución.
 - CU-31/32 (mute) siguen fuera de alcance. Alinear perfil/settings con Figma en una auditoría visual ejecutada.
 - Conectar `profileService` (perfil, foto y biblioteca) al backend.

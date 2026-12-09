@@ -860,7 +860,6 @@ const es = {
             empty: "No hay usuarios para mostrar.",
             unavailable: "Esta lista no está disponible.",
             error: "No pudimos completar la acción. Inténtalo de nuevo.",
-            comingSoon: "Próximamente",
         },
         errors: {
             load: "No pudimos cargar este perfil.",

@@ -287,6 +287,18 @@ describe("postsRouter", () => {
         }, VALID_SESSION_REPOSITORY);
     });
 
+    it("should require a session when listing the posts of an account", async () => {
+        await withServer(createMockPostRepository(), async (baseUrl) => {
+            const response = await fetch(`${baseUrl}/api/posts/user/${SAMPLE_USER_ID}`);
+
+            assert.equal(response.status, 401);
+        }, {
+            async findActiveSessionUser() {
+                return null;
+            }
+        });
+    });
+
     it("should reject an invalid user id when listing posts", async () => {
         await withServer(createMockPostRepository(), async (baseUrl) => {
             const response = await fetch(`${baseUrl}/api/posts/user/not-a-uuid`, {

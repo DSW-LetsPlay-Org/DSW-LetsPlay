@@ -66,7 +66,7 @@ function ProfilePostHeader({
 }
 
 /**
- * Lists the posts published by an account on its profile.
+ * Lists the posts published by an account on a profile, for the owner and for visitors.
  *
  * @param {Object} props - Component props.
  * @param {string} props.userId - Account uuid whose posts are shown.

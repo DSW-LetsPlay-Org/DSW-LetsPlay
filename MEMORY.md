@@ -3,6 +3,7 @@
 Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `apps/frontend/MEMORY.md`, `apps/backend/MEMORY.md`, `database/MEMORY.md`.
 
 ## Estado actual
+- Publicaciones en el perfil de otra cuenta (2026-12-08, sin commit, rama `fix/other-proile-posts`): la pestaña "Publicaciones" de `pages/UserProfile.jsx` dejó de estar deshabilitada, es la activa por defecto y reutiliza `components/ProfilePosts` con `canEdit={false}`. `postRepository` ahora aplica `buildVisibleAccountFilter` en el listado por usuario. Suite backend 447/447; `lint` y `build` limpios; i18n 750 claves por idioma. Detalle en `apps/backend/MEMORY.md` y `apps/frontend/MEMORY.md`.
 - Filtro de contenido sensible (2026-12-08, sin commit, rama `feat/messages-content-scan`): `POST /api/messages`, `POST /api/posts` y `PATCH /api/posts/:postId` pasan por el motor `contentModerator`. Lo severo (`BLOCK`, incluida `pedofilia`) se rechaza con `400` + `errorKey: "inappropriateContent"` sin persistir; lo sospechoso (`FLAG`) se guarda y crea reporte `[AUTO-MOD]` solo en publicaciones. Detalle en `apps/backend/MEMORY.md` y `apps/frontend/MEMORY.md`. Suite backend 440/440; `lint` y `build` limpios.
 - Vista de configuración y preferencias (2026-12-08, sin commit): `pages/Settings.jsx` (Figma `78:989`) con privacidad y cuenta a la izquierda y preferencias de juego a la derecha. Se entra por el ítem "Configuración" de la barra lateral y por un botón junto a "Editar perfil". El perfil ya no muestra esas dos secciones. Detalle en `apps/frontend/MEMORY.md`.
 - Feed de inicio (2026-12-06, sin commit, rama `feat/feed-main-page`): vista por defecto con publicaciones de seguidos y comunidades; sin seguidos ni comunidades, posts de la encuesta y luego generales. Scroll infinito. Detalle en `apps/backend/MEMORY.md` y `apps/frontend/MEMORY.md`.
@@ -27,6 +28,7 @@ Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `
 - `node_modules` y `dist` dejaron de estar versionados (2026-11-27, `git rm --cached`); ahora están en `.gitignore`.
 
 ## Decisiones (y por qué)
+- 2026-12-08: el listado de posts por usuario (`GET /api/posts/user/:userId`) ahora filtra con `buildVisibleAccountFilter`, igual que feed, search y comentarios. Sin ese filtro, cualquier sesión autenticada podía leer los posts de una cuenta privada que no sigue; el hueco no se notaba porque la pestaña del perfil ajeno estaba deshabilitada. En el cliente, la cuenta privada sin follow aceptado muestra `privacy.privateProfile` en lugar de la lista y no monta `ProfilePosts` (sin claves i18n nuevas). Sin paginación: devuelve todos los posts activos visibles, como el perfil propio (decisión del usuario).
 - 2026-12-08: el filtro de contenido sensible reutiliza el motor existente sin tocar sus patrones (las puertas de `tests/moderationEvaluation.test.js` lo prohíben). Los mensajes privados se bloquean pero no generan reportes automáticos: un reporte expondría la conversación a moderadores y `report_content_type` no tiene `MESSAGE`. No se registra el intento bloqueado ni se revisa contenido ya publicado. Fase 2 (censura y ban) queda pendiente y será con ban manual aplicado por un admin, porque `RN-23`, `RF-97` y `CU-18` prohíben sanciones automáticas.
 - 2026-12-08: la vista de configuración mueve solo las preferencias de juego y privacidad/cuenta; "Datos del perfil" sigue en el perfil (el usuario lo decidió así, aunque Figma `78:989` los muestra juntos).
 - 2026-12-08: se omiten el toggle "Looking to Play", "Modalidad preferida", "Cambiar contraseña" y "Eliminar cuenta" de Figma: `looking_to_play` y `preferred_style` existen en la base pero ningún endpoint los expone, y los otros dos no existen. YAGNI; quedan como ticket aparte.
@@ -52,6 +54,7 @@ Memoria transversal entre sesiones. Máximo ~50 líneas. Memorias por carpeta: `
 - 2026-11-28: `AGENTS.md` acepta `feat/*` y `feature/*`. La rama `refactor/quality-fixes` cumple la regla de `refactor/*`.
 
 ## Errores a evitar
+- No quites `buildVisibleAccountFilter` de `buildVisibleAuthorPostWhere` (`apps/backend/src/repositories/postRepository.js`): es el único filtro de privacidad del listado de posts por usuario.
 - Prioriza los docs numerados. Los sueltos antiguos duplican contenido.
 - No uses links `file:///` en los docs.
 - No asumas IDs antiguos ni tomes los docs 1.5 vacíos como completados.

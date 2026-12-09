@@ -3,6 +3,7 @@
 Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 
 ## Estado actual
+- Publicaciones en el perfil de otra cuenta (2026-12-08, sin commit, rama `fix/other-proile-posts`): `buildVisibleAuthorPostWhere` ahora extiende `buildVisibleAccountFilter(viewerId)` junto a `buildNotBlockedFilter`, así que los posts de una cuenta privada solo se devuelven a su dueño y a sus seguidores aceptados. Se mantiene `buildPublicCommunityConditions` (los posts de comunidades privadas no se listan) y sin paginación. Pruebas nuevas: `findPostsByUserId` en `tests/postRepository.test.js` (filtro de cuenta visible, sin viewer, bloqueos, comunidades, orden y mapeo) y 401 sin sesión en `tests/postsRouter.test.js`. Suite: 447/447.
 - Migración a Prisma completa (2026-11-28, commits en `refactor/quality-fixes`): los 10 repositorios usan Prisma Client. `pg` y `db/pool.js` se eliminaron. Suite: 203/203.
 - Verificado contra la base real: 32 comprobaciones de repositorios (seguimientos, bloqueos y mensajes) y 39 peticiones HTTP comparadas con la versión anterior (`aac7806`), sin diferencias. Las cuentas y datos de prueba se borraron.
 - Follows públicos: implementados en `bcc8e43`; APIs documentadas en código.
@@ -23,6 +24,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - Filtro de contenido sensible (2026-12-08, sin commit, rama `feat/messages-content-scan`): `analyzeContent` de `src/moderation/contentModerator.js` ahora también corre en `POST /api/messages`, `POST /api/posts` y `PATCH /api/posts/:postId`. El bloqueo responde `400` con `errorKey: "inappropriateContent"` sin persistir ni emitir `message.created`. Nuevo helper `src/moderation/moderationGuard.js` (`rejectBlockedContent`). `createPostsRouter` recibe `reportRepository` y crea reporte `[AUTO-MOD]` para contenido `FLAG`; los mensajes no crean reporte. Suite: 440/440.
 
 ## Decisiones (y por qué)
+- 2026-12-08: el listado por usuario usa los mismos filtros de visibilidad que el feed. `buildVisibleAccountFilter` acepta la cuenta si es pública, si es la del espectador o si el espectador la sigue (`Follows`, no `FollowRequests`), así que una solicitud pendiente no da acceso a los posts.
 - Prisma 6.19.3 y no 7.x: Prisma 7 genera TypeScript. Ejecutar la app en CommonJS exigiría un paso de `tsc`, que no fue aprobado. Migrar a 7 cuando haya build aprobado.
 - Sin `prisma migrate`: el esquema se obtiene con `db pull` desde la base de `database/`, que sigue siendo la fuente de migraciones. Tras cambios en `database/`, repetir `db pull` y revisar el diff.
 - Excepciones de SQL crudo aprobadas: solo `FOR UPDATE` (`userPairLock.js`, `updatePrivacy`). `SET LOCAL` no se usa en el backend.
@@ -47,6 +49,7 @@ Memoria del servidor. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas
 - 2026-12-08: en mensajes privados solo se bloquea (`BLOCK`); el contenido `FLAG` se entrega sin crear reporte, porque un reporte expondría la conversación a moderadores y `report_content_type` no tiene `MESSAGE`. El orden es formato → moderación → repositorio, así que un payload inválido sigue devolviendo su error de formato.
 
 ## Errores a evitar
+- `postRepository.buildVisibleAuthorPostWhere` es el único listado de posts que necesita `buildVisibleAccountFilter` además de `buildNotBlockedFilter`: sin él, una sesión autenticada lee los posts de cuentas privadas ajenas.
 - Cambiar `prisma/schema.prisma` y no ejecutar `prisma generate`: el cliente queda viejo y el error apunta al payload (`Argument User is missing`) en lugar de al cliente. Script: `npm run prisma:generate`.
 - Con escrituras anidadas de Prisma (`PostImages: { create }`) usa relaciones (`User: { connect }`); no mezcles FKs escalares (`id_user`, `id_videogame`) con el input checked.
 - El rol `letsplay_admin` no es dueño de las tablas y no puede hacer `ALTER TABLE`. Las migraciones se aplican como `postgres`: `docker exec -i letsplay psql -U postgres -d letsplay < archivo.sql`.
