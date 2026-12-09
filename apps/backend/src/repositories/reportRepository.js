@@ -585,9 +585,13 @@ function createReportRepository(prisma) {
      * @param {{ status?: "PENDING" | "IN_REVIEW" | "ATTENDED" | "CLOSED" }} [filters] - Optional status filter.
      * @returns {Promise<object[]>} Matching report rows.
      */
-    async function findReports({ status } = {}) {
+    async function findReports({ status, contentType } = {}) {
+        const where = {
+            ...(status ? { status } : {}),
+            ...(contentType ? { content_type: contentType } : {})
+        };
         const reports = await prisma.report.findMany({
-            where: status ? { status } : undefined,
+            where: Object.keys(where).length > 0 ? where : undefined,
             select: REPORT_LIST_SELECT,
             orderBy: { created_at: "desc" }
         });
@@ -1019,12 +1023,118 @@ function createReportRepository(prisma) {
         });
     }
 
+    /**
+     * Computes moderation workload and action counters for the moderation dashboard.
+     *
+     * @returns {Promise<{
+     *   pending: number,
+     *   inReview: number,
+     *   attended: number,
+     *   closed: number,
+     *   scheduledRemovals: number,
+     *   pendingAppeals: number
+     * }>} Summary counts.
+     */
+    async function getModerationSummary() {
+        const [grouped, scheduledRemovals, pendingAppeals] = await Promise.all([
+            prisma.report.groupBy({
+                by: ["status"],
+                _count: { id_report: true }
+            }),
+            prisma.report.count({
+                where: { removal_scheduled_at: { not: null } }
+            }),
+            prisma.reportAppeals.count({
+                where: { status: "PENDING" }
+            })
+        ]);
+
+        const counts = {
+            pending: 0,
+            inReview: 0,
+            attended: 0,
+            closed: 0,
+            scheduledRemovals,
+            pendingAppeals
+        };
+
+        for (const row of grouped) {
+            const total = row._count?.id_report ?? 0;
+            if (row.status === "PENDING") counts.pending = total;
+            else if (row.status === "IN_REVIEW") counts.inReview = total;
+            else if (row.status === "ATTENDED") counts.attended = total;
+            else if (row.status === "CLOSED") counts.closed = total;
+        }
+
+        return counts;
+    }
+
+    /**
+     * Cancels a scheduled removal or restores previously removed content and closes the report.
+     *
+     * @param {{
+     *   reportId: string,
+     *   reviewComment?: string,
+     *   reviewerId?: string
+     * }} params - Restore payload.
+     * @returns {Promise<object|null>} Updated report row or null if missing.
+     */
+    async function restoreReportedContentAndClose({ reportId, reviewComment, reviewerId }) {
+        const resolvedReviewerId = reviewerId || DEMO_USER_ID;
+        const resolvedReviewComment = typeof reviewComment === "string" ? reviewComment.trim() : "";
+
+        return prisma.$transaction(async (tx) => {
+            const report = await tx.report.findUnique({
+                where: { id_report: reportId },
+                select: {
+                    id_report: true,
+                    content_type: true,
+                    id_reported_content: true,
+                    review_comment: true
+                }
+            });
+            if (!report) {
+                return null;
+            }
+
+            if (report.content_type === "POST") {
+                await tx.post.updateMany({
+                    where: { id_post: report.id_reported_content },
+                    data: { status: "ACTIVE" }
+                });
+                await tx.lfgPost.updateMany({
+                    where: { id_lfg: report.id_reported_content },
+                    data: { status: "OPEN" }
+                });
+            } else if (report.content_type === "COMMENT") {
+                await tx.comment.updateMany({
+                    where: { id_comment: report.id_reported_content },
+                    data: { status: "ACTIVE" }
+                });
+            }
+
+            return tx.report.update({
+                where: { id_report: reportId },
+                data: {
+                    status: "CLOSED",
+                    removal_scheduled_at: null,
+                    id_reviewed_by: resolvedReviewerId,
+                    reviewed_at: new Date(),
+                    review_comment: resolvedReviewComment || (report.review_comment ?? null)
+                },
+                select: UPDATED_REPORT_SELECT
+            });
+        });
+    }
+
     return {
         createReport,
         findReports,
         findPriorityReports,
+        getModerationSummary,
         updateReportStatus,
         removeReportedContentAndAttend,
+        restoreReportedContentAndClose,
         findReceivedReports,
         findReceivedReport,
         createReportAppeal,

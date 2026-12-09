@@ -315,6 +315,52 @@ export async function removeReportedContent(reportId, payload = {}, options = {}
     return data.report ?? data;
 }
 
+export async function restoreReportedContent(reportId, payload = {}, options = {}) {
+    const normalizedReportId = normalizeRequiredId(reportId, "Report id is required");
+    const reviewComment = typeof payload.reviewComment === "string"
+        ? payload.reviewComment.trim()
+        : "";
+
+    const response = await apiFetch(
+        `/api/reports/${encodeURIComponent(normalizedReportId)}/restore-content`,
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                reviewComment,
+            }),
+            signal: options.signal,
+        }
+    );
+
+    if (!response.ok) {
+        throw await buildApiError(response, "Failed to restore reported content");
+    }
+
+    const data = await response.json().catch(() => ({}));
+    return data.report ?? data;
+}
+
+/**
+ * Fetches moderation action summary counts for the dashboard.
+ *
+ * @param {Object} [options] - Optional fetch configuration.
+ * @param {AbortSignal} [options.signal] - Signal to cancel the request.
+ * @returns {Promise<Object>} Summary counts.
+ */
+export async function fetchModerationSummary(options = {}) {
+    const response = await apiFetch("/api/reports/summary", {
+        signal: options.signal,
+    });
+    if (!response.ok) {
+        throw await buildApiError(response, "Failed to load moderation summary");
+    }
+    const data = await response.json().catch(() => ({}));
+    return data.summary ?? {};
+}
+
 /**
  * Fetches the reports received by the signed-in account and their appeal state.
  *
