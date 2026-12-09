@@ -87,3 +87,59 @@ export async function joinCommunity(communityId) {
     }
     return response.json();
 }
+
+async function sendCommunityMutation(path, method, payload) {
+    const response = await apiFetch(path, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: payload ? JSON.stringify(payload) : undefined,
+    });
+    if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        const error = new Error(body?.error || `Community request failed (${response.status})`);
+        error.status = response.status;
+        if (body?.errorKey) {
+            error.errorKey = body.errorKey;
+        }
+        throw error;
+    }
+    return response.json();
+}
+
+/**
+ * Creates a new community with 1-5 linked videogames and optional rules (CU-08).
+ *
+ * @param {Object} payload - Community creation payload.
+ * @returns {Promise<{ community: Object }>}
+ */
+export function createCommunity(payload) {
+    return sendCommunityMutation("/api/communities", "POST", payload);
+}
+
+/**
+ * Updates an existing community's metadata, visibility, rules, and videogames (CU-09).
+ *
+ * @param {string} communityId - Community UUID.
+ * @param {Object} payload - Updated community payload.
+ * @returns {Promise<{ community: Object }>}
+ */
+export function updateCommunity(communityId, payload) {
+    return sendCommunityMutation(
+        `/api/communities/${encodeURIComponent(communityId)}`,
+        "PUT",
+        payload,
+    );
+}
+
+/**
+ * Soft-deletes a community as its administrator (RF-52).
+ *
+ * @param {string} communityId - Community UUID.
+ * @returns {Promise<{ deleted: boolean }>}
+ */
+export function deleteCommunity(communityId) {
+    return sendCommunityMutation(
+        `/api/communities/${encodeURIComponent(communityId)}`,
+        "DELETE",
+    );
+}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "../hooks/useTranslation.js";
 import {
+    deleteCommunity,
     fetchCommunities,
     fetchCommunityById,
     fetchCommunityPosts,
@@ -8,6 +9,7 @@ import {
 } from "../services/communityService.js";
 import FeedPostCard from "../components/FeedPostCard/FeedPostCard.jsx";
 import CreatePostModal from "../components/CreatePostModal/CreatePostModal.jsx";
+import CommunityFormModal from "../components/CommunityFormModal/CommunityFormModal.jsx";
 import "./Communities.css";
 
 const UNAUTHORIZED_STATUS = 401;
@@ -33,6 +35,9 @@ function Communities({ language, currentUser, onSessionExpired }) {
     const [hasError, setHasError] = useState(false);
     const [isJoiningId, setIsJoiningId] = useState(null);
     const [isComposerOpen, setIsComposerOpen] = useState(false);
+    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [editingCommunity, setEditingCommunity] = useState(null);
+    const [isDeleting, setIsDeleting] = useState(false);
     const [reloadTick, setReloadTick] = useState(0);
 
     useEffect(() => {
@@ -135,6 +140,47 @@ function Communities({ language, currentUser, onSessionExpired }) {
         ]);
     };
 
+    const handleCommunityCreated = (createdCommunity) => {
+        setIsCreateModalOpen(false);
+        setCommunities((prev) => [createdCommunity, ...prev]);
+        setSelectedCommunity(createdCommunity);
+        setSelectedId(createdCommunity.id_community);
+        setPosts([]);
+        setIsPrivateRestricted(false);
+    };
+
+    const handleCommunityUpdated = (updatedCommunity) => {
+        setEditingCommunity(null);
+        setCommunities((prev) =>
+            prev.map((item) => (
+                item.id_community === updatedCommunity.id_community ? updatedCommunity : item
+            ))
+        );
+        if (selectedCommunity?.id_community === updatedCommunity.id_community) {
+            setSelectedCommunity(updatedCommunity);
+        }
+    };
+
+    const handleDeleteCommunity = async (communityId) => {
+        if (isDeleting || !window.confirm(translate("communities.deleteConfirm"))) {
+            return;
+        }
+        setIsDeleting(true);
+        try {
+            await deleteCommunity(communityId);
+            setCommunities((prev) => prev.filter((item) => item.id_community !== communityId));
+            setSelectedId(null);
+            setSelectedCommunity(null);
+            setPosts([]);
+        } catch (error) {
+            if (error.status === UNAUTHORIZED_STATUS) {
+                onSessionExpired?.();
+            }
+        } finally {
+            setIsDeleting(false);
+        }
+    };
+
     if (selectedId && selectedCommunity) {
         return (
             <section className="communities-page" aria-labelledby="community-detail-title">
@@ -170,6 +216,25 @@ function Communities({ language, currentUser, onSessionExpired }) {
                         </div>
 
                         <div className="community-detail-actions">
+                            {selectedCommunity.is_admin && (
+                                <>
+                                    <button
+                                        type="button"
+                                        className="communities-btn communities-btn--secondary"
+                                        onClick={() => setEditingCommunity(selectedCommunity)}
+                                    >
+                                        {translate("communities.editButton")}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="communities-btn communities-btn--danger"
+                                        disabled={isDeleting}
+                                        onClick={() => handleDeleteCommunity(selectedCommunity.id_community)}
+                                    >
+                                        {translate("communities.deleteButton")}
+                                    </button>
+                                </>
+                            )}
                             {selectedCommunity.is_member ? (
                                 <button
                                     type="button"
@@ -236,6 +301,14 @@ function Communities({ language, currentUser, onSessionExpired }) {
                     onClose={() => setIsComposerOpen(false)}
                     onCreated={handlePostCreated}
                 />
+
+                <CommunityFormModal
+                    isOpen={Boolean(editingCommunity)}
+                    language={language}
+                    initialCommunity={editingCommunity}
+                    onClose={() => setEditingCommunity(null)}
+                    onSaved={handleCommunityUpdated}
+                />
             </section>
         );
     }
@@ -243,10 +316,21 @@ function Communities({ language, currentUser, onSessionExpired }) {
     return (
         <section className="communities-page" aria-labelledby="communities-title">
             <header className="communities-header">
-                <h1 id="communities-title" className="communities-title">
-                    {translate("communities.title")}
-                </h1>
-                <p className="communities-subtitle">{translate("communities.subtitle")}</p>
+                <div className="communities-header-top">
+                    <div>
+                        <h1 id="communities-title" className="communities-title">
+                            {translate("communities.title")}
+                        </h1>
+                        <p className="communities-subtitle">{translate("communities.subtitle")}</p>
+                    </div>
+                    <button
+                        type="button"
+                        className="communities-btn communities-btn--primary"
+                        onClick={() => setIsCreateModalOpen(true)}
+                    >
+                        {translate("communities.createButton")}
+                    </button>
+                </div>
             </header>
 
             {isLoadingList && (
@@ -323,6 +407,13 @@ function Communities({ language, currentUser, onSessionExpired }) {
                     </article>
                 ))}
             </div>
+
+            <CommunityFormModal
+                isOpen={isCreateModalOpen}
+                language={language}
+                onClose={() => setIsCreateModalOpen(false)}
+                onSaved={handleCommunityCreated}
+            />
         </section>
     );
 }
