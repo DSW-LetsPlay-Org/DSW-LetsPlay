@@ -995,6 +995,21 @@ const es = {
             delete: "No se pudo eliminar tu reseña. Inténtalo de nuevo.",
         },
     },
+    discover: {
+        title: "Descubrir",
+        subtitle: "Recomendaciones personalizadas de jugadores afines y videojuegos del catálogo según tus preferencias.",
+        loading: "Buscando recomendaciones para ti...",
+        loadError: "No pudimos cargar tus recomendaciones. Revisa tu conexión e inténtalo de nuevo.",
+        retry: "Reintentar",
+        usersTitle: "Jugadores con gustos afines",
+        gamesTitle: "Videojuegos recomendados para ti",
+        emptyUsers: "Aún no encontramos jugadores sugeridos. Agrega juegos a tu biblioteca o completa tus preferencias.",
+        emptyGames: "No hay videojuegos nuevos recomendados en este momento.",
+        sharedGamesCount: "{count} juegos en común",
+        matchReason: "Coincide con: {reasons}",
+        viewProfile: "Ver perfil",
+        viewGame: "Ver juego",
+    },
 };
 
 export default es;

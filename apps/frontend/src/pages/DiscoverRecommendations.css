@@ -1,0 +1,238 @@
+.discover-page {
+    width: 100%;
+    max-width: 1040px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    font-family: var(--lp-font-body);
+}
+
+.discover-header {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.discover-title {
+    margin: 0;
+    font-family: var(--lp-font-display);
+    font-size: clamp(1.5rem, 2.5vw, 1.875rem);
+    font-weight: 800;
+    color: var(--lp-text-primary);
+}
+
+.discover-subtitle {
+    margin: 6px 0 0;
+    font-size: 0.9375rem;
+    color: var(--lp-text-secondary);
+}
+
+.discover-section {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.discover-section-title {
+    margin: 0;
+    font-family: var(--lp-font-display);
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--lp-text-primary);
+}
+
+.discover-state {
+    margin: 0;
+    padding: 20px;
+    border-radius: 14px;
+    border: 1px solid var(--lp-border);
+    background: var(--lp-surface);
+    color: var(--lp-text-secondary);
+    font-size: 0.875rem;
+}
+
+.discover-error-box {
+    padding: 20px;
+    border-radius: 14px;
+    border: 1px solid var(--lp-error-border, var(--lp-border));
+    background: var(--lp-error-bg, var(--lp-surface));
+    color: var(--lp-error, var(--lp-primary));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.discover-users-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+}
+
+.discover-user-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 16px;
+    border: 1px solid var(--lp-border);
+    background: var(--lp-surface);
+}
+
+.discover-user-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.discover-user-avatar {
+    width: 44px;
+    height: 44px;
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+
+.discover-user-identity {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.discover-user-name {
+    font-size: 0.9375rem;
+    color: var(--lp-text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.discover-user-handle {
+    font-size: 0.8125rem;
+    color: var(--lp-text-secondary);
+}
+
+.discover-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.discover-tag {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--lp-text-secondary);
+    background: var(--lp-input-bg);
+    border: 1px solid var(--lp-border);
+}
+
+.discover-tag--accent {
+    color: var(--lp-primary);
+    background: var(--lp-primary-tint);
+    border-color: var(--lp-primary);
+}
+
+.discover-shared-games,
+.discover-match-reason {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--lp-text-secondary);
+    line-height: 1.4;
+}
+
+.discover-games-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+}
+
+.discover-game-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 16px;
+    border: 1px solid var(--lp-border);
+    background: var(--lp-surface);
+}
+
+.discover-game-cover {
+    width: 100%;
+    aspect-ratio: 460 / 215;
+    background: var(--lp-input-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.discover-game-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.discover-game-initials {
+    font-family: var(--lp-font-display);
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--lp-primary);
+}
+
+.discover-game-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+}
+
+.discover-game-name {
+    margin: 0;
+    font-family: var(--lp-font-display);
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--lp-text-primary);
+}
+
+.discover-card-actions {
+    margin-top: auto;
+    display: flex;
+    gap: 8px;
+}
+
+.discover-btn {
+    flex: 1;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-family: var(--lp-font-display);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.discover-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.discover-btn--primary {
+    background: var(--lp-primary);
+    color: var(--lp-on-primary, #14111d);
+}
+
+.discover-btn--primary:hover:not(:disabled) {
+    background: var(--lp-primary-hover);
+}
+
+.discover-btn--secondary {
+    background: var(--lp-input-bg);
+    border-color: var(--lp-border);
+    color: var(--lp-text-primary);
+}
+
+.discover-btn--secondary:hover:not(:disabled) {
+    border-color: var(--lp-primary);
+}
