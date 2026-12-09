@@ -13,12 +13,14 @@ import {
 } from "../services/followService.js";
 import UserAvatar from "../components/UserAvatar/UserAvatar.jsx";
 import ProfilePosts from "../components/ProfilePosts/ProfilePosts.jsx";
+import UserStatsAndReviews from "../components/UserStatsAndReviews/UserStatsAndReviews.jsx";
 import "./UserProfile.css";
 
 const UNAUTHORIZED_STATUS = 401;
 const NOT_FOUND_STATUS = 404;
 const POSTS_TAB = "posts";
 const ABOUT_TAB = "about";
+const REVIEWS_TAB = "reviews";
 
 /**
  * Public profile of another account, including follow actions and connections.
@@ -437,6 +439,17 @@ function UserProfile({
                     >
                         {translate("follows.aboutTab")}
                     </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id={`user-profile-tab-${REVIEWS_TAB}`}
+                        aria-controls={`user-profile-panel-${REVIEWS_TAB}`}
+                        aria-selected={activeTab === REVIEWS_TAB}
+                        className={activeTab === REVIEWS_TAB ? "user-profile-tab--active" : undefined}
+                        onClick={() => setActiveTab(REVIEWS_TAB)}
+                    >
+                        {translate("follows.reviewsTab")}
+                    </button>
                 </div>
 
                 {activeTab === POSTS_TAB && canViewPosts && (
@@ -476,6 +489,23 @@ function UserProfile({
                             ? profile.description
                             : translate("follows.noBio")}
                     </p>
+                )}
+
+                {activeTab === REVIEWS_TAB && (
+                    <div
+                        className="user-profile-posts"
+                        role="tabpanel"
+                        id={`user-profile-panel-${REVIEWS_TAB}`}
+                        aria-labelledby={`user-profile-tab-${REVIEWS_TAB}`}
+                    >
+                        <UserStatsAndReviews
+                            userId={userId}
+                            language={language}
+                            canReview={!isSelf}
+                            onOpenProfile={onOpenProfile}
+                            onSessionExpired={onSessionExpired}
+                        />
+                    </div>
                 )}
             </article>
 

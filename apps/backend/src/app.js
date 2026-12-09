@@ -15,6 +15,7 @@ const { createPostsRouter } = require("./routes/postsRouter");
 const { createFeedRouter } = require("./routes/feedRouter");
 const { createProfileRouter } = require("./routes/profileRouter");
 const { createSearchRouter } = require("./routes/searchRouter");
+const { createUserReviewsRouter } = require("./routes/userReviewsRouter");
 const {
     createRequireModerator,
     createOriginGuard,
@@ -130,6 +131,7 @@ function resolveRepositories(dependencies) {
             feedRepository: dependencies.feedRepository,
             profileRepository: dependencies.profileRepository,
             searchRepository: dependencies.searchRepository,
+            userReviewsRepository: dependencies.userReviewsRepository,
             messageHub: dependencies.messageHub,
             requireModerator: dependencies.requireModerator,
             uploadDir: dependencies.uploadDir
@@ -150,6 +152,7 @@ function resolveRepositories(dependencies) {
         feedRepository: undefined,
         profileRepository: undefined,
         searchRepository: undefined,
+        userReviewsRepository: undefined,
         messageHub: undefined,
         requireModerator: undefined,
         uploadDir: undefined
@@ -178,6 +181,7 @@ function createApp(dependencies) {
         feedRepository,
         profileRepository,
         searchRepository,
+        userReviewsRepository,
         messageHub,
         requireModerator,
         uploadDir
@@ -223,6 +227,13 @@ function createApp(dependencies) {
             originGuard,
             createGamerPreferencesRouter(authRepository, gamerPreferencesRepository)
         );
+        if (userReviewsRepository) {
+            app.use(
+                "/api/users",
+                originGuard,
+                createUserReviewsRouter(authRepository, userReviewsRepository)
+            );
+        }
         if (followsRepository) {
             const followsRouter = createFollowsRouter(authRepository, followsRepository);
             app.use("/api/users", originGuard, followsRouter);

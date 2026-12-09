@@ -17,6 +17,7 @@ import {
 } from "./components/ProfileFormPanels.jsx";
 import FollowListModal from "./components/FollowListModal.jsx";
 import ProfilePosts from "./components/ProfilePosts/ProfilePosts.jsx";
+import UserStatsAndReviews from "./components/UserStatsAndReviews/UserStatsAndReviews.jsx";
 import { fetchUserProfile } from "./services/followService.js";
 import "./ProfileForm.css";
 
@@ -339,6 +340,13 @@ function ProfileForm({
                 </section>
             )}
 
+            <UserStatsAndReviews
+                userId={currentUserId}
+                language={language}
+                canReview={false}
+                onOpenProfile={onOpenUserProfile}
+                onSessionExpired={onSessionExpired}
+            />
             <ProfilePosts
                 userId={currentUserId}
                 language={language}
