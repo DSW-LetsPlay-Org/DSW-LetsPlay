@@ -143,12 +143,58 @@ function createPostRepository(prisma) {
      *   content: string|null,
      *   imageUrls: Array<string>,
      *   isSpoiler: boolean,
-     *   videogameId: string|null
+     *   videogameId: string|null,
+     *   communityId?: string|null
      * }} params - Post creation payload.
-     * @returns {Promise<object|null>} Created post or null when the videogame is unavailable.
+     * @returns {Promise<object|{ error: string }|null>} Created post, error descriptor, or null when missing.
      */
-    async function createPost({ idPost, userId, content, imageUrls, isSpoiler, videogameId }) {
-        if (videogameId) {
+    async function createPost({
+        idPost,
+        userId,
+        content,
+        imageUrls,
+        isSpoiler,
+        videogameId,
+        communityId = null
+    }) {
+        if (communityId) {
+            if (!videogameId) {
+                return { error: "COMMUNITY_VIDEOGAME_REQUIRED" };
+            }
+            const community = await prisma.communities.findFirst({
+                where: { id_community: communityId, status: "ACTIVE" },
+                select: { id_community: true }
+            });
+            if (!community) {
+                return { error: "COMMUNITY_NOT_FOUND" };
+            }
+            const membership = await prisma.communityMembers.findUnique({
+                where: {
+                    id_community_id_user: {
+                        id_community: communityId,
+                        id_user: userId
+                    }
+                },
+                select: { id_community: true }
+            });
+            if (!membership) {
+                return { error: "COMMUNITY_MEMBERSHIP_REQUIRED" };
+            }
+            const linkedGame = await prisma.communityVideogames.findUnique({
+                where: {
+                    id_community_id_videogame: {
+                        id_community: communityId,
+                        id_videogame: videogameId
+                    }
+                },
+                select: {
+                    Videogames: { select: { status: true } }
+                }
+            });
+            if (!linkedGame || linkedGame.Videogames?.status !== "ACTIVE") {
+                return { error: "VIDEOGAME_NOT_IN_COMMUNITY" };
+            }
+        } else if (videogameId) {
             const videogame = await prisma.videogames.findFirst({
                 where: { id_videogame: videogameId, status: "ACTIVE" },
                 select: { id_videogame: true }
@@ -162,6 +208,9 @@ function createPostRepository(prisma) {
         const videogameRelation = videogameId
             ? { Videogames: { connect: { id_videogame: videogameId } } }
             : {};
+        const communityRelation = communityId
+            ? { Communities: { connect: { id_community: communityId } } }
+            : {};
         const post = await prisma.$transaction(async (tx) => {
             const createdPost = await tx.post.create({
                 data: {
@@ -172,6 +221,7 @@ function createPostRepository(prisma) {
                     status: "ACTIVE",
                     User: { connect: { id_user: userId } },
                     ...videogameRelation,
+                    ...communityRelation,
                     PostImages: {
                         create: images.map((imageUrl, index) => ({
                             id_image: crypto.randomUUID(),

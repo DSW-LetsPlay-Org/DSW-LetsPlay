@@ -77,13 +77,20 @@ async function runWithRetry(operation) {
  * @param {Function} props.onCreated - Callback invoked with the created post.
  * @returns {JSX.Element} The rendered modal dialog.
  */
-function CreatePostModalContent({ language, user, onClose, onCreated }) {
+function CreatePostModalContent({ language, user, community = null, onClose, onCreated }) {
     const translate = useTranslation(language);
     const titleId = useId();
     const contentId = useId();
+    const videogameSelectId = useId();
+    const communityVideogames = Array.isArray(community?.videogames)
+        ? community.videogames
+        : [];
     const [content, setContent] = useState("");
     const [images, setImages] = useState([]);
     const [isSpoiler, setIsSpoiler] = useState(false);
+    const [videogameId, setVideogameId] = useState(() => (
+        communityVideogames.length === 1 ? communityVideogames[0].id_videogame : ""
+    ));
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState(null);
     const [imagesError, setImagesError] = useState(null);
@@ -205,6 +212,10 @@ function CreatePostModalContent({ language, user, onClose, onCreated }) {
             setSubmitError(translate("createPost.errors.required"));
             return;
         }
+        if (community && !videogameId) {
+            setSubmitError(translate("createPost.communityVideogameRequired"));
+            return;
+        }
 
         setIsSubmitting(true);
         setSubmitError(null);
@@ -216,6 +227,8 @@ function CreatePostModalContent({ language, user, onClose, onCreated }) {
                 content,
                 imageUrls,
                 isSpoiler,
+                communityId: community?.id_community ?? null,
+                videogameId: community ? videogameId : null,
             }));
             isPublishedRef.current = true;
             await clearPostDraft();
@@ -228,7 +241,8 @@ function CreatePostModalContent({ language, user, onClose, onCreated }) {
     }
 
     const isPublishDisabled = isSubmitting
-        || (content.trim() === "" && images.length === 0);
+        || (content.trim() === "" && images.length === 0)
+        || (Boolean(community) && !videogameId);
 
     return (
         <div
@@ -258,6 +272,47 @@ function CreatePostModalContent({ language, user, onClose, onCreated }) {
                 </header>
 
                 <form className="create-post-form" onSubmit={handleSubmit}>
+                    {community && (
+                        <div className="create-post-community-box">
+                            <div className="create-post-community-badge">
+                                {translate("createPost.communityPostingIn", {
+                                    name: community.name,
+                                })}
+                            </div>
+                            <div className="create-post-community-game">
+                                <label
+                                    htmlFor={videogameSelectId}
+                                    className="create-post-community-label"
+                                >
+                                    {translate("createPost.communityVideogameLabel")}
+                                </label>
+                                <select
+                                    id={videogameSelectId}
+                                    className="create-post-community-select"
+                                    value={videogameId}
+                                    onChange={(event) => {
+                                        setVideogameId(event.target.value);
+                                        if (submitError) {
+                                            setSubmitError(null);
+                                        }
+                                    }}
+                                    disabled={isSubmitting || communityVideogames.length === 0}
+                                >
+                                    <option value="">
+                                        {communityVideogames.length === 0
+                                            ? translate("createPost.communityNoGames")
+                                            : translate("createPost.communityVideogamePlaceholder")}
+                                    </option>
+                                    {communityVideogames.map((game) => (
+                                        <option key={game.id_videogame} value={game.id_videogame}>
+                                            {game.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+                    )}
+
                     <div className="create-post-author">
                         <UserAvatar
                             name={user.displayName || user.username}
@@ -390,7 +445,7 @@ function CreatePostModalContent({ language, user, onClose, onCreated }) {
  * @param {Function} props.onCreated - Callback invoked with the created post.
  * @returns {JSX.Element|null} The rendered modal dialog or null when closed.
  */
-function CreatePostModal({ isOpen, language, user, onClose, onCreated }) {
+function CreatePostModal({ isOpen, language, user, community = null, onClose, onCreated }) {
     if (!isOpen) {
         return null;
     }
@@ -399,6 +454,7 @@ function CreatePostModal({ isOpen, language, user, onClose, onCreated }) {
         <CreatePostModalContent
             language={language}
             user={user}
+            community={community}
             onClose={onClose}
             onCreated={onCreated}
         />
