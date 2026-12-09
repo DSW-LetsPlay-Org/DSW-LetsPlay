@@ -170,6 +170,7 @@ function sendJson(baseUrl, method, path, body, extraHeaders = {}) {
         headers: {
             "Content-Type": "application/json",
             Origin: DEFAULT_ORIGIN,
+            Cookie: SESSION_COOKIE,
             ...extraHeaders
         },
         body: JSON.stringify(body)
@@ -290,7 +291,7 @@ describe("Automated moderation — POST /api/videogames/:id/posts", () => {
             assert.equal(calls.createReport.length, 1);
 
             const report = calls.createReport[0];
-            assert.equal(report.reporterId, AUTHOR_ID);
+            assert.equal(report.reporterId, SESSION_USER_ID);
             assert.equal(report.contentType, "POST");
             assert.equal(report.reportedContentId, POST_ID);
             assert.equal(report.reason, "SPAM");
