@@ -250,7 +250,7 @@ function createApp(dependencies) {
             app.use(
                 "/api/posts",
                 originGuard,
-                createPostsRouter(postRepository, authRepository)
+                createPostsRouter(postRepository, authRepository, reportRepository)
             );
         }
         if (feedRepository) {

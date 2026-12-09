@@ -2,7 +2,7 @@
 
 ## Proyecto
 - Let's Play es una red social web para gamers: compartir publicaciones, crear comunidades y encontrar personas para jugar.
-- Stack: React + Vite (frontend), Express.js 5 (backend), PostgreSQL (base de datos principal) e imágenes en disco local del servidor (`apps/uploads/`, ruta guardada en PostgreSQL).
+- Stack: React + Vite (frontend), Express.js 5 (backend), PostgreSQL (base de datos principal) e imágenes en disco local del servidor (`apps/backend/uploads/`, ruta guardada en PostgreSQL).
 
 ## Estructura
 - `apps/frontend/`: cliente React con Vite. Lee `apps/frontend/AGENTS.md` antes de trabajar aquí.

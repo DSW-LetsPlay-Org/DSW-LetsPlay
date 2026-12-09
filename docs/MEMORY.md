@@ -3,10 +3,11 @@
 Memoria de la documentación. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50 líneas.
 
 ## Estado actual
-- Docs canónicos numerados: 1.1.1, 1.1.2, 1.2.1 a 1.2.5, 1.3.1, 1.3.2, 1.5.1 y 1.5.3.
-- `1.5.1` es una plantilla. `1.5.3` cubre el manejo de secretos. No existe `1.5.2`.
+- Docs canónicos numerados: 1.1.1, 1.1.2, 1.2.1 a 1.2.5, 1.3.1, 1.3.2, 1.5.1, 1.5.2 y 1.5.3.
+- `1.5.1` es una plantilla. `1.5.3` cubre el manejo de secretos.
 - Sueltos antiguos (`Requisitos funcionales.md`, `Casos de uso.md`, etc.) duplican el contenido de los numerados. No los edites.
-- `EstandarDeCodigo.md` está en versión 1.1 (2026-11-27), adaptado al código actual.
+- `EstandarDeCodigo.md` está en versión 1.1. El 2026-12-08 se actualizó para dejar la persistencia solo en PostgreSQL (líneas de stack, §4.4 y Anexo). La versión no se cambió. `1.2.4` y `1.5.2` (DEF-03) ya describen las imágenes en disco local (`apps/backend/uploads/`) con la ruta en PostgreSQL.
+- Filtro de contenido sensible (2026-12-08, rama `feat/messages-content-scan`): `1.2.3` tiene el flujo alterno FA04 en CU-35 (contenido inapropiado) y `1.5.1` incluye los mensajes privados entre los endpoints filtrados, con los casos CP-MOD-07 y CP-MOD-08.
 - Fase social (2026-11-27): privacidad, solicitudes y CU-29/30 implementados en código; CU-31/32 (mute), notificaciones y feed siguen fuera.
 - Búsqueda global (2026-12-07): CU-36 actualizado con filtros contextuales por género/plataforma (solo videojuegos), visibilidad de perfiles y de comunidades, y búsqueda solo con filtros (FA04). RF-114 sin cambios.
 
