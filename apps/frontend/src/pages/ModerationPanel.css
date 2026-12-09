@@ -196,9 +196,9 @@
 }
 
 .mod-status-pill--attended {
-    color: #1d8b4d;
-    border-color: #cde9d7;
-    background: #f2fbf5;
+    color: var(--lp-success, #86efac);
+    border-color: var(--lp-success-border, rgba(74, 222, 128, 0.35));
+    background: var(--lp-success-bg, rgba(34, 197, 94, 0.14));
 }
 
 .mod-status-pill--closed {
@@ -354,7 +354,7 @@
 .mod-btn--primary {
     background: var(--lp-primary);
     border: 1px solid var(--lp-primary);
-    color: #ffffff;
+    color: var(--lp-on-primary, #14111d);
 }
 
 .mod-btn--primary:hover:not(:disabled) {
@@ -363,13 +363,13 @@
 }
 
 .mod-btn--danger {
-    background: #fef3f2;
-    border: 1px solid #f4c7c3;
-    color: #b42318;
+    background: var(--lp-error-bg, rgba(239, 68, 68, 0.14));
+    border: 1px solid var(--lp-error-border, rgba(248, 113, 113, 0.35));
+    color: var(--lp-error, #fca5a5);
 }
 
 .mod-btn--danger:hover:not(:disabled) {
-    background: #fee4e2;
+    background: rgba(239, 68, 68, 0.24);
 }
 
 .mod-btn--danger-solid {
@@ -391,8 +391,8 @@
 .mod-confirm-box {
     padding: 12px;
     border-radius: 10px;
-    border: 1px solid #f4c7c3;
-    background: #fef3f2;
+    border: 1px solid var(--lp-error-border, rgba(248, 113, 113, 0.35));
+    background: var(--lp-error-bg, rgba(239, 68, 68, 0.14));
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -402,7 +402,7 @@
     margin: 0;
     font-size: 0.75rem;
     line-height: 1.45;
-    color: #7a271a;
+    color: var(--lp-error, #fca5a5);
 }
 
 .mod-feedback {
@@ -414,15 +414,15 @@
 }
 
 .mod-feedback--success {
-    background: #f2fbf5;
-    border: 1px solid #cde9d7;
-    color: #1d8b4d;
+    background: var(--lp-success-bg, rgba(34, 197, 94, 0.14));
+    border: 1px solid var(--lp-success-border, rgba(74, 222, 128, 0.35));
+    color: var(--lp-success, #86efac);
 }
 
 .mod-feedback--error {
-    background: #fef3f2;
-    border: 1px solid #f4c7c3;
-    color: #b42318;
+    background: var(--lp-error-bg, rgba(239, 68, 68, 0.14));
+    border: 1px solid var(--lp-error-border, rgba(248, 113, 113, 0.35));
+    color: var(--lp-error, #fca5a5);
 }
 
 .mod-state-box {

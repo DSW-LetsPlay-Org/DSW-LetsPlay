@@ -99,7 +99,7 @@
 }
 
 .survey-option-chip--selected {
-  color: #ffffff;
+  color: var(--lp-on-primary, #14111d);
   background: var(--lp-primary);
   border-color: var(--lp-primary);
 }
@@ -108,7 +108,7 @@
   margin: 0;
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #dc2626;
+  color: var(--lp-error, #fca5a5);
 }
 
 .survey-divider {
@@ -125,7 +125,7 @@
   font-family: var(--lp-font-body);
   font-size: 0.875rem;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--lp-on-primary, #14111d);
   background: var(--lp-primary);
   border: 0;
   border-radius: 999px;
