@@ -346,9 +346,28 @@ model User {
   Reaction                                                   Reaction[]
   Report_Report_id_reporterToUser                            Report[]                @relation("Report_id_reporterToUser")
   Report_Report_id_reviewed_byToUser                         Report[]                @relation("Report_id_reviewed_byToUser")
+  UserReview_UserReview_id_reviewed_userToUser               UserReview[]            @relation("UserReview_id_reviewed_userToUser")
+  UserReview_UserReview_id_reviewerToUser                    UserReview[]            @relation("UserReview_id_reviewerToUser")
   UserVideogames                                             UserVideogames[]
   VideogameRequests_VideogameRequests_id_adminToUser         VideogameRequests[]     @relation("VideogameRequests_id_adminToUser")
   VideogameRequests_VideogameRequests_id_requesterToUser     VideogameRequests[]     @relation("VideogameRequests_id_requesterToUser")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model UserReview {
+  id_review                              String    @id @db.Uuid
+  id_reviewer                            String    @db.Uuid
+  id_reviewed_user                       String    @db.Uuid
+  rating                                 Int
+  comment                                String?
+  created_at                             DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at                             DateTime? @db.Timestamptz(6)
+  User_UserReview_id_reviewed_userToUser User      @relation("UserReview_id_reviewed_userToUser", fields: [id_reviewed_user], references: [id_user], onDelete: Cascade, onUpdate: NoAction)
+  User_UserReview_id_reviewerToUser      User      @relation("UserReview_id_reviewerToUser", fields: [id_reviewer], references: [id_user], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([id_reviewer, id_reviewed_user], map: "uq_user_review_pair")
+  @@index([id_reviewed_user, created_at(sort: Desc)], map: "idx_user_review_reviewed_created")
 }
 
 /// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
