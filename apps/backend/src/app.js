@@ -327,6 +327,13 @@ function createApp(dependencies) {
     }));
 
     app.use((err, _req, res, _next) => {
+        if (err && (err.type === "entity.too.large" || err.status === 413)) {
+            res.status(413).json({
+                error: "File exceeds maximum allowed size",
+                code: "FILE_TOO_LARGE"
+            });
+            return;
+        }
         console.error(err);
         res.status(500).json({ error: "Internal server error" });
     });

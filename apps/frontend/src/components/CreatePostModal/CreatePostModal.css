@@ -302,6 +302,12 @@
     outline-offset: 2px;
 }
 
+.create-post-media-hint {
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--lp-text-muted);
+}
+
 .create-post-sr-only {
     position: absolute;
     width: 1px;

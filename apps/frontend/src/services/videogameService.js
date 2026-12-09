@@ -1,4 +1,5 @@
 import { apiFetch } from "./apiConfig.js";
+import { optimizeImageForUpload } from "./mediaUploadService.js";
 
 /**
  * Fetches the public catalog of approved videogames from the backend API.
@@ -175,12 +176,14 @@ export async function uploadPostImage(file, options = {}) {
         throw error;
     }
 
+    const preparedFile = await optimizeImageForUpload(file);
+
     const response = await apiFetch("/api/uploads/image", {
         method: "POST",
         headers: {
-            "Content-Type": file.type,
+            "Content-Type": preparedFile.type,
         },
-        body: file,
+        body: preparedFile,
         signal: options.signal,
     });
 
@@ -189,6 +192,9 @@ export async function uploadPostImage(file, options = {}) {
         const serverMessage = errorPayload?.error || errorPayload?.message;
         const error = new Error(serverMessage || `Failed to upload post image (${response.status})`);
         error.status = response.status;
+        if (errorPayload?.code) {
+            error.code = errorPayload.code;
+        }
         throw error;
     }
 
