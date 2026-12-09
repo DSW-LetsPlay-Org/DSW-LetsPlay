@@ -186,8 +186,39 @@ function normalizeViewState(savedState) {
  *
  * @returns {JSX.Element} The rendered application.
  */
+const THEME_STORAGE_KEY = "letsPlay.theme";
+const THEMES = { DARK: "dark", LIGHT: "light" };
+
+/**
+ * Loads the persisted theme preference, defaulting to dark mode.
+ *
+ * @returns {"dark"|"light"} Active theme name.
+ */
+function loadSavedTheme() {
+    try {
+        const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+        return stored === THEMES.LIGHT ? THEMES.LIGHT : THEMES.DARK;
+    } catch {
+        return THEMES.DARK;
+    }
+}
+
+/**
+ * Persists the selected theme preference in localStorage.
+ *
+ * @param {"dark"|"light"} theme - Theme to persist.
+ */
+function saveTheme(theme) {
+    try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+        // Ignore storage quota or private browsing errors cleanly.
+    }
+}
+
 function App() {
     const [language, setLanguage] = useState(DEFAULT_LANGUAGE);
+    const [theme, setTheme] = useState(loadSavedTheme);
     // Undefined while the session is checked with the server, null when signed out.
     const [currentUser, setCurrentUser] = useState(undefined);
     const [authView, setAuthView] = useState("login");
@@ -434,6 +465,42 @@ function App() {
 
     const libraryGameIds = new Set(libraryGames.map((item) => item.id_videogame));
 
+    useEffect(() => {
+        document.documentElement.setAttribute("data-theme", theme);
+        saveTheme(theme);
+    }, [theme]);
+
+    function handleToggleTheme() {
+        setTheme((prev) => (prev === THEMES.DARK ? THEMES.LIGHT : THEMES.DARK));
+    }
+
+    function renderThemeToggle() {
+        const isDark = theme === THEMES.DARK;
+        const nextLabel = isDark ? translate("header.themeLight") : translate("header.themeDark");
+
+        return (
+            <button
+                type="button"
+                className="app-theme-button"
+                aria-label={translate("header.themeToggle")}
+                aria-pressed={isDark}
+                onClick={handleToggleTheme}
+            >
+                {isDark ? (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4" />
+                        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                    </svg>
+                ) : (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                    </svg>
+                )}
+                <span>{nextLabel}</span>
+            </button>
+        );
+    }
+
     function renderLanguageToggle() {
         return (
             <div
@@ -523,7 +590,7 @@ function App() {
 
     function renderGateLayout(content) {
         return (
-            <div className="app">
+            <div className="app" data-theme={theme}>
                 <header className="app-header">
                     <p className="app-brand">
                         <span className="app-brand-name">{translate("header.title")}</span>
@@ -531,6 +598,7 @@ function App() {
 
                     <div className="app-header-actions">
                         {currentUser && renderUserBar()}
+                        {renderThemeToggle()}
                         {renderLanguageToggle()}
                     </div>
                 </header>
@@ -687,7 +755,7 @@ function App() {
 
     if (isAdminRoute) {
         return (
-            <div className="app">
+            <div className="app" data-theme={theme}>
                 <header className="app-header app-header--admin">
                     <div className="app-brand app-brand--static">
                         <span className="app-brand-avatar" aria-hidden="true">L</span>
@@ -702,6 +770,7 @@ function App() {
 
                     <div className="app-header-actions">
                         {renderUserBar()}
+                        {renderThemeToggle()}
                         {renderLanguageToggle()}
                         <a href="/" className="app-admin-back-link">
                             {translate("adminHeader.backToApp")}
@@ -717,7 +786,7 @@ function App() {
     }
 
     return (
-        <div className="app">
+        <div className="app" data-theme={theme}>
             <header className="app-header">
                 <button
                     type="button"
@@ -746,6 +815,7 @@ function App() {
 
                 <div className="app-header-actions">
                     {renderUserBar()}
+                    {renderThemeToggle()}
                     {renderLanguageToggle()}
 
                     <button

@@ -273,7 +273,7 @@
 }
 
 .game-detail-post-cta:hover {
-    background: #efe2e2;
+    background: rgba(201, 143, 143, 0.24);
     border-color: var(--lp-primary);
 }
 
@@ -282,7 +282,7 @@
     border-radius: 999px;
     border: 1px solid transparent;
     background: var(--lp-primary);
-    color: #ffffff;
+    color: var(--lp-on-primary, #14111d);
     font-family: var(--lp-font-body);
     font-size: 0.8125rem;
     font-weight: 700;
@@ -301,7 +301,7 @@
 }
 
 .game-detail-library-cta--saved:hover {
-    background: #efe2e2;
+    background: rgba(201, 143, 143, 0.24);
     border-color: var(--lp-primary);
 }
 
@@ -886,7 +886,7 @@
 }
 
 .game-detail-post-action-pill--active:hover {
-    background: #efe2e2;
+    background: rgba(201, 143, 143, 0.24);
     border-color: var(--lp-primary-hover);
     color: var(--lp-primary-hover);
 }
