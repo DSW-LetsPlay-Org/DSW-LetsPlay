@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_LANGUAGE, LANGUAGE_CODES } from "./i18n/i18n.js";
 import { useTranslation } from "./hooks/useTranslation.js";
 import ExploreGames from "./pages/ExploreGames.jsx";
@@ -242,6 +242,8 @@ function App() {
     const [lfgPreselectedGameId, setLfgPreselectedGameId] = useState(
         initialViewState.lfgPreselectedGameId
     );
+    const [isMobileNavigationOpen, setIsMobileNavigationOpen] = useState(false);
+    const mobileNavigationButtonRef = useRef(null);
     const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
     const [postsReloadTick, setPostsReloadTick] = useState(0);
     const [searchDraft, setSearchDraft] = useState("");
@@ -250,6 +252,12 @@ function App() {
     const [searchFilters, setSearchFilters] = useState(EMPTY_SEARCH_FILTERS);
     const [libraryGames, setLibraryGames] = useState(loadLibraryGames);
     const translate = useTranslation(language);
+    const handleCloseMobileNavigation = useCallback(() => {
+        setIsMobileNavigationOpen(false);
+        if (isMobileNavigationOpen) {
+            mobileNavigationButtonRef.current?.focus();
+        }
+    }, [isMobileNavigationOpen]);
     const videogameFilterOptions = useVideogameFilterOptions({
         enabled: Boolean(currentUser)
     });
@@ -393,6 +401,7 @@ function App() {
     }
 
     function handleSelectView(view) {
+        handleCloseMobileNavigation();
         if (view === VIEWS.LFG) {
             setLfgPreselectedGameId("");
         }
@@ -448,9 +457,45 @@ function App() {
     }
 
     function handleSelectGame(gameId) {
+        handleCloseMobileNavigation();
         setActiveView(VIEWS.EXPLORE);
         setSelectedGameId(gameId);
     }
+
+    useEffect(() => {
+        if (!isMobileNavigationOpen) {
+            return undefined;
+        }
+
+        function handleNavigationKeyDown(event) {
+            if (event.key === "Escape") {
+                handleCloseMobileNavigation();
+                return;
+            }
+            if (event.key !== "Tab") {
+                return;
+            }
+
+            const sidebar = document.getElementById("app-sidebar");
+            const focusableElements = sidebar.querySelectorAll("button:not(:disabled)");
+            const firstFocusableElement = focusableElements[0];
+            const lastFocusableElement = focusableElements[focusableElements.length - 1];
+
+            if (!sidebar.contains(document.activeElement)) {
+                event.preventDefault();
+                firstFocusableElement?.focus();
+            } else if (event.shiftKey && document.activeElement === firstFocusableElement) {
+                event.preventDefault();
+                lastFocusableElement?.focus();
+            } else if (!event.shiftKey && document.activeElement === lastFocusableElement) {
+                event.preventDefault();
+                firstFocusableElement?.focus();
+            }
+        }
+
+        document.addEventListener("keydown", handleNavigationKeyDown);
+        return () => document.removeEventListener("keydown", handleNavigationKeyDown);
+    }, [isMobileNavigationOpen, handleCloseMobileNavigation]);
 
     function handleToggleLibraryGame(game) {
         if (!game || typeof game.id_videogame !== "string") {
@@ -550,6 +595,54 @@ function App() {
                     {translate("auth.session.logout")}
                 </button>
             </div>
+        );
+    }
+
+    function renderNotificationsButton() {
+        return (
+            <button
+                type="button"
+                className="app-notif-button"
+                disabled
+                aria-label={translate("header.notifications")}
+                title={translate("common.comingSoon")}
+            >
+                <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
+            </button>
+        );
+    }
+
+    function renderHeaderActions() {
+        return (
+            <>
+                {renderUserBar()}
+                {renderThemeToggle()}
+                {renderLanguageToggle()}
+                <button
+                    type="button"
+                    className="app-create-post-button"
+                    onClick={() => {
+                        setIsMobileNavigationOpen(false);
+                        setIsCreatePostOpen(true);
+                    }}
+                >
+                    {translate("header.createPost")}
+                </button>
+                {renderNotificationsButton()}
+            </>
         );
     }
 
@@ -810,6 +903,33 @@ function App() {
                     <span className="app-brand-name">{translate("header.title")}</span>
                 </button>
 
+                <button
+                    type="button"
+                    className="app-mobile-navigation-button"
+                    ref={mobileNavigationButtonRef}
+                    aria-label={translate(
+                        isMobileNavigationOpen
+                            ? "sidebar.closeNavigation"
+                            : "sidebar.openNavigation"
+                    )}
+                    aria-controls="app-sidebar"
+                    aria-expanded={isMobileNavigationOpen}
+                    onClick={() => setIsMobileNavigationOpen(true)}
+                >
+                    <svg
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+
                 <div className="app-header-search">
                     <Omnibox
                         language={language}
@@ -827,35 +947,53 @@ function App() {
                 </div>
 
                 <div className="app-header-actions">
-                    {renderUserBar()}
-                    {renderThemeToggle()}
-                    {renderLanguageToggle()}
-
-                    <button
-                        type="button"
-                        className="app-create-post-button"
-                        onClick={() => setIsCreatePostOpen(true)}
-                    >
-                        {translate("header.createPost")}
-                    </button>
-
-                    <button
-                        type="button"
-                        className="app-notif-button"
-                        disabled
-                        aria-label={translate("header.notifications")}
-                        title={translate("common.comingSoon")}
-                    >
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-                        </svg>
-                    </button>
+                    {renderHeaderActions()}
                 </div>
             </header>
 
             <div className="app-body">
-                <aside className="app-sidebar" aria-label={translate("sidebar.navigationLabel")}>
+                {isMobileNavigationOpen && (
+                    <button
+                        type="button"
+                        className="app-sidebar-backdrop"
+                        aria-label={translate("sidebar.closeNavigation")}
+                        onClick={handleCloseMobileNavigation}
+                    />
+                )}
+                <aside
+                    id="app-sidebar"
+                    className={`app-sidebar${isMobileNavigationOpen ? " app-sidebar--open" : ""}`}
+                    role={isMobileNavigationOpen ? "dialog" : undefined}
+                    aria-modal={isMobileNavigationOpen ? "true" : undefined}
+                    aria-label={translate("sidebar.navigationLabel")}
+                >
+                    <div className="app-sidebar-tools">
+                        {isMobileNavigationOpen && (
+                            <button
+                                type="button"
+                                className="app-sidebar-close"
+                                autoFocus
+                                aria-label={translate("sidebar.closeNavigation")}
+                                onClick={handleCloseMobileNavigation}
+                            >
+                                <svg
+                                    width="20"
+                                    height="20"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    aria-hidden="true"
+                                >
+                                    <path d="m18 6-12 12M6 6l12 12" />
+                                </svg>
+                            </button>
+                        )}
+                        <div className="app-sidebar-actions">
+                            {renderHeaderActions()}
+                        </div>
+                    </div>
                     <nav className="app-sidebar-section" aria-label={translate("header.nav.navigation")}>
                         <p className="app-sidebar-heading">
                             {translate("sidebar.exploreSection")}

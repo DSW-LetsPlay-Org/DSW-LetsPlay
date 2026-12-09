@@ -67,6 +67,8 @@ const en = {
     },
     sidebar: {
         navigationLabel: "Sidebar navigation",
+        openNavigation: "Open navigation",
+        closeNavigation: "Close navigation",
         exploreSection: "EXPLORE",
         communitiesSection: "COMMUNITIES",
         yourGamesSection: "YOUR GAMES",
