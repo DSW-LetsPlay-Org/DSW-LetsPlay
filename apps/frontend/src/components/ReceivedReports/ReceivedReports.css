@@ -1,0 +1,248 @@
+.received-reports {
+    padding: 18px;
+    border: 1px solid var(--lp-border);
+    border-radius: 16px;
+    background: var(--lp-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-family: var(--lp-font-body);
+}
+
+.received-reports-title {
+    margin: 0;
+    color: var(--lp-text-primary);
+    font-family: var(--lp-font-display);
+    font-size: 15px;
+}
+
+.received-reports-description,
+.received-reports-state,
+.received-report-meta {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--lp-text-secondary);
+}
+
+.received-reports-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.received-report-item {
+    width: 100%;
+    padding: 12px;
+    box-sizing: border-box;
+    border: 1px solid var(--lp-border);
+    border-radius: 12px;
+    background: var(--lp-input-bg);
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font: inherit;
+    color: var(--lp-text-primary);
+}
+
+.received-report-item:hover {
+    border-color: var(--lp-primary);
+    background: var(--lp-primary-tint);
+}
+
+.received-report-item:focus-visible,
+.received-reports-button:focus-visible,
+.received-reports-link:focus-visible {
+    outline: 2px solid var(--lp-primary);
+    outline-offset: 2px;
+}
+
+.received-report-item-reason {
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.received-report-item-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--lp-text-secondary);
+}
+
+.received-report-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.received-report-heading {
+    margin: 0;
+    font-family: var(--lp-font-display);
+    font-size: 16px;
+    color: var(--lp-text-primary);
+}
+
+.received-report-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.received-report-block {
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--lp-input-bg);
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--lp-text-primary);
+}
+
+.received-report-block h5 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    color: var(--lp-text-secondary);
+}
+
+.received-report-block p {
+    margin: 0;
+}
+
+.received-report-block + .received-report-block,
+.received-report-block + .received-report-warning {
+    margin-top: 0;
+}
+
+.received-report-warning {
+    margin: 0;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid var(--lp-border);
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--lp-text-primary);
+}
+
+.received-reports-link {
+    align-self: flex-start;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--lp-primary);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.received-reports-button {
+    align-self: flex-start;
+    padding: 8px 14px;
+    border: 1px solid var(--lp-border);
+    border-radius: 999px;
+    background: var(--lp-surface);
+    color: var(--lp-text-primary);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.received-reports-button--primary {
+    border-color: var(--lp-primary);
+    background: var(--lp-primary);
+    color: var(--lp-surface);
+}
+
+.received-reports-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.received-appeal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.4);
+}
+
+.received-appeal-dialog {
+    width: 100%;
+    max-width: 480px;
+    padding: 20px;
+    box-sizing: border-box;
+    border-radius: 16px;
+    background: var(--lp-surface);
+    color: var(--lp-text-primary);
+    font-family: var(--lp-font-body);
+}
+
+.received-appeal-dialog h4 {
+    margin: 0 0 12px;
+    font-family: var(--lp-font-display);
+    font-size: 16px;
+}
+
+.received-appeal-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.received-appeal-fieldset {
+    margin: 0;
+    padding: 0;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+}
+
+.received-appeal-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.received-appeal-label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+}
+
+.received-appeal-textarea {
+    padding: 10px;
+    box-sizing: border-box;
+    border: 1px solid var(--lp-border);
+    border-radius: 12px;
+    background: var(--lp-input-bg);
+    color: var(--lp-text-primary);
+    font: inherit;
+    resize: vertical;
+}
+
+.received-appeal-error {
+    margin: 0;
+    font-size: 13px;
+    color: var(--lp-text-primary);
+}
+
+.received-appeal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.received-appeal-actions .received-reports-button {
+    align-self: auto;
+}

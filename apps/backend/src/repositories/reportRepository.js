@@ -1,9 +1,18 @@
 const crypto = require("node:crypto");
+const { AUTO_MOD_PREFIX } = require("../moderation/contentModerator");
 
 // Temporary demo user until authentication is implemented.
 const DEMO_USER_ID = "10000000-0000-4000-8000-000000000001";
 const DEFAULT_REMOVAL_COMMENT = "Content removed by moderator";
 const RECORD_NOT_FOUND_CODE = "P2025";
+const UNIQUE_VIOLATION_CODE = "P2002";
+const UNRESOLVED_REPORT_STATUSES = ["PENDING", "IN_REVIEW"];
+const AUTO_MOD_PREFIX_REGEX = /^(?:\[AUTO-MOD\]\s*)+/i;
+const REMOVAL_GRACE_PERIOD_HOURS = 24;
+const MILLISECONDS_PER_HOUR = 60 * 60 * 1000;
+const APPEAL_NOT_FOUND_ERROR = "APPEAL_NOT_FOUND";
+const APPEAL_REPORT_CLOSED_ERROR = "REPORT_CLOSED";
+const APPEAL_ALREADY_EXISTS_ERROR = "APPEAL_EXISTS";
 
 const CREATED_REPORT_SELECT = {
     id_report: true,
@@ -30,7 +39,33 @@ const UPDATED_REPORT_SELECT = {
     id_reviewed_by: true,
     review_comment: true,
     created_at: true,
+    reviewed_at: true,
+    removal_scheduled_at: true
+};
+
+const APPEAL_SELECT = {
+    id_appeal: true,
+    id_report: true,
+    appeal_type: true,
+    message: true,
+    status: true,
+    review_comment: true,
+    created_at: true,
     reviewed_at: true
+};
+
+const RECEIVED_REPORT_SELECT = {
+    id_report: true,
+    content_type: true,
+    id_reported_content: true,
+    reason: true,
+    description: true,
+    status: true,
+    review_comment: true,
+    created_at: true,
+    reviewed_at: true,
+    removal_scheduled_at: true,
+    ReportAppeals: { select: APPEAL_SELECT }
 };
 
 const REPORT_LIST_SELECT = {
@@ -45,6 +80,15 @@ const REPORTED_USER_SELECT = {
     display_name: true,
     description: true,
     account_status: true
+};
+
+const PRIORITY_REPORT_SELECT = {
+    id_report: true,
+    id_reporter: true,
+    content_type: true,
+    id_reported_content: true,
+    description: true,
+    created_at: true
 };
 
 function resolveUserReportContent(user) {
@@ -108,12 +152,297 @@ function resolveReportedContent(report, contentById) {
 }
 
 /**
+ * Checks whether a report row was created by the automated moderation filter.
+ *
+ * @param {{ description?: string }} report - Report row.
+ * @returns {boolean} True when the description carries the "[AUTO-MOD]" prefix.
+ */
+function isAutoModeratedReport(report) {
+    return typeof report.description === "string"
+        && report.description.startsWith(AUTO_MOD_PREFIX);
+}
+
+/**
+ * Removes the automated moderation prefix from a report description.
+ *
+ * @param {string} description - Raw report description.
+ * @returns {string} Description without the "[AUTO-MOD]" prefix.
+ */
+function stripAutoModPrefix(description) {
+    return description.replace(AUTO_MOD_PREFIX_REGEX, "").trim();
+}
+
+/**
+ * Maps a report row to the view shared by the reporter-facing and moderation endpoints.
+ *
+ * @param {object} report - Report row with reporter identity already removed.
+ * @param {{ posts: Map, lfgPosts: Map, comments: Map, users?: Map }} contentById - Content index.
+ * @returns {object} Report view with reported content preview and automated flag.
+ */
+function toReportView(report, contentById) {
+    return {
+        id_report: report.id_report,
+        content_type: report.content_type,
+        id_reported_content: report.id_reported_content,
+        reason: report.reason,
+        description: stripAutoModPrefix(report.description),
+        status: report.status,
+        review_comment: report.review_comment,
+        created_at: report.created_at,
+        reviewed_at: report.reviewed_at,
+        removal_scheduled_at: report.removal_scheduled_at,
+        is_auto_moderated: isAutoModeratedReport(report),
+        ...resolveReportedContent(report, contentById)
+    };
+}
+
+/**
+ * Resolves the author account of a reported post, including LFG posts.
+ *
+ * @param {string} contentId - Reported content identifier.
+ * @param {{ posts: Map, lfgPosts: Map }} contentById - Reported content indexed by id.
+ * @returns {string|null} Author account id or null when the post no longer exists.
+ */
+function resolvePostAuthorId(contentId, contentById) {
+    const post = contentById.posts.get(contentId);
+    const lfgPost = contentById.lfgPosts.get(contentId);
+    return post?.id_user ?? lfgPost?.id_user ?? null;
+}
+
+/**
+ * Resolves the account a report is attributed to: the reported account itself or the
+ * author of the reported post or comment.
+ *
+ * @param {{ content_type: string, id_reported_content: string }} report - Report row.
+ * @param {{ posts: Map, lfgPosts: Map, comments: Map }} contentById - Content indexed by id.
+ * @returns {string|null} Account id or null when the author cannot be resolved.
+ */
+function resolveReportAccountId(report, contentById) {
+    if (report.content_type === "USER") {
+        return report.id_reported_content;
+    }
+    if (report.content_type === "POST") {
+        return resolvePostAuthorId(report.id_reported_content, contentById);
+    }
+    if (report.content_type === "COMMENT") {
+        return contentById.comments.get(report.id_reported_content)?.id_user ?? null;
+    }
+    return null;
+}
+
+/**
+ * Resolves the grouping key of a report for the requested priority content type.
+ *
+ * @param {{ content_type: string, id_reported_content: string }} report - Report row.
+ * @param {"POST"|"USER"} contentType - Priority ranking content type.
+ * @param {{ posts: Map, lfgPosts: Map, comments: Map }} contentById - Content indexed by id.
+ * @returns {string|null} Grouping key or null when the report is out of scope.
+ */
+function resolvePriorityGroupKey(report, contentType, contentById) {
+    if (contentType === "POST") {
+        return report.content_type === "POST" ? report.id_reported_content : null;
+    }
+    return resolveReportAccountId(report, contentById);
+}
+
+/**
+ * Creates the accumulator of a priority group from its first report.
+ *
+ * @param {string} key - Grouping key.
+ * @param {{
+ *   id_report: string,
+ *   id_reporter: string,
+ *   description: string,
+ *   created_at: string
+ * }} report - First report row of the group.
+ * @returns {object} Priority group accumulator.
+ */
+function createPriorityGroup(key, report) {
+    const isAutoModerated = isAutoModeratedReport(report);
+    return {
+        key,
+        reportIds: [report.id_report],
+        reporters: new Set(isAutoModerated ? [] : [report.id_reporter]),
+        reportCount: 1,
+        autoModCount: isAutoModerated ? 1 : 0,
+        lastReportedAt: report.created_at
+    };
+}
+
+/**
+ * Adds a report to an existing priority group accumulator.
+ *
+ * @param {object} group - Priority group accumulator.
+ * @param {{
+ *   id_report: string,
+ *   id_reporter: string,
+ *   description: string,
+ *   created_at: string
+ * }} report - Report row to accumulate.
+ * @returns {void}
+ */
+function addReportToPriorityGroup(group, report) {
+    const isAutoModerated = isAutoModeratedReport(report);
+    group.reportIds.push(report.id_report);
+    group.reportCount += 1;
+    group.autoModCount += isAutoModerated ? 1 : 0;
+    if (!isAutoModerated) {
+        group.reporters.add(report.id_reporter);
+    }
+    if (Date.parse(report.created_at) > Date.parse(group.lastReportedAt)) {
+        group.lastReportedAt = report.created_at;
+    }
+}
+
+/**
+ * Groups unresolved reports by reported post or by attributed account.
+ *
+ * @param {object[]} reports - Unresolved report rows.
+ * @param {"POST"|"USER"} contentType - Priority ranking content type.
+ * @param {{ posts: Map, lfgPosts: Map, comments: Map }} contentById - Content indexed by id.
+ * @returns {Map<string, object>} Priority groups indexed by grouping key.
+ */
+function buildPriorityGroups(reports, contentType, contentById) {
+    const groups = new Map();
+    reports.forEach((report) => {
+        const key = resolvePriorityGroupKey(report, contentType, contentById);
+        if (!key) {
+            return;
+        }
+        const existingGroup = groups.get(key);
+        if (existingGroup) {
+            addReportToPriorityGroup(existingGroup, report);
+            return;
+        }
+        groups.set(key, createPriorityGroup(key, report));
+    });
+    return groups;
+}
+
+/**
+ * Compares two priority groups by distinct reporters, then total reports, then recency.
+ *
+ * @param {object} first - Priority group accumulator.
+ * @param {object} second - Priority group accumulator.
+ * @returns {number} Negative when the first group must rank before the second one.
+ */
+function comparePriorityGroups(first, second) {
+    const byReporters = second.reporters.size - first.reporters.size;
+    if (byReporters !== 0) {
+        return byReporters;
+    }
+    const byReportCount = second.reportCount - first.reportCount;
+    if (byReportCount !== 0) {
+        return byReportCount;
+    }
+    const byRecency = Date.parse(second.lastReportedAt) - Date.parse(first.lastReportedAt);
+    if (byRecency !== 0) {
+        return byRecency;
+    }
+    return first.key.localeCompare(second.key);
+}
+
+/**
+ * Filters and sorts priority groups by the requested threshold and limit.
+ *
+ * @param {Map<string, object>} groups - Priority groups indexed by grouping key.
+ * @param {{ minReporters: number, limit: number }} ranking - Ranking thresholds.
+ * @returns {object[]} Ranked priority group accumulators.
+ */
+function rankPriorityGroups(groups, { minReporters, limit }) {
+    return [...groups.values()]
+        .filter((group) => group.reporters.size >= minReporters)
+        .sort(comparePriorityGroups)
+        .slice(0, limit);
+}
+
+/**
+ * Maps a priority group accumulator to the API representation of the ranking.
+ *
+ * @param {object} group - Priority group accumulator.
+ * @param {"POST"|"USER"} contentType - Priority ranking content type.
+ * @param {{ posts: Map, lfgPosts: Map }} contentById - Reported content indexed by id.
+ * @param {Map<string, object>} accountsById - Accounts indexed by id.
+ * @returns {object} Priority ranking item.
+ */
+function toPriorityItem(group, contentType, contentById, accountsById) {
+    const content = contentType === "USER"
+        ? resolveUserReportContent(accountsById.get(group.key))
+        : resolveReportedContent(
+            { content_type: "POST", id_reported_content: group.key },
+            contentById
+        );
+
+    return {
+        content_type: contentType,
+        id_reported_content: group.key,
+        report_count: group.reportCount,
+        distinct_reporter_count: group.reporters.size,
+        auto_mod_count: group.autoModCount,
+        last_reported_at: group.lastReportedAt,
+        report_ids: group.reportIds,
+        ...content
+    };
+}
+
+/**
+ * Replaces the content and images of a post with a review placeholder.
+ *
+ * @param {object} post - Public post shape.
+ * @returns {object} Censored post without content or images.
+ */
+function censorPost(post) {
+    return {
+        ...post,
+        content: null,
+        image_url: null,
+        image_urls: [],
+        is_under_review: true
+    };
+}
+
+/**
+ * Hides the content of posts that are under review: an unresolved report, a pending appeal,
+ * or a scheduled removal that has not been applied yet.
+ *
+ * @param {import("@prisma/client").PrismaClient} prisma - Prisma client instance.
+ * @param {Array<{ id_post: string }>} posts - Public posts to check.
+ * @returns {Promise<Array<object>>} Posts with `is_under_review`; censored posts lose content and images.
+ * @throws {Error} When the database query fails.
+ */
+async function applyReviewCensorship(prisma, posts) {
+    if (posts.length === 0) {
+        return posts;
+    }
+    const reviewedReports = await prisma.report.findMany({
+        where: {
+            content_type: "POST",
+            id_reported_content: { in: posts.map((post) => post.id_post) },
+            OR: [
+                { status: { in: UNRESOLVED_REPORT_STATUSES } },
+                { removal_scheduled_at: { not: null } },
+                { ReportAppeals: { is: { status: "PENDING" } } }
+            ]
+        },
+        select: { id_reported_content: true }
+    });
+    const underReviewIds = new Set(reviewedReports.map((report) => report.id_reported_content));
+
+    return posts.map((post) => (
+        underReviewIds.has(post.id_post)
+            ? censorPost(post)
+            : { ...post, is_under_review: false }
+    ));
+}
+
+/**
  * Creates a reusable repository for persisting and moderating content reports.
  *
  * @param {import("@prisma/client").PrismaClient} prisma - Prisma client instance.
  * @returns {{
  *   createReport: Function,
  *   findReports: Function,
+ *   findPriorityReports: Function,
  *   updateReportStatus: Function,
  *   removeReportedContentAndAttend: Function
  * }} Report repository methods.
@@ -174,15 +503,15 @@ function createReportRepository(prisma) {
         const [posts, lfgPosts, comments, users] = await Promise.all([
             prisma.post.findMany({
                 where: { id_post: { in: postIds } },
-                select: { id_post: true, content: true, status: true }
+                select: { id_post: true, id_user: true, content: true, status: true }
             }),
             prisma.lfgPost.findMany({
                 where: { id_lfg: { in: postIds } },
-                select: { id_lfg: true, description: true, status: true }
+                select: { id_lfg: true, id_user: true, description: true, status: true }
             }),
             prisma.comment.findMany({
                 where: { id_comment: { in: idsOfType("COMMENT") } },
-                select: { id_comment: true, content: true }
+                select: { id_comment: true, id_user: true, content: true }
             }),
             userIds.length > 0
                 ? prisma.user.findMany({
@@ -275,6 +604,58 @@ function createReportRepository(prisma) {
     }
 
     /**
+     * Loads the accounts of a priority ranking, including authors that were never reported.
+     *
+     * @param {string[]} accountIds - Account identifiers of the ranked groups.
+     * @returns {Promise<Map<string, object>>} Accounts indexed by id.
+     */
+    async function findAccountsById(accountIds) {
+        if (accountIds.length === 0) {
+            return new Map();
+        }
+        const users = await prisma.user.findMany({
+            where: { id_user: { in: accountIds } },
+            select: REPORTED_USER_SELECT
+        });
+        return new Map(users.map((user) => [user.id_user, user]));
+    }
+
+    /**
+     * Ranks the most reported posts or accounts among unresolved reports, ordering by the
+     * number of distinct human reporters so a single account cannot inflate the ranking.
+     *
+     * @param {{
+     *   contentType: "POST" | "USER",
+     *   minReporters: number,
+     *   limit: number
+     * }} params - Priority ranking parameters.
+     * @returns {Promise<object[]>} Ranked priority items with their unresolved report ids.
+     * @throws {Error} When the database query fails.
+     * @example
+     * const items = await reportRepository.findPriorityReports({
+     *     contentType: "USER",
+     *     minReporters: 2,
+     *     limit: 10
+     * });
+     */
+    async function findPriorityReports({ contentType, minReporters, limit }) {
+        const reports = await prisma.report.findMany({
+            where: { status: { in: UNRESOLVED_REPORT_STATUSES } },
+            select: PRIORITY_REPORT_SELECT
+        });
+        const contentById = await findReportedContentById(reports);
+        const groups = buildPriorityGroups(reports, contentType, contentById);
+        const rankedGroups = rankPriorityGroups(groups, { minReporters, limit });
+        const accountsById = contentType === "USER"
+            ? await findAccountsById(rankedGroups.map((group) => group.key))
+            : new Map();
+
+        return rankedGroups.map((group) => (
+            toPriorityItem(group, contentType, contentById, accountsById)
+        ));
+    }
+
+    /**
      * Updates a report status and review metadata while satisfying chk_report_status_review.
      *
      * @param {{
@@ -310,7 +691,291 @@ function createReportRepository(prisma) {
     }
 
     /**
-     * Removes or hides reported content inside a transaction and marks the report as ATTENDED.
+     * Builds the filter that matches reports whose reported content belongs to an account.
+     *
+     * @param {string} userId - Account identifier.
+     * @returns {Promise<object>} Prisma `where` clause for the account's reports.
+     */
+    async function findOwnedReportWhere(userId) {
+        const [posts, lfgPosts, comments] = await Promise.all([
+            prisma.post.findMany({ where: { id_user: userId }, select: { id_post: true } }),
+            prisma.lfgPost.findMany({ where: { id_user: userId }, select: { id_lfg: true } }),
+            prisma.comment.findMany({ where: { id_user: userId }, select: { id_comment: true } })
+        ]);
+        const postIds = [...posts.map((post) => post.id_post), ...lfgPosts.map((lfg) => lfg.id_lfg)];
+
+        return {
+            OR: [
+                { content_type: "POST", id_reported_content: { in: postIds } },
+                { content_type: "COMMENT", id_reported_content: { in: comments.map((comment) => comment.id_comment) } },
+                { content_type: "USER", id_reported_content: userId }
+            ]
+        };
+    }
+
+    /**
+     * Executes the content removals whose grace period ended. Runs lazily when the account
+     * reads its reports, so no background job is needed.
+     *
+     * @param {string} userId - Account whose scheduled removals may be due.
+     * @returns {Promise<void>}
+     */
+    async function applyDueRemovals(userId) {
+        const ownedWhere = await findOwnedReportWhere(userId);
+        const dueReports = await prisma.report.findMany({
+            where: { AND: [ownedWhere, { removal_scheduled_at: { lte: new Date() } }] },
+            select: { id_report: true, content_type: true, id_reported_content: true }
+        });
+        if (dueReports.length === 0) {
+            return;
+        }
+
+        await prisma.$transaction(async (tx) => {
+            for (const report of dueReports) {
+                await removeReportedContent(tx, report);
+                await tx.report.update({
+                    where: { id_report: report.id_report },
+                    data: { removal_scheduled_at: null }
+                });
+            }
+        });
+    }
+
+    /**
+     * Lists the reports received by an account, without the reporter identity.
+     *
+     * @param {string} userId - Account identifier.
+     * @returns {Promise<object[]>} Reports ordered by creation date descending.
+     * @throws {Error} When the database query fails.
+     */
+    async function findReceivedReports(userId) {
+        await applyDueRemovals(userId);
+        const ownedWhere = await findOwnedReportWhere(userId);
+        const reports = await prisma.report.findMany({
+            where: ownedWhere,
+            select: RECEIVED_REPORT_SELECT,
+            orderBy: { created_at: "desc" }
+        });
+        const contentById = await findReportedContentById(reports);
+
+        return reports.map((report) => ({
+            ...toReportView(report, contentById),
+            appeal: report.ReportAppeals ?? null
+        }));
+    }
+
+    /**
+     * Loads one report received by an account. Returns null when the report belongs to another account.
+     *
+     * @param {string} userId - Account identifier.
+     * @param {string} reportId - Report identifier.
+     * @returns {Promise<object|null>} Report view or null when it is not the account's.
+     */
+    async function findReceivedReport(userId, reportId) {
+        await applyDueRemovals(userId);
+        const ownedWhere = await findOwnedReportWhere(userId);
+        const report = await prisma.report.findFirst({
+            where: { AND: [{ id_report: reportId }, ownedWhere] },
+            select: RECEIVED_REPORT_SELECT
+        });
+        if (!report) {
+            return null;
+        }
+        const contentById = await findReportedContentById([report]);
+
+        return { ...toReportView(report, contentById), appeal: report.ReportAppeals ?? null };
+    }
+
+    /**
+     * Creates the single appeal of a received report and cancels its scheduled removal.
+     *
+     * @param {{
+     *   userId: string,
+     *   reportId: string,
+     *   appealType: "UNJUST" | "MISTAKE",
+     *   message: string
+     * }} params - Appeal payload.
+     * @returns {Promise<{ appeal?: object, error?: string }>} Created appeal or the error code.
+     * @throws {Error} When the database query fails for a reason other than a duplicate appeal.
+     */
+    async function createReportAppeal({ userId, reportId, appealType, message }) {
+        const report = await findReceivedReport(userId, reportId);
+        if (!report) {
+            return { error: APPEAL_NOT_FOUND_ERROR };
+        }
+        if (report.status === "CLOSED") {
+            return { error: APPEAL_REPORT_CLOSED_ERROR };
+        }
+        if (report.appeal) {
+            return { error: APPEAL_ALREADY_EXISTS_ERROR };
+        }
+
+        try {
+            const appeal = await prisma.$transaction(async (tx) => {
+                const created = await tx.reportAppeals.create({
+                    data: {
+                        id_appeal: crypto.randomUUID(),
+                        id_report: reportId,
+                        id_user: userId,
+                        appeal_type: appealType,
+                        message
+                    },
+                    select: APPEAL_SELECT
+                });
+                await tx.report.update({
+                    where: { id_report: reportId },
+                    data: { removal_scheduled_at: null }
+                });
+                return created;
+            });
+            return { appeal };
+        } catch (error) {
+            if (error.code === UNIQUE_VIOLATION_CODE) {
+                return { error: APPEAL_ALREADY_EXISTS_ERROR };
+            }
+            throw error;
+        }
+    }
+
+    /**
+     * Lists appeals for moderation, oldest first, optionally filtered by status.
+     *
+     * @param {{ status?: "PENDING" | "ACCEPTED" | "REJECTED" }} [filters] - Optional status filter.
+     * @returns {Promise<object[]>} Appeal rows with the reported content summary.
+     */
+    async function findModerationAppeals({ status } = {}) {
+        const appeals = await prisma.reportAppeals.findMany({
+            where: status ? { status } : undefined,
+            select: {
+                id_appeal: true,
+                id_report: true,
+                appeal_type: true,
+                message: true,
+                status: true,
+                review_comment: true,
+                created_at: true,
+                reviewed_at: true,
+                Report: {
+                    select: {
+                        content_type: true,
+                        id_reported_content: true,
+                        reason: true,
+                        description: true,
+                        status: true,
+                        removal_scheduled_at: true
+                    }
+                },
+                User_ReportAppeals_id_userToUser: { select: { username: true, display_name: true } }
+            },
+            orderBy: { created_at: "asc" }
+        });
+        const contentById = await findReportedContentById(appeals.map((appeal) => appeal.Report));
+
+        return appeals.map(({ Report: report, User_ReportAppeals_id_userToUser: appellant, ...appeal }) => ({
+            ...appeal,
+            appellant_username: appellant.username,
+            appellant_display_name: appellant.display_name,
+            report: toReportView(report, contentById)
+        }));
+    }
+
+    /**
+     * Accepts or rejects a pending appeal. Only pending appeals can be reviewed.
+     *
+     * @param {{
+     *   appealId: string,
+     *   status: "ACCEPTED" | "REJECTED",
+     *   reviewComment?: string,
+     *   reviewerId?: string
+     * }} params - Appeal review payload.
+     * @returns {Promise<object|null>} Reviewed appeal or null when it is missing or already reviewed.
+     */
+    async function reviewReportAppeal({ appealId, status, reviewComment, reviewerId }) {
+        const { count } = await prisma.reportAppeals.updateMany({
+            where: { id_appeal: appealId, status: "PENDING" },
+            data: {
+                status,
+                review_comment: reviewComment || null,
+                id_reviewed_by: reviewerId || DEMO_USER_ID,
+                reviewed_at: new Date()
+            }
+        });
+        if (count === 0) {
+            return null;
+        }
+        return prisma.reportAppeals.findUnique({
+            where: { id_appeal: appealId },
+            select: APPEAL_SELECT
+        });
+    }
+
+    /**
+     * Finds the account that authored the reported post or comment, if it still exists.
+     *
+     * @param {object} tx - Prisma transaction client.
+     * @param {{ content_type: string, id_reported_content: string }} report - Report row.
+     * @returns {Promise<string|null>} Author identifier or null when there is no author to notify.
+     */
+    async function findContentOwnerId(tx, report) {
+        if (report.content_type === "COMMENT") {
+            const comment = await tx.comment.findUnique({
+                where: { id_comment: report.id_reported_content },
+                select: { id_user: true }
+            });
+            return comment?.id_user ?? null;
+        }
+        if (report.content_type !== "POST") {
+            return null;
+        }
+        const post = await tx.post.findUnique({
+            where: { id_post: report.id_reported_content },
+            select: { id_user: true }
+        });
+        if (post) {
+            return post.id_user;
+        }
+        const lfgPost = await tx.lfgPost.findUnique({
+            where: { id_lfg: report.id_reported_content },
+            select: { id_user: true }
+        });
+        return lfgPost?.id_user ?? null;
+    }
+
+    /**
+     * Schedules the removal of a post or comment after notifying its author. Content with no
+     * author (accounts) is removed immediately, as before.
+     *
+     * @param {object} tx - Prisma transaction client.
+     * @param {{
+     *   id_report: string,
+     *   content_type: string,
+     *   id_reported_content: string,
+     *   removal_scheduled_at: Date|null
+     * }} report - Report row being attended.
+     * @returns {Promise<Date|null>} Scheduled removal date, or null when removed immediately.
+     */
+    async function scheduleContentRemoval(tx, report) {
+        const ownerId = await findContentOwnerId(tx, report);
+        if (!ownerId) {
+            await removeReportedContent(tx, report);
+            return null;
+        }
+        if (!report.removal_scheduled_at) {
+            await tx.userNotifications.create({
+                data: {
+                    id_notification: crypto.randomUUID(),
+                    id_user: ownerId,
+                    id_report: report.id_report,
+                    type: "REMOVAL_SCHEDULED"
+                }
+            });
+        }
+        return new Date(Date.now() + REMOVAL_GRACE_PERIOD_HOURS * MILLISECONDS_PER_HOUR);
+    }
+
+    /**
+     * Schedules the removal of reported content, notifies its author, and marks the report as ATTENDED.
+     * The author can appeal within the grace period; the removal runs lazily once it ends.
      *
      * @param {{
      *   reportId: string,
@@ -326,13 +991,19 @@ function createReportRepository(prisma) {
         return prisma.$transaction(async (tx) => {
             const report = await tx.report.findUnique({
                 where: { id_report: reportId },
-                select: { id_report: true, content_type: true, id_reported_content: true, review_comment: true }
+                select: {
+                    id_report: true,
+                    content_type: true,
+                    id_reported_content: true,
+                    review_comment: true,
+                    removal_scheduled_at: true
+                }
             });
             if (!report) {
                 return null;
             }
 
-            await removeReportedContent(tx, report);
+            const removalScheduledAt = await scheduleContentRemoval(tx, report);
 
             return tx.report.update({
                 where: { id_report: reportId },
@@ -340,7 +1011,8 @@ function createReportRepository(prisma) {
                     status: "ATTENDED",
                     id_reviewed_by: resolvedReviewerId,
                     reviewed_at: new Date(),
-                    review_comment: resolvedReviewComment || (report.review_comment ?? DEFAULT_REMOVAL_COMMENT)
+                    review_comment: resolvedReviewComment || (report.review_comment ?? DEFAULT_REMOVAL_COMMENT),
+                    removal_scheduled_at: removalScheduledAt ?? undefined
                 },
                 select: UPDATED_REPORT_SELECT
             });
@@ -350,12 +1022,19 @@ function createReportRepository(prisma) {
     return {
         createReport,
         findReports,
+        findPriorityReports,
         updateReportStatus,
-        removeReportedContentAndAttend
+        removeReportedContentAndAttend,
+        findReceivedReports,
+        findReceivedReport,
+        createReportAppeal,
+        findModerationAppeals,
+        reviewReportAppeal
     };
 }
 
 module.exports = {
     DEMO_USER_ID,
+    applyReviewCensorship,
     createReportRepository
 };

@@ -1,0 +1,127 @@
+.mod-appeal-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.mod-appeal-item {
+    width: 100%;
+    padding: 12px;
+    box-sizing: border-box;
+    border: 1px solid var(--lp-border);
+    border-radius: 12px;
+    background: var(--lp-input-bg);
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font: inherit;
+    color: var(--lp-text-primary);
+}
+
+.mod-appeal-item:hover {
+    border-color: var(--lp-primary);
+    background: var(--lp-primary-tint);
+}
+
+.mod-appeal-item:focus-visible,
+.mod-appeal-button:focus-visible {
+    outline: 2px solid var(--lp-primary);
+    outline-offset: 2px;
+}
+
+.mod-appeal-item-title {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.mod-appeal-item-meta,
+.mod-appeal-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--lp-text-secondary);
+}
+
+.mod-appeal-review {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--lp-text-primary);
+}
+
+.mod-appeal-review p {
+    margin: 0;
+}
+
+.mod-appeal-block {
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--lp-input-bg);
+    line-height: 1.45;
+}
+
+.mod-appeal-block h4 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    color: var(--lp-text-secondary);
+}
+
+.mod-appeal-label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.mod-appeal-textarea {
+    padding: 10px;
+    box-sizing: border-box;
+    border: 1px solid var(--lp-border);
+    border-radius: 12px;
+    background: var(--lp-input-bg);
+    color: var(--lp-text-primary);
+    font: inherit;
+    resize: vertical;
+}
+
+.mod-appeal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.mod-appeal-button {
+    padding: 8px 14px;
+    border: 1px solid var(--lp-border);
+    border-radius: 999px;
+    background: var(--lp-surface);
+    color: var(--lp-text-primary);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.mod-appeal-button--primary {
+    border-color: var(--lp-primary);
+    background: var(--lp-primary);
+    color: var(--lp-surface);
+}
+
+.mod-appeal-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.mod-appeal-feedback {
+    margin: 0 0 12px;
+    font-size: 13px;
+    color: var(--lp-text-primary);
+}

@@ -32,6 +32,12 @@ Aplican también las reglas de `/AGENTS.md`. Este archivo añade las específica
 - Toda superficie que escriba texto de usuario pasa por `src/moderation/contentModerator.js` (`analyzeContent`).
 - El contenido bloqueado se rechaza con HTTP `400` y `errorKey: "inappropriateContent"` sin persistir ni revelar el término; usa `src/moderation/moderationGuard.js`.
 - El contenido sospechoso se guarda y crea un reporte `[AUTO-MOD]`, salvo en mensajes privados.
+- `GET /api/reports/priority` exige sesión y permiso de moderación. Solo cuenta reportes sin resolver (`PENDING` e `IN_REVIEW`), agrupa por publicación reportada (`contentType=POST`) o por cuenta atribuida (`contentType=USER`, que incluye los reportes a sus publicaciones y comentarios) y ordena por cantidad de usuarios distintos. Los reportes `[AUTO-MOD]` suman al total pero no al conteo de usuarios distintos. Reutiliza `findReportedContentById` y `resolveReportedContent`; no aplica sanciones.
+- `POST /api/reports/:id/remove-content` no elimina de inmediato: marca el reporte `ATTENDED`, fija `Report.removal_scheduled_at` a 24 h y crea una fila en `UserNotifications` (`REMOVAL_SCHEDULED`) para el autor. Solo aplica a `POST` (incluye LFG) y `COMMENT`; en `USER` se atiende sin programar.
+- La eliminación programada se ejecuta de forma perezosa: `findReceivedReports` y `findReceivedReport` ejecutan antes las eliminaciones vencidas de la cuenta (`applyDueRemovals`). No hay job en segundo plano.
+- `GET /api/reports/received` y `GET /api/reports/received/:id` devuelven solo reportes sobre contenido de la cuenta (publicaciones, LFG, comentarios y su propia cuenta) y nunca exponen `id_reporter`. Un reporte ajeno responde 404.
+- `POST /api/reports/received/:id/appeals` acepta una apelación por reporte (`UNJUST` o `MISTAKE`, mensaje de 1 a 1000 caracteres). Responde 404 si el reporte no es de la cuenta y 409 si está `CLOSED` o ya tiene apelación. Crear la apelación cancela la eliminación programada.
+- `GET /api/reports/appeals` y `PATCH /api/reports/appeals/:id` exigen permiso de moderación. Solo revisan apelaciones `PENDING`; la revisión no restaura contenido eliminado.
 
 ## Errores
 - Las rutas `async` envuelven su lógica en try/catch y llaman a `next(error)`.

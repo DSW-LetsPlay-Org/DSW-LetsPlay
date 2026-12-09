@@ -26,6 +26,61 @@ export const REPORT_REASONS = [
     "OTHER",
 ];
 
+export const PRIORITY_CONTENT_TYPES = {
+    POST: "POST",
+    USER: "USER",
+};
+
+const VALID_PRIORITY_CONTENT_TYPES = Object.values(PRIORITY_CONTENT_TYPES);
+
+export const REPORT_APPEAL_TYPES = {
+    UNJUST: "UNJUST",
+    MISTAKE: "MISTAKE",
+};
+
+export const REPORT_APPEAL_STATUSES = {
+    PENDING: "PENDING",
+    ACCEPTED: "ACCEPTED",
+    REJECTED: "REJECTED",
+};
+
+export const MAX_APPEAL_MESSAGE_LENGTH = 1000;
+
+const VALID_APPEAL_TYPES = Object.values(REPORT_APPEAL_TYPES);
+const VALID_APPEAL_REVIEW_STATUSES = [REPORT_APPEAL_STATUSES.ACCEPTED, REPORT_APPEAL_STATUSES.REJECTED];
+
+/**
+ * Checks whether a value is a positive integer that can be sent as a query parameter.
+ *
+ * @param {unknown} value - Candidate value.
+ * @returns {boolean} True when the value is a positive integer.
+ */
+function isPositiveInteger(value) {
+    return Number.isInteger(value) && value > 0;
+}
+
+/**
+ * Formats an ISO timestamp into a localized short date and time string.
+ *
+ * @param {string|null} isoDate - Date string coming from the API.
+ * @param {string} language - Active UI language code.
+ * @returns {string} Formatted date, or an empty string when the date is unavailable.
+ */
+export function formatReportDate(isoDate, language) {
+    if (!isoDate) {
+        return "";
+    }
+    const parsed = new Date(isoDate);
+    if (Number.isNaN(parsed.getTime())) {
+        return "";
+    }
+    const locale = language === "en" ? "en-US" : "es-MX";
+    return parsed.toLocaleString(locale, {
+        dateStyle: "medium",
+        timeStyle: "short",
+    });
+}
+
 /**
  * Normalizes and validates a non-empty identifier before sending to the API.
  *
@@ -143,6 +198,44 @@ export async function fetchReports(filters = {}, options = {}) {
 }
 
 /**
+ * Fetches the most reported accounts or posts among unresolved reports.
+ *
+ * @param {Object} filters - Priority ranking filters.
+ * @param {"POST"|"USER"} filters.contentType - Ranking target: reported posts or accounts.
+ * @param {number} [filters.minReporters] - Minimum number of distinct reporters.
+ * @param {number} [filters.limit] - Maximum number of ranked items.
+ * @param {Object} [options] - Optional fetch configuration.
+ * @param {AbortSignal} [options.signal] - Signal to cancel the request.
+ * @returns {Promise<Array<Object>>} Ranked priority items with their report ids.
+ */
+export async function fetchPriorityReports(filters = {}, options = {}) {
+    const contentType = filters.contentType;
+    if (!VALID_PRIORITY_CONTENT_TYPES.includes(contentType)) {
+        throw new Error("Invalid priority content type");
+    }
+
+    const searchParams = new URLSearchParams();
+    searchParams.set("contentType", contentType);
+    if (isPositiveInteger(filters.minReporters)) {
+        searchParams.set("minReporters", String(filters.minReporters));
+    }
+    if (isPositiveInteger(filters.limit)) {
+        searchParams.set("limit", String(filters.limit));
+    }
+
+    const response = await apiFetch(`/api/reports/priority?${searchParams.toString()}`, {
+        signal: options.signal,
+    });
+
+    if (!response.ok) {
+        throw await buildApiError(response, "Failed to load priority reports");
+    }
+
+    const data = await response.json().catch(() => ({}));
+    return Array.isArray(data.items) ? data.items : [];
+}
+
+/**
  * Updates the moderation status and optional review notes of a report.
  *
  * @param {string|number} reportId - Identifier of the report to update.
@@ -220,4 +313,135 @@ export async function removeReportedContent(reportId, payload = {}, options = {}
 
     const data = await response.json().catch(() => ({}));
     return data.report ?? data;
+}
+
+/**
+ * Fetches the reports received by the signed-in account and their appeal state.
+ *
+ * @param {Object} [options] - Optional fetch configuration.
+ * @param {AbortSignal} [options.signal] - Signal to cancel the request.
+ * @returns {Promise<Array<Object>>} Reports received by the account.
+ * @throws {Error} When the request fails; `status` carries the HTTP code.
+ */
+export async function fetchReceivedReports(options = {}) {
+    const response = await apiFetch("/api/reports/received", {
+        signal: options.signal,
+    });
+
+    if (!response.ok) {
+        throw await buildApiError(response, "Failed to load received reports");
+    }
+
+    const data = await response.json().catch(() => ({}));
+    return Array.isArray(data.reports) ? data.reports : [];
+}
+
+/**
+ * Submits the single appeal allowed for a received report.
+ *
+ * @param {string|number} reportId - Identifier of the appealed report.
+ * @param {Object} payload - Appeal payload.
+ * @param {"UNJUST"|"MISTAKE"} payload.appealType - Reason for the appeal.
+ * @param {string} payload.message - Explanation of the appeal.
+ * @param {Object} [options] - Optional fetch configuration.
+ * @param {AbortSignal} [options.signal] - Signal to cancel the request.
+ * @returns {Promise<Object>} Created appeal record.
+ * @throws {Error} When the input is invalid or the request fails; `status` carries the HTTP code.
+ */
+export async function createReportAppeal(reportId, payload = {}, options = {}) {
+    const normalizedReportId = normalizeRequiredId(reportId, "Report id is required");
+    if (!VALID_APPEAL_TYPES.includes(payload.appealType)) {
+        throw new Error("Invalid appeal type");
+    }
+    const message = typeof payload.message === "string" ? payload.message.trim() : "";
+    if (message === "") {
+        throw new Error("Appeal message is required");
+    }
+    if (message.length > MAX_APPEAL_MESSAGE_LENGTH) {
+        throw new Error("Appeal message is too long");
+    }
+
+    const response = await apiFetch(
+        `/api/reports/received/${encodeURIComponent(normalizedReportId)}/appeals`,
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                appealType: payload.appealType,
+                message,
+            }),
+            signal: options.signal,
+        }
+    );
+
+    if (!response.ok) {
+        throw await buildApiError(response, "Failed to submit appeal");
+    }
+
+    const data = await response.json().catch(() => ({}));
+    return data.appeal ?? data;
+}
+
+/**
+ * Fetches the appeals waiting for moderation review.
+ *
+ * @param {Object} [options] - Optional fetch configuration.
+ * @param {AbortSignal} [options.signal] - Signal to cancel the request.
+ * @returns {Promise<Array<Object>>} Pending appeals, oldest first.
+ * @throws {Error} When the request fails; `status` carries the HTTP code.
+ */
+export async function fetchPendingAppeals(options = {}) {
+    const response = await apiFetch(`/api/reports/appeals?status=${REPORT_APPEAL_STATUSES.PENDING}`, {
+        signal: options.signal,
+    });
+
+    if (!response.ok) {
+        throw await buildApiError(response, "Failed to load appeals");
+    }
+
+    const data = await response.json().catch(() => ({}));
+    return Array.isArray(data.appeals) ? data.appeals : [];
+}
+
+/**
+ * Accepts or rejects a pending appeal.
+ *
+ * @param {string|number} appealId - Identifier of the appeal to review.
+ * @param {Object} payload - Review payload.
+ * @param {"ACCEPTED"|"REJECTED"} payload.status - Decision on the appeal.
+ * @param {string} [payload.reviewComment] - Optional comment shown to the appellant.
+ * @param {Object} [options] - Optional fetch configuration.
+ * @param {AbortSignal} [options.signal] - Signal to cancel the request.
+ * @returns {Promise<Object>} Reviewed appeal record.
+ * @throws {Error} When the input is invalid or the request fails; `status` carries the HTTP code.
+ */
+export async function reviewReportAppeal(appealId, payload = {}, options = {}) {
+    const normalizedAppealId = normalizeRequiredId(appealId, "Appeal id is required");
+    if (!VALID_APPEAL_REVIEW_STATUSES.includes(payload.status)) {
+        throw new Error("Invalid appeal status");
+    }
+    const reviewComment = typeof payload.reviewComment === "string"
+        ? payload.reviewComment.trim()
+        : "";
+
+    const response = await apiFetch(`/api/reports/appeals/${encodeURIComponent(normalizedAppealId)}`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+            status: payload.status,
+            reviewComment,
+        }),
+        signal: options.signal,
+    });
+
+    if (!response.ok) {
+        throw await buildApiError(response, "Failed to review appeal");
+    }
+
+    const data = await response.json().catch(() => ({}));
+    return data.appeal ?? data;
 }

@@ -69,6 +69,21 @@ enum report_status {
   CLOSED
 }
 
+enum report_appeal_type {
+  UNJUST
+  MISTAKE
+}
+
+enum report_appeal_status {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum user_notification_type {
+  REMOVAL_SCHEDULED
+}
+
 enum poll_status {
   ACTIVE
   CLOSED
@@ -392,10 +407,42 @@ Table Report {
   review_comment text
   created_at timestamptz [not null, default: `now()`]
   reviewed_at timestamptz
+  removal_scheduled_at timestamptz
 
   checks {
     `btrim(description) <> ''` [name: 'chk_report_description']
     `(status = 'PENDING' AND id_reviewed_by IS NULL AND reviewed_at IS NULL) OR (status IN ('IN_REVIEW', 'ATTENDED', 'CLOSED') AND id_reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)` [name: 'chk_report_status_review']
+  }
+}
+
+Table ReportAppeals {
+  id_appeal uuid [pk]
+  id_report uuid [not null, unique]
+  id_user uuid [not null]
+  appeal_type report_appeal_type [not null]
+  message text [not null]
+  status report_appeal_status [not null, default: 'PENDING']
+  id_reviewed_by uuid
+  review_comment text
+  created_at timestamptz [not null, default: `now()`]
+  reviewed_at timestamptz
+
+  checks {
+    `btrim(message) <> '' AND char_length(message) <= 1000` [name: 'chk_report_appeal_message']
+    `(status = 'PENDING' AND id_reviewed_by IS NULL AND reviewed_at IS NULL) OR (status IN ('ACCEPTED', 'REJECTED') AND id_reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)` [name: 'chk_report_appeal_review']
+  }
+}
+
+Table UserNotifications {
+  id_notification uuid [pk]
+  id_user uuid [not null]
+  id_report uuid
+  type user_notification_type [not null]
+  created_at timestamptz [not null, default: `now()`]
+  read_at timestamptz
+
+  indexes {
+    (id_user, created_at) [name: 'idx_user_notifications_user_created_at']
   }
 }
 
@@ -461,6 +508,11 @@ Ref: CommunityJoinRequests.id_user > User.id_user
 Ref: CommunityJoinRequests.id_admin > User.id_user
 Ref: Report.id_reporter > User.id_user
 Ref: Report.id_reviewed_by > User.id_user
+Ref: ReportAppeals.id_report > Report.id_report
+Ref: ReportAppeals.id_user > User.id_user
+Ref: ReportAppeals.id_reviewed_by > User.id_user
+Ref: UserNotifications.id_user > User.id_user
+Ref: UserNotifications.id_report > Report.id_report
 Ref: Conversation.id_user_1 > User.id_user
 Ref: Conversation.id_user_2 > User.id_user
 Ref: Message.id_conversation > Conversation.id_conversation

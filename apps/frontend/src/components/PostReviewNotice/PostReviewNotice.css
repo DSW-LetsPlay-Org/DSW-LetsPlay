@@ -1,0 +1,12 @@
+.post-review-notice {
+    margin: 0;
+    padding: 12px 14px;
+    box-sizing: border-box;
+    border: 1px dashed var(--lp-border);
+    border-radius: 12px;
+    background: var(--lp-input-bg);
+    font-family: var(--lp-font-body);
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--lp-text-secondary);
+}
