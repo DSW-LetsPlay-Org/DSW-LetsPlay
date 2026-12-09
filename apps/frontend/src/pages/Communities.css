@@ -13,6 +13,20 @@
     gap: 6px;
 }
 
+.communities-header-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.communities-btn--danger {
+    border: 1px solid var(--lp-danger, #e5534b);
+    background: transparent;
+    color: var(--lp-danger, #e5534b);
+}
+
 .communities-title {
     margin: 0;
     font-family: var(--lp-font-display);
