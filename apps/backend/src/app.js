@@ -16,6 +16,7 @@ const { createFeedRouter } = require("./routes/feedRouter");
 const { createProfileRouter } = require("./routes/profileRouter");
 const { createSearchRouter } = require("./routes/searchRouter");
 const { createUserReviewsRouter } = require("./routes/userReviewsRouter");
+const { createRecommendationsRouter } = require("./routes/recommendationsRouter");
 const {
     createRequireModerator,
     createOriginGuard,
@@ -132,6 +133,7 @@ function resolveRepositories(dependencies) {
             profileRepository: dependencies.profileRepository,
             searchRepository: dependencies.searchRepository,
             userReviewsRepository: dependencies.userReviewsRepository,
+            recommendationsRepository: dependencies.recommendationsRepository,
             messageHub: dependencies.messageHub,
             requireModerator: dependencies.requireModerator,
             uploadDir: dependencies.uploadDir
@@ -153,6 +155,7 @@ function resolveRepositories(dependencies) {
         profileRepository: undefined,
         searchRepository: undefined,
         userReviewsRepository: undefined,
+        recommendationsRepository: undefined,
         messageHub: undefined,
         requireModerator: undefined,
         uploadDir: undefined
@@ -182,6 +185,7 @@ function createApp(dependencies) {
         profileRepository,
         searchRepository,
         userReviewsRepository,
+        recommendationsRepository,
         messageHub,
         requireModerator,
         uploadDir
@@ -276,6 +280,12 @@ function createApp(dependencies) {
         }
         if (searchRepository) {
             app.use("/api/search", createSearchRouter(searchRepository, authRepository));
+        }
+        if (recommendationsRepository) {
+            app.use(
+                "/api/recommendations",
+                createRecommendationsRouter(authRepository, recommendationsRepository)
+            );
         }
     }
 

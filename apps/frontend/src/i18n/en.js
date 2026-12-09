@@ -995,6 +995,21 @@ const en = {
             delete: "Could not delete your review. Please try again.",
         },
     },
+    discover: {
+        title: "Discover",
+        subtitle: "Personalized recommendations of like-minded players and catalog videogames based on your preferences.",
+        loading: "Finding recommendations for you...",
+        loadError: "We could not load your recommendations. Check your connection and try again.",
+        retry: "Retry",
+        usersTitle: "Players with similar tastes",
+        gamesTitle: "Recommended videogames for you",
+        emptyUsers: "No suggested players found yet. Add games to your library or update your preferences.",
+        emptyGames: "No new videogame recommendations right now.",
+        sharedGamesCount: "{count} shared games",
+        matchReason: "Matches: {reasons}",
+        viewProfile: "View profile",
+        viewGame: "View game",
+    },
 };
 
 export default en;
