@@ -647,12 +647,38 @@ function createCommunitiesRepository(prisma) {
         return { request: updated };
     }
 
+    /**
+     * Cancels the signed-in user's pending join request for a private community (CU-11).
+     *
+     * @param {string} communityId - Community UUID.
+     * @param {string} userId - Signed-in user UUID.
+     * @returns {Promise<{ cancelled: boolean }|null>}
+     */
+    async function cancelJoinRequest(communityId, userId) {
+        const existing = await prisma.communityJoinRequests.findFirst({
+            where: {
+                id_community: communityId,
+                id_user: userId,
+                status: "PENDING"
+            },
+            select: { id_request: true }
+        });
+        if (!existing) {
+            return null;
+        }
+        await prisma.communityJoinRequests.delete({
+            where: { id_request: existing.id_request }
+        });
+        return { cancelled: true };
+    }
+
     return {
         listCommunities,
         findCommunityById,
         listCommunityPosts,
         joinPublicCommunity,
         requestJoinPrivateCommunity,
+        cancelJoinRequest,
         listJoinRequests,
         resolveJoinRequest,
         createCommunity,
