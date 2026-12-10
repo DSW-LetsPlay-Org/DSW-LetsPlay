@@ -6,6 +6,7 @@ import ModerationPriority, {
 } from "../components/ModerationPriority/ModerationPriority.jsx";
 import ModerationAppeals from "../components/ModerationAppeals/ModerationAppeals.jsx";
 import ModerationUsers from "../components/ModerationUsers/ModerationUsers.jsx";
+import ModerationGameRequests from "../components/ModerationGameRequests/ModerationGameRequests.jsx";
 import {
     fetchModerationSummary,
     fetchReports,
@@ -24,6 +25,7 @@ const TABS = {
     PRIORITY: "priority",
     APPEALS: "appeals",
     USERS: "users",
+    GAME_REQUESTS: "gameRequests",
 };
 
 const TAB_STATUS_FILTERS = {
@@ -742,12 +744,19 @@ export default function ModerationPanel({ language }) {
                     isActive={activeTab === TABS.USERS}
                     onSelect={() => handleTabChange(TABS.USERS)}
                 />
+                <ModerationTab
+                    label={translate("moderation.tabs.gameRequests")}
+                    isActive={activeTab === TABS.GAME_REQUESTS}
+                    onSelect={() => handleTabChange(TABS.GAME_REQUESTS)}
+                />
             </div>
 
             {activeTab === TABS.APPEALS ? (
                 <ModerationAppeals language={language} translate={translate} />
             ) : activeTab === TABS.USERS ? (
                 <ModerationUsers translate={translate} />
+            ) : activeTab === TABS.GAME_REQUESTS ? (
+                <ModerationGameRequests translate={translate} />
             ) : (
             <div className="mod-split">
                 <div className="mod-card">

@@ -105,7 +105,8 @@ function createLfgRouter(lfgRepository, authRepository, reportRepository) {
         router.get("/posts", findPosts);
     }
 
-    router.post("/posts", async (req, res) => {
+    const createPost = async (req, res, next) => {
+      try {
         const {
             userId,
             videogameId,
@@ -175,7 +176,7 @@ function createLfgRouter(lfgRepository, authRepository, reportRepository) {
         }
 
         const post = await lfgRepository.createLfgPost({
-            userId: userId ?? undefined,
+            userId: req.currentUser?.id_user || userId || undefined,
             videogameId,
             platform: trimmedPlatform,
             spotsAvailable: parsedSpots,
@@ -191,7 +192,7 @@ function createLfgRouter(lfgRepository, authRepository, reportRepository) {
 
         if (analysis.action === MODERATION_ACTIONS.FLAG) {
             await autoReport.recordFlaggedContent({
-                reporterId: post.id_user || userId || undefined,
+                reporterId: post.id_user || req.currentUser?.id_user || userId || undefined,
                 contentType: "POST",
                 reportedContentId: post.id_lfg,
                 analysis,
@@ -200,7 +201,16 @@ function createLfgRouter(lfgRepository, authRepository, reportRepository) {
         }
 
         res.status(201).json({ post });
-    });
+      } catch (error) {
+        next(error);
+      }
+    };
+
+    if (requireSession) {
+        router.post("/posts", requireSession, createPost);
+    } else {
+        router.post("/posts", createPost);
+    }
 
     return router;
 }

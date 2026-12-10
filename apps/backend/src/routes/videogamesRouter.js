@@ -1,5 +1,5 @@
 const express = require("express");
-const { createRequireSession } = require("../auth/authMiddleware");
+const { createRequireModerator, createRequireSession } = require("../auth/authMiddleware");
 const {
     MODERATION_ACTIONS,
     INAPPROPRIATE_CONTENT_ERROR_KEY,
@@ -34,6 +34,9 @@ function createVideogamesRouter(repository, authRepository, reportRepository) {
     const requireSession = authRepository
         ? createRequireSession(authRepository)
         : (_req, _res, next) => next();
+    const requireModerator = authRepository
+        ? createRequireModerator(authRepository)
+        : (_req, _res, next) => next();
 
     router.get("/", async (req, res) => {
         const genre = typeof req.query.genre === "string" ? req.query.genre : undefined;
@@ -53,6 +56,83 @@ function createVideogamesRouter(repository, authRepository, reportRepository) {
     router.get("/filters", async (_req, res) => {
         const filters = await repository.findPublicVideogameFilters();
         res.status(200).json(filters);
+    });
+
+    router.post("/requests", requireSession, async (req, res, next) => {
+        try {
+            const { name, description, genre, platform, coverUrl, additionalInfo } = req.body || {};
+            if (typeof name !== "string" || name.trim().length < 2 || name.trim().length > 150) {
+                res.status(400).json({ error: "Game name must be between 2 and 150 characters" });
+                return;
+            }
+            if (typeof description !== "string" || description.trim().length < 10 || description.trim().length > 1000) {
+                res.status(400).json({ error: "Description must be between 10 and 1000 characters" });
+                return;
+            }
+
+            const result = await repository.createVideogameRequest({
+                requesterId: req.currentUser?.id_user,
+                name,
+                description,
+                genre: typeof genre === "string" ? genre : null,
+                platform: typeof platform === "string" ? platform : null,
+                coverUrl: typeof coverUrl === "string" ? coverUrl : null,
+                additionalInfo: typeof additionalInfo === "string" ? additionalInfo : null
+            });
+            if ("error" in result && result.error === "DUPLICATE_GAME") {
+                res.status(409).json({ error: "A videogame or pending request with this name already exists" });
+                return;
+            }
+            res.status(201).json(result);
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.get("/requests", requireModerator, async (req, res, next) => {
+        try {
+            const rawStatus = typeof req.query.status === "string" ? req.query.status.toUpperCase() : "PENDING";
+            const status = ["PENDING", "ACCEPTED", "REJECTED"].includes(rawStatus) ? rawStatus : "PENDING";
+            const requests = await repository.listVideogameRequests({ status });
+            res.status(200).json({ requests });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.patch("/requests/:requestId", requireModerator, async (req, res, next) => {
+        try {
+            const { requestId } = req.params;
+            if (!UUID_REGEX.test(requestId)) {
+                res.status(400).json({ error: "Invalid request id" });
+                return;
+            }
+            const action = req.body?.action;
+            if (action !== "accept" && action !== "reject") {
+                res.status(400).json({ error: "action must be accept or reject" });
+                return;
+            }
+            const rejectionReason = typeof req.body?.rejectionReason === "string"
+                ? req.body.rejectionReason
+                : null;
+            const result = await repository.reviewVideogameRequest({
+                requestId,
+                adminId: req.currentUser?.id_user,
+                action,
+                rejectionReason
+            });
+            if (!result) {
+                res.status(404).json({ error: "Videogame request not found" });
+                return;
+            }
+            if ("error" in result) {
+                res.status(409).json({ error: result.error });
+                return;
+            }
+            res.status(200).json(result);
+        } catch (error) {
+            next(error);
+        }
     });
 
     // Registered before /:id so "/posts/:postId/comments" is not shadowed.
