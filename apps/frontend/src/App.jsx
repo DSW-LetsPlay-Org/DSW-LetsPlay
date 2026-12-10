@@ -69,6 +69,7 @@ const DEFAULT_VIEW_STATE = Object.freeze({
     activeView: VIEWS.FEED,
     selectedGameId: null,
     selectedUserId: null,
+    selectedCommunityId: null,
     messagePeerId: null,
     profileReturnView: VIEWS.LFG,
     lfgPreselectedGameId: "",
@@ -184,6 +185,7 @@ function normalizeViewState(savedState) {
         activeView,
         selectedGameId: readNavigationId(savedState.selectedGameId),
         selectedUserId,
+        selectedCommunityId: readNavigationId(savedState.selectedCommunityId),
         messagePeerId: readNavigationId(savedState.messagePeerId),
         profileReturnView: PROFILE_RETURN_VIEWS.has(savedState.profileReturnView)
             ? savedState.profileReturnView
@@ -254,6 +256,9 @@ function App() {
         initialViewState.profileReturnView
     );
     const [selectedGameId, setSelectedGameId] = useState(initialViewState.selectedGameId);
+    const [selectedCommunityId, setSelectedCommunityId] = useState(
+        initialViewState.selectedCommunityId
+    );
     const [messagePeerId, setMessagePeerId] = useState(initialViewState.messagePeerId);
     const [lfgPreselectedGameId, setLfgPreselectedGameId] = useState(
         initialViewState.lfgPreselectedGameId
@@ -356,6 +361,7 @@ function App() {
             activeView: activeView === VIEWS.SEARCH ? VIEWS.FEED : activeView,
             selectedGameId,
             selectedUserId,
+            selectedCommunityId,
             messagePeerId,
             profileReturnView,
             lfgPreselectedGameId,
@@ -365,6 +371,7 @@ function App() {
         activeView,
         selectedGameId,
         selectedUserId,
+        selectedCommunityId,
         messagePeerId,
         profileReturnView,
         lfgPreselectedGameId,
@@ -873,6 +880,8 @@ function App() {
                 <Communities
                     language={language}
                     currentUser={currentUser}
+                    selectedCommunityId={selectedCommunityId}
+                    onSelectCommunityId={setSelectedCommunityId}
                     isCreateModalOpen={isCreateCommunityOpen}
                     onOpenCreateModal={() => setIsCreateCommunityOpen(true)}
                     onCloseCreateModal={() => setIsCreateCommunityOpen(false)}
@@ -969,6 +978,10 @@ function App() {
                     filterOptionsError={videogameFilterOptions.hasError}
                     onOpenProfile={handleOpenUserProfile}
                     onSelectGame={handleSelectGame}
+                    onSelectCommunity={(communityId) => {
+                        setSelectedCommunityId(communityId);
+                        setActiveView(VIEWS.COMMUNITIES);
+                    }}
                     onSessionExpired={handleSessionExpired}
                 />
             );
@@ -1107,6 +1120,10 @@ function App() {
                         onSearch={handleOpenSearchResults}
                         onSelectUser={handleOpenUserProfile}
                         onSelectGame={handleSelectGame}
+                        onSelectCommunity={(communityId) => {
+                            setSelectedCommunityId(communityId);
+                            setActiveView(VIEWS.COMMUNITIES);
+                        }}
                         onOpenResults={handleOpenSearchResults}
                         filterOptions={videogameFilterOptions}
                         isLoadingFilterOptions={videogameFilterOptions.isLoading}

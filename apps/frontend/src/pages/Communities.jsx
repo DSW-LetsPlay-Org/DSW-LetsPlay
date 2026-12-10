@@ -29,6 +29,8 @@ const UNAUTHORIZED_STATUS = 401;
 function Communities({
     language,
     currentUser,
+    selectedCommunityId: controlledSelectedId,
+    onSelectCommunityId,
     isCreateModalOpen: controlledCreateOpen,
     onOpenCreateModal,
     onCloseCreateModal,
@@ -36,7 +38,9 @@ function Communities({
 }) {
     const translate = useTranslation(language);
     const [communities, setCommunities] = useState([]);
-    const [selectedId, setSelectedId] = useState(null);
+    const [internalSelectedId, setInternalSelectedId] = useState(null);
+    const selectedId = controlledSelectedId !== undefined ? controlledSelectedId : internalSelectedId;
+    const setSelectedId = onSelectCommunityId || setInternalSelectedId;
     const [selectedCommunity, setSelectedCommunity] = useState(null);
     const [posts, setPosts] = useState([]);
     const [isPrivateRestricted, setIsPrivateRestricted] = useState(false);

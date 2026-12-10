@@ -129,6 +129,7 @@ function Omnibox({
     onSearch,
     onSelectUser,
     onSelectGame,
+    onSelectCommunity,
     onOpenResults,
     filterOptions = {},
     isLoadingFilterOptions = false,
@@ -183,7 +184,11 @@ function Omnibox({
         } else if (group === "games") {
             onSelectGame(entry.id_videogame);
         } else if (group === "communities") {
-            onOpenResults(trimmedValue, "communities", filters);
+            if (onSelectCommunity && entry.id_community) {
+                onSelectCommunity(entry.id_community);
+            } else {
+                onOpenResults(trimmedValue, "communities", filters);
+            }
         } else {
             onOpenResults(trimmedValue, "posts", filters);
         }
