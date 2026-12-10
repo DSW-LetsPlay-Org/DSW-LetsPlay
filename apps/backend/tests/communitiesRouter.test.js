@@ -420,6 +420,7 @@ describe("communities creation, rules update, and deletion", () => {
                 status: action === "accept" ? "ACCEPTED" : "REJECTED"
             }
         });
+        repo.cancelJoinRequest = async () => ({ cancelled: true });
 
         await withServer({ communitiesRepository: repo }, async (baseUrl) => {
             const reqRes = await fetch(`${baseUrl}/api/communities/${COMMUNITY_ID}/requests`, {
@@ -454,6 +455,17 @@ describe("communities creation, rules update, and deletion", () => {
             assert.equal(acceptRes.status, 200);
             const acceptBody = await acceptRes.json();
             assert.equal(acceptBody.request.status, "ACCEPTED");
+
+            const cancelRes = await fetch(`${baseUrl}/api/communities/${COMMUNITY_ID}/requests`, {
+                method: "DELETE",
+                headers: {
+                    Cookie: SESSION_COOKIE,
+                    Origin: DEFAULT_ORIGIN
+                }
+            });
+            assert.equal(cancelRes.status, 200);
+            const cancelBody = await cancelRes.json();
+            assert.equal(cancelBody.cancelled, true);
         });
     });
 });
