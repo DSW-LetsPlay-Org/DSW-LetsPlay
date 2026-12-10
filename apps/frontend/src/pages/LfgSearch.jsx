@@ -443,6 +443,7 @@ function CreateLfgPostModal({ videogames, platformOptions, translate, onClose, o
  */
 function LfgSearch({
     language,
+    currentUserId = null,
     initialGameId = "",
     onOpenUserProfile = () => {},
     onOpenMessages = () => {}
@@ -669,13 +670,6 @@ function LfgSearch({
         if (UUID_REGEX.test(playerId)) {
             onOpenMessages(playerId);
         }
-    }
-
-    function handleComingSoonAction(messageKey) {
-        setFeedbackBanner({
-            type: "info",
-            message: translate(messageKey),
-        });
     }
 
     function handlePostCreated() {
@@ -1141,13 +1135,19 @@ function LfgSearch({
                                 <p className="lfg-card-description">{post.description}</p>
 
                                 <div className="lfg-card-actions">
-                                    <button
-                                        type="button"
-                                        className="lfg-btn-primary-sm"
-                                        onClick={() => handleComingSoonAction("lfg.postCard.contactSoon")}
-                                    >
-                                        {translate("lfg.postCard.joinSquad")}
-                                    </button>
+                                    {currentUserId && post.id_user === currentUserId ? (
+                                        <span className="lfg-beginner-pill">
+                                            {translate("lfg.postCard.ownPost")}
+                                        </span>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            className="lfg-btn-primary-sm"
+                                            onClick={() => handleOpenMessages(post.id_user)}
+                                        >
+                                            {translate("lfg.postCard.joinSquad")}
+                                        </button>
+                                    )}
                                 </div>
                             </article>
                         );

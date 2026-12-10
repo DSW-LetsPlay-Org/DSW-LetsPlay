@@ -977,6 +977,7 @@ function App() {
             return (
                 <LfgSearch
                     language={language}
+                    currentUserId={currentUser.id}
                     initialGameId={lfgPreselectedGameId}
                     onOpenUserProfile={handleOpenUserProfile}
                     onOpenMessages={handleOpenMessages}
