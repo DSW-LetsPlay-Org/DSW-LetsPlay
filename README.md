@@ -121,7 +121,7 @@ For bug reports or feature questions, open an issue in the repository tracker.
 
 ## Maintainers & Contributing
 
-Maintained by the **DSW-LetsPlay** engineering team (**Gabriel Antonio González López**, **Leonardo Daniel Ortega Teoba**, and **Seth**).
+Maintained by the **DSW-LetsPlay** engineering team (**Gabriel**, **Leonardo**, and **Seth**).
 
 Contributions are welcome via feature/fix branches (`feat/*`, `fix/*`, `docs/*`) opened against `main`:
 1. Follow the repository conventions and coding style in [AGENTS.md](AGENTS.md) and [docs/EstandarDeCodigo.md](docs/EstandarDeCodigo.md).
