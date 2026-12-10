@@ -677,4 +677,9 @@ describe("spam repetition, phishing links, and flood guard", () => {
         assert.equal(statusWritten, 429);
         assert.equal(jsonWritten.errorKey, SPAM_DETECTED_ERROR_KEY);
     });
+
+    it("detects mixed repeated-letter evasion like assssshoooole", () => {
+        const result = analyzeContent("You are an assssshoooole");
+        assert.equal(result.action, "BLOCK");
+    });
 });

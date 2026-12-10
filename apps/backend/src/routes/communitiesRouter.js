@@ -327,6 +327,114 @@ function createCommunitiesRouter(authRepository, communitiesRepository) {
         }
     });
 
+    router.post("/:communityId/requests", async (req, res, next) => {
+        try {
+            const { communityId } = req.params;
+            if (!UUID_REGEX.test(communityId)) {
+                res.status(400).json({ error: "Invalid community id" });
+                return;
+            }
+
+            const message = typeof req.body?.message === "string" ? req.body.message : null;
+            const result = await communitiesRepository.requestJoinPrivateCommunity(
+                communityId,
+                req.currentUser.id_user,
+                message
+            );
+            if (!result) {
+                res.status(404).json({ error: "Community not found" });
+                return;
+            }
+            if ("error" in result) {
+                if (result.error === "PUBLIC_COMMUNITY") {
+                    res.status(400).json({ error: "Public communities allow direct join" });
+                    return;
+                }
+                if (result.error === "ALREADY_MEMBER") {
+                    res.status(409).json({ error: "Already a member of this community" });
+                    return;
+                }
+                if (result.error === "ALREADY_REQUESTED") {
+                    res.status(409).json({ error: "Join request already pending" });
+                    return;
+                }
+            }
+            res.status(201).json(result);
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.get("/:communityId/requests", async (req, res, next) => {
+        try {
+            const { communityId } = req.params;
+            if (!UUID_REGEX.test(communityId)) {
+                res.status(400).json({ error: "Invalid community id" });
+                return;
+            }
+
+            const result = await communitiesRepository.listJoinRequests(
+                communityId,
+                req.currentUser.id_user
+            );
+            if (!result) {
+                res.status(404).json({ error: "Community not found" });
+                return;
+            }
+            if ("error" in result && result.error === "FORBIDDEN") {
+                res.status(403).json({ error: "Only community administrators can view join requests" });
+                return;
+            }
+            res.status(200).json(result);
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.patch("/:communityId/requests/:requestId", async (req, res, next) => {
+        try {
+            const { communityId, requestId } = req.params;
+            if (!UUID_REGEX.test(communityId) || !UUID_REGEX.test(requestId)) {
+                res.status(400).json({ error: "Invalid identifier" });
+                return;
+            }
+
+            const action = req.body?.action;
+            if (action !== "accept" && action !== "reject") {
+                res.status(400).json({ error: "action must be accept or reject" });
+                return;
+            }
+
+            const adminComment = typeof req.body?.admin_comment === "string"
+                ? req.body.admin_comment
+                : null;
+            const result = await communitiesRepository.resolveJoinRequest(
+                communityId,
+                requestId,
+                req.currentUser.id_user,
+                action,
+                adminComment
+            );
+            if (!result) {
+                res.status(404).json({ error: "Join request not found" });
+                return;
+            }
+            if ("error" in result) {
+                if (result.error === "FORBIDDEN") {
+                    res.status(403).json({ error: "Only community administrators can resolve join requests" });
+                    return;
+                }
+                if (result.error === "ALREADY_RESOLVED") {
+                    res.status(409).json({ error: "Join request has already been resolved" });
+                    return;
+                }
+            }
+            res.status(200).json(result);
+        } catch (error) {
+            next(error);
+        }
+    });
+
     return router;
 }
 

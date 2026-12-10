@@ -5,6 +5,7 @@ import ModerationPriority, {
     PriorityGroupHeader,
 } from "../components/ModerationPriority/ModerationPriority.jsx";
 import ModerationAppeals from "../components/ModerationAppeals/ModerationAppeals.jsx";
+import ModerationUsers from "../components/ModerationUsers/ModerationUsers.jsx";
 import {
     fetchModerationSummary,
     fetchReports,
@@ -22,6 +23,7 @@ const TABS = {
     HISTORY: "history",
     PRIORITY: "priority",
     APPEALS: "appeals",
+    USERS: "users",
 };
 
 const TAB_STATUS_FILTERS = {
@@ -735,10 +737,17 @@ export default function ModerationPanel({ language }) {
                     isActive={activeTab === TABS.APPEALS}
                     onSelect={() => handleTabChange(TABS.APPEALS)}
                 />
+                <ModerationTab
+                    label={translate("moderation.tabs.users")}
+                    isActive={activeTab === TABS.USERS}
+                    onSelect={() => handleTabChange(TABS.USERS)}
+                />
             </div>
 
             {activeTab === TABS.APPEALS ? (
                 <ModerationAppeals language={language} translate={translate} />
+            ) : activeTab === TABS.USERS ? (
+                <ModerationUsers translate={translate} />
             ) : (
             <div className="mod-split">
                 <div className="mod-card">

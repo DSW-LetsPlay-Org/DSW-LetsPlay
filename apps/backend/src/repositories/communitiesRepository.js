@@ -46,7 +46,13 @@ const COMMUNITY_SELECT = {
  * @param {Set<string>} memberIds - Set of community IDs the viewer belongs to.
  * @returns {object|null} Mapped community or null.
  */
-function mapCommunity(row, memberIds, adminIds = new Set(), viewerId = null) {
+function mapCommunity(
+    row,
+    memberIds,
+    adminIds = new Set(),
+    viewerId = null,
+    pendingRequestIds = new Set()
+) {
     if (!row) {
         return null;
     }
@@ -61,6 +67,7 @@ function mapCommunity(row, memberIds, adminIds = new Set(), viewerId = null) {
         created_at: row.created_at,
         member_count: row._count?.CommunityMembers ?? 0,
         is_member: memberIds.has(row.id_community),
+        has_pending_request: pendingRequestIds.has(row.id_community),
         is_admin: adminIds.has(row.id_community)
             || (viewerId !== null && row.id_creator === viewerId),
         videogames: (row.CommunityVideogames || []).map((entry) => entry.Videogames)
@@ -112,20 +119,25 @@ function createCommunitiesRepository(prisma) {
      * @returns {Promise<Array<object>>} Visible communities.
      */
     async function listCommunities(viewerId) {
-        const { memberIds, adminIds } = await findUserCommunityMemberships(viewerId);
+        const [{ memberIds, adminIds }, pendingRows] = await Promise.all([
+            findUserCommunityMemberships(viewerId),
+            prisma.communityJoinRequests
+                ? prisma.communityJoinRequests.findMany({
+                    where: { id_user: viewerId, status: "PENDING" },
+                    select: { id_community: true }
+                })
+                : Promise.resolve([])
+        ]);
+        const pendingRequestIds = new Set(pendingRows.map((entry) => entry.id_community));
         const rows = await prisma.communities.findMany({
             where: {
-                status: "ACTIVE",
-                OR: [
-                    { type: "PUBLIC" },
-                    { id_community: { in: Array.from(memberIds) } }
-                ]
+                status: "ACTIVE"
             },
             select: COMMUNITY_SELECT,
             orderBy: { name: "asc" }
         });
 
-        return rows.map((row) => mapCommunity(row, memberIds, adminIds, viewerId));
+        return rows.map((row) => mapCommunity(row, memberIds, adminIds, viewerId, pendingRequestIds));
     }
 
     /**
@@ -136,7 +148,7 @@ function createCommunitiesRepository(prisma) {
      * @returns {Promise<{ community: object, isPrivateRestricted: boolean }|null>}
      */
     async function findCommunityById(communityId, viewerId) {
-        const [row, membership] = await Promise.all([
+        const [row, membership, pendingRequest] = await Promise.all([
             prisma.communities.findFirst({
                 where: { id_community: communityId, status: "ACTIVE" },
                 select: COMMUNITY_SELECT
@@ -149,7 +161,17 @@ function createCommunitiesRepository(prisma) {
                     }
                 },
                 select: { id_community: true, role: true }
-            })
+            }),
+            prisma.communityJoinRequests
+                ? prisma.communityJoinRequests.findFirst({
+                    where: {
+                        id_community: communityId,
+                        id_user: viewerId,
+                        status: "PENDING"
+                    },
+                    select: { id_community: true }
+                })
+                : Promise.resolve(null)
         ]);
 
         if (!row) {
@@ -159,10 +181,11 @@ function createCommunitiesRepository(prisma) {
         const isMember = membership !== null;
         const memberIds = isMember ? new Set([communityId]) : new Set();
         const adminIds = membership?.role === "ADMIN" ? new Set([communityId]) : new Set();
+        const pendingRequestIds = pendingRequest ? new Set([communityId]) : new Set();
         const isPrivateRestricted = row.type === "PRIVATE" && !isMember;
 
         return {
-            community: mapCommunity(row, memberIds, adminIds, viewerId),
+            community: mapCommunity(row, memberIds, adminIds, viewerId, pendingRequestIds),
             isPrivateRestricted
         };
     }
@@ -407,11 +430,231 @@ function createCommunitiesRepository(prisma) {
         return { deleted: true };
     }
 
+    /**
+     * Submits a join request for a PRIVATE community (RF-55, CU-11).
+     *
+     * @param {string} communityId - Community UUID.
+     * @param {string} userId - Signed-in user UUID.
+     * @param {string|null} [message] - Optional introduction message.
+     * @returns {Promise<{ request: object }|{ error: string }|null>}
+     */
+    async function requestJoinPrivateCommunity(communityId, userId, message = null) {
+        const community = await prisma.communities.findFirst({
+            where: { id_community: communityId, status: "ACTIVE" },
+            select: { id_community: true, type: true }
+        });
+        if (!community) {
+            return null;
+        }
+        if (community.type === "PUBLIC") {
+            return { error: "PUBLIC_COMMUNITY" };
+        }
+
+        const existingMember = await prisma.communityMembers.findUnique({
+            where: {
+                id_community_id_user: {
+                    id_community: communityId,
+                    id_user: userId
+                }
+            },
+            select: { id_user: true }
+        });
+        if (existingMember) {
+            return { error: "ALREADY_MEMBER" };
+        }
+
+        const existingPending = await prisma.communityJoinRequests.findFirst({
+            where: {
+                id_community: communityId,
+                id_user: userId,
+                status: "PENDING"
+            },
+            select: { id_request: true }
+        });
+        if (existingPending) {
+            return { error: "ALREADY_REQUESTED" };
+        }
+
+        const trimmedMessage = typeof message === "string" && message.trim() !== ""
+            ? message.trim().slice(0, 300)
+            : null;
+        const created = await prisma.communityJoinRequests.create({
+            data: {
+                id_request: crypto.randomUUID(),
+                id_community: communityId,
+                id_user: userId,
+                message: trimmedMessage,
+                status: "PENDING"
+            },
+            select: {
+                id_request: true,
+                id_community: true,
+                id_user: true,
+                message: true,
+                status: true,
+                created_at: true
+            }
+        });
+        return { request: created };
+    }
+
+    /**
+     * Lists pending join requests for a community when requested by its administrator (RF-56, CU-12).
+     *
+     * @param {string} communityId - Community UUID.
+     * @param {string} actorId - Signed-in user UUID.
+     * @returns {Promise<{ requests: Array<object> }|{ error: string }|null>}
+     */
+    async function listJoinRequests(communityId, actorId) {
+        const permission = await checkCommunityAdmin(communityId, actorId);
+        if (!permission) {
+            return null;
+        }
+        if (!permission.authorized) {
+            return { error: "FORBIDDEN" };
+        }
+
+        const rows = await prisma.communityJoinRequests.findMany({
+            where: { id_community: communityId, status: "PENDING" },
+            orderBy: { created_at: "asc" },
+            select: {
+                id_request: true,
+                id_community: true,
+                id_user: true,
+                message: true,
+                status: true,
+                created_at: true,
+                User_CommunityJoinRequests_id_userToUser: {
+                    select: {
+                        id_user: true,
+                        username: true,
+                        display_name: true,
+                        profile_photo_url: true
+                    }
+                }
+            }
+        });
+
+        return {
+            requests: rows.map((row) => {
+                const applicant = row.User_CommunityJoinRequests_id_userToUser;
+                return {
+                    id_request: row.id_request,
+                    id_community: row.id_community,
+                    id_user: row.id_user,
+                    message: row.message,
+                    status: row.status,
+                    created_at: row.created_at,
+                    applicant: applicant
+                        ? {
+                            id_user: applicant.id_user,
+                            username: applicant.username,
+                            display_name: applicant.display_name,
+                            avatar_url: applicant.profile_photo_url
+                        }
+                        : null
+                };
+            })
+        };
+    }
+
+    /**
+     * Accepts or rejects a pending join request for a private community (RF-56, CU-12).
+     *
+     * @param {string} communityId - Community UUID.
+     * @param {string} requestId - Join request UUID.
+     * @param {string} actorId - Community administrator UUID.
+     * @param {"accept"|"reject"} action - Resolution action.
+     * @param {string|null} [adminComment] - Optional admin response note.
+     * @returns {Promise<{ request: object }|{ error: string }|null>}
+     */
+    async function resolveJoinRequest(communityId, requestId, actorId, action, adminComment = null) {
+        const permission = await checkCommunityAdmin(communityId, actorId);
+        if (!permission) {
+            return null;
+        }
+        if (!permission.authorized) {
+            return { error: "FORBIDDEN" };
+        }
+
+        const existing = await prisma.communityJoinRequests.findFirst({
+            where: {
+                id_request: requestId,
+                id_community: communityId
+            },
+            select: {
+                id_request: true,
+                id_user: true,
+                status: true
+            }
+        });
+        if (!existing) {
+            return null;
+        }
+        if (existing.status !== "PENDING") {
+            return { error: "ALREADY_RESOLVED" };
+        }
+
+        const nextStatus = action === "accept" ? "ACCEPTED" : "REJECTED";
+        const trimmedComment = typeof adminComment === "string" && adminComment.trim() !== ""
+            ? adminComment.trim().slice(0, 300)
+            : null;
+
+        const updated = await prisma.$transaction(async (tx) => {
+            const resolvedRow = await tx.communityJoinRequests.update({
+                where: { id_request: requestId },
+                data: {
+                    status: nextStatus,
+                    answered_at: new Date(),
+                    id_admin: actorId,
+                    admin_comment: trimmedComment
+                },
+                select: {
+                    id_request: true,
+                    id_community: true,
+                    id_user: true,
+                    status: true,
+                    answered_at: true,
+                    id_admin: true,
+                    admin_comment: true
+                }
+            });
+
+            if (action === "accept") {
+                const existingMember = await tx.communityMembers.findUnique({
+                    where: {
+                        id_community_id_user: {
+                            id_community: communityId,
+                            id_user: existing.id_user
+                        }
+                    },
+                    select: { id_user: true }
+                });
+                if (!existingMember) {
+                    await tx.communityMembers.create({
+                        data: {
+                            id_community: communityId,
+                            id_user: existing.id_user,
+                            role: "MEMBER"
+                        }
+                    });
+                }
+            }
+
+            return resolvedRow;
+        });
+
+        return { request: updated };
+    }
+
     return {
         listCommunities,
         findCommunityById,
         listCommunityPosts,
         joinPublicCommunity,
+        requestJoinPrivateCommunity,
+        listJoinRequests,
+        resolveJoinRequest,
         createCommunity,
         updateCommunity,
         deleteCommunity

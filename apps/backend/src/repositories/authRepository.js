@@ -8,13 +8,15 @@ const ACCOUNT_SELECT = {
     birth_date: true,
     gender: true,
     display_name: true,
-    profile_photo_url: true
+    profile_photo_url: true,
+    role: true
 };
 
 const LOGIN_ACCOUNT_SELECT = {
     ...ACCOUNT_SELECT,
     password_hash: true,
-    account_status: true
+    account_status: true,
+    suspended_until: true
 };
 
 const BIRTH_DATE_LENGTH = 10;
@@ -50,6 +52,28 @@ function mapAccount(account) {
  * }} Auth repository operations.
  */
 function createAuthRepository(prisma) {
+    async function reactivateIfExpiredSuspension(account) {
+        if (!account || account.account_status !== "SUSPENDED" || !account.suspended_until) {
+            return account;
+        }
+        if (new Date(account.suspended_until).getTime() > Date.now()) {
+            return account;
+        }
+        await prisma.user.update({
+            where: { id_user: account.id_user },
+            data: {
+                account_status: "ACTIVE",
+                suspended_until: null,
+                updated_at: new Date()
+            }
+        });
+        return {
+            ...account,
+            account_status: "ACTIVE",
+            suspended_until: null
+        };
+    }
+
     async function findAccountByLogin(identifier) {
         const account = await prisma.user.findFirst({
             where: {
@@ -60,7 +84,12 @@ function createAuthRepository(prisma) {
             },
             select: LOGIN_ACCOUNT_SELECT
         });
-        return mapAccount(account);
+        const resolved = await reactivateIfExpiredSuspension(account);
+        if (!resolved) {
+            return null;
+        }
+        const { suspended_until: _ignoredSuspendedUntil, ...safeAccount } = resolved;
+        return mapAccount(safeAccount);
     }
 
     async function findConflictingAccount(username, email) {
@@ -121,7 +150,11 @@ function createAuthRepository(prisma) {
                 expires_at: { gt: new Date() },
                 User: { account_status: "ACTIVE" }
             },
-            select: { User: { select: ACCOUNT_SELECT } }
+            select: {
+                User: {
+                    select: ACCOUNT_SELECT
+                }
+            }
         });
         return mapAccount(session?.User ?? null);
     }

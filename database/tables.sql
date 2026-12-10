@@ -16,7 +16,14 @@ CREATE TYPE "community_role" AS ENUM (
 
 CREATE TYPE "account_status" AS ENUM (
   'ACTIVE',
+  'SUSPENDED',
   'DELETED'
+);
+
+CREATE TYPE "user_role" AS ENUM (
+  'USER',
+  'MODERATOR',
+  'ADMIN'
 );
 
 CREATE TYPE "post_status" AS ENUM (
@@ -119,6 +126,8 @@ CREATE TABLE "User" (
   "created_at" timestamptz NOT NULL DEFAULT now(),
   "updated_at" timestamptz,
   "account_status" account_status NOT NULL,
+  "role" user_role NOT NULL DEFAULT 'USER',
+  "suspended_until" timestamptz,
   CONSTRAINT "chk_user_username_format" CHECK ("username" ~ '^[A-Za-z0-9_]+$')
 );
 

@@ -491,3 +491,85 @@ export async function reviewReportAppeal(appealId, payload = {}, options = {}) {
     const data = await response.json().catch(() => ({}));
     return data.appeal ?? data;
 }
+
+/**
+ * Lists users for moderation role management and temporary sanctions.
+ *
+ * @param {string} [query] - Optional search filter.
+ * @param {Object} [options] - Optional fetch configuration.
+ * @returns {Promise<Array<Object>>} User summaries.
+ */
+export async function fetchModerationUsers(query = "", options = {}) {
+    const params = new URLSearchParams();
+    if (query.trim()) {
+        params.set("q", query.trim());
+    }
+    const qs = params.toString();
+    const path = qs ? `/api/reports/users/manage?${qs}` : "/api/reports/users/manage";
+    const response = await apiFetch(path, { signal: options.signal });
+    if (!response.ok) {
+        throw await buildApiError(response, "Failed to load moderation users");
+    }
+    const data = await response.json().catch(() => ({}));
+    return Array.isArray(data.users) ? data.users : [];
+}
+
+/**
+ * Updates a user's platform role (USER, MODERATOR, ADMIN) directly from the moderation panel.
+ *
+ * @param {string} userId - Target user UUID.
+ * @param {"USER"|"MODERATOR"|"ADMIN"} role - New role.
+ * @returns {Promise<Object>} Updated user summary.
+ */
+export async function updateModerationUserRole(userId, role) {
+    const normalizedId = normalizeRequiredId(userId, "User id is required");
+    const response = await apiFetch(`/api/reports/users/${encodeURIComponent(normalizedId)}/role`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role }),
+    });
+    if (!response.ok) {
+        throw await buildApiError(response, "Failed to update user role");
+    }
+    const data = await response.json().catch(() => ({}));
+    return data.user ?? data;
+}
+
+/**
+ * Applies a temporary suspension (1..365 days) to a user account.
+ *
+ * @param {string} userId - Target user UUID.
+ * @param {{ durationDays: number, reportId?: string, reviewComment?: string }} payload - Sanction payload.
+ * @returns {Promise<Object>} Updated user summary.
+ */
+export async function suspendModerationUser(userId, payload) {
+    const normalizedId = normalizeRequiredId(userId, "User id is required");
+    const response = await apiFetch(`/api/reports/users/${encodeURIComponent(normalizedId)}/suspend`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+        throw await buildApiError(response, "Failed to suspend user");
+    }
+    const data = await response.json().catch(() => ({}));
+    return data.user ?? data;
+}
+
+/**
+ * Lifts an active temporary suspension from a user account.
+ *
+ * @param {string} userId - Target user UUID.
+ * @returns {Promise<Object>} Updated user summary.
+ */
+export async function unsuspendModerationUser(userId) {
+    const normalizedId = normalizeRequiredId(userId, "User id is required");
+    const response = await apiFetch(`/api/reports/users/${encodeURIComponent(normalizedId)}/unsuspend`, {
+        method: "POST",
+    });
+    if (!response.ok) {
+        throw await buildApiError(response, "Failed to unsuspend user");
+    }
+    const data = await response.json().catch(() => ({}));
+    return data.user ?? data;
+}

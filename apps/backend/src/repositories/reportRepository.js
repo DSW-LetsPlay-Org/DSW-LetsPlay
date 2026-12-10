@@ -1127,6 +1127,197 @@ function createReportRepository(prisma) {
         });
     }
 
+    /**
+     * Lists non-deleted users for moderation role management and temporary sanctions.
+     *
+     * @param {{ query?: string, limit?: number }} [params] - Search filter and limit.
+     * @returns {Promise<Array<object>>} User summaries with role and suspension status.
+     */
+    async function listModerationUsers({ query = "", limit = 30 } = {}) {
+        const trimmed = typeof query === "string" ? query.trim() : "";
+        const where = {
+            account_status: { in: ["ACTIVE", "SUSPENDED"] }
+        };
+        if (trimmed) {
+            where.OR = [
+                { username: { contains: trimmed, mode: "insensitive" } },
+                { display_name: { contains: trimmed, mode: "insensitive" } }
+            ];
+        }
+
+        return prisma.user.findMany({
+            where,
+            orderBy: [
+                { role: "desc" },
+                { username: "asc" }
+            ],
+            take: limit,
+            select: {
+                id_user: true,
+                username: true,
+                display_name: true,
+                profile_photo_url: true,
+                role: true,
+                account_status: true,
+                suspended_until: true
+            }
+        });
+    }
+
+    /**
+     * Updates a user's persisted platform role (USER, MODERATOR, ADMIN).
+     *
+     * @param {{ targetUserId: string, nextRole: string, actorId: string, actorRole?: string }} params
+     * @returns {Promise<{ user: object }|{ error: string }|null>}
+     */
+    async function updateUserRole({ targetUserId, nextRole, actorId, actorRole }) {
+        if (targetUserId === actorId && nextRole === "USER") {
+            return { error: "CANNOT_DEMOTE_SELF" };
+        }
+
+        const existing = await prisma.user.findFirst({
+            where: {
+                id_user: targetUserId,
+                account_status: { in: ["ACTIVE", "SUSPENDED"] }
+            },
+            select: { id_user: true, role: true }
+        });
+        if (!existing) {
+            return null;
+        }
+        if ((existing.role === "ADMIN" || nextRole === "ADMIN") && actorRole && actorRole !== "ADMIN") {
+            return { error: "ADMIN_REQUIRED" };
+        }
+
+        const updated = await prisma.user.update({
+            where: { id_user: targetUserId },
+            data: {
+                role: nextRole,
+                updated_at: new Date()
+            },
+            select: {
+                id_user: true,
+                username: true,
+                display_name: true,
+                profile_photo_url: true,
+                role: true,
+                account_status: true,
+                suspended_until: true
+            }
+        });
+        return { user: updated };
+    }
+
+    /**
+     * Temporarily suspends a user account for N days and invalidates active sessions (DEF-MOD-02).
+     *
+     * @param {{
+     *   targetUserId: string,
+     *   durationDays: number,
+     *   reportId?: string,
+     *   reviewerId: string,
+     *   reviewComment?: string
+     * }} params - Temporary suspension payload.
+     * @returns {Promise<{ user: object }|{ error: string }|null>}
+     */
+    async function suspendUser({ targetUserId, durationDays, reportId, reviewerId, reviewComment }) {
+        if (targetUserId === reviewerId) {
+            return { error: "CANNOT_SUSPEND_SELF" };
+        }
+
+        const existing = await prisma.user.findFirst({
+            where: {
+                id_user: targetUserId,
+                account_status: { in: ["ACTIVE", "SUSPENDED"] }
+            },
+            select: { id_user: true }
+        });
+        if (!existing) {
+            return null;
+        }
+
+        const suspendedUntil = new Date(Date.now() + durationDays * 24 * MILLISECONDS_PER_HOUR);
+        const resolvedReviewComment = typeof reviewComment === "string" ? reviewComment.trim() : "";
+
+        const user = await prisma.$transaction(async (tx) => {
+            const updatedUser = await tx.user.update({
+                where: { id_user: targetUserId },
+                data: {
+                    account_status: "SUSPENDED",
+                    suspended_until: suspendedUntil,
+                    updated_at: new Date()
+                },
+                select: {
+                    id_user: true,
+                    username: true,
+                    display_name: true,
+                    profile_photo_url: true,
+                    role: true,
+                    account_status: true,
+                    suspended_until: true
+                }
+            });
+
+            await tx.activeSessions.deleteMany({
+                where: { id_user: targetUserId }
+            });
+
+            if (reportId) {
+                await tx.report.updateMany({
+                    where: { id_report: reportId },
+                    data: {
+                        status: "ATTENDED",
+                        id_reviewed_by: reviewerId,
+                        reviewed_at: new Date(),
+                        review_comment: resolvedReviewComment || `Suspended for ${durationDays} days`
+                    }
+                });
+            }
+
+            return updatedUser;
+        });
+
+        return { user };
+    }
+
+    /**
+     * Lifts a temporary suspension on a user account.
+     *
+     * @param {{ targetUserId: string }} params - Target user identifier.
+     * @returns {Promise<{ user: object }|null>}
+     */
+    async function unsuspendUser({ targetUserId }) {
+        const existing = await prisma.user.findFirst({
+            where: {
+                id_user: targetUserId,
+                account_status: "SUSPENDED"
+            },
+            select: { id_user: true }
+        });
+        if (!existing) {
+            return null;
+        }
+
+        const user = await prisma.user.update({
+            where: { id_user: targetUserId },
+            data: {
+                account_status: "ACTIVE",
+                suspended_until: null,
+                updated_at: new Date()
+            },
+            select: {
+                id_user: true,
+                username: true,
+                display_name: true,
+                profile_photo_url: true,
+                role: true,
+                account_status: true,
+                suspended_until: true
+            }
+        });
+        return { user };
+    }
+
     return {
         createReport,
         findReports,
@@ -1139,7 +1330,11 @@ function createReportRepository(prisma) {
         findReceivedReport,
         createReportAppeal,
         findModerationAppeals,
-        reviewReportAppeal
+        reviewReportAppeal,
+        listModerationUsers,
+        updateUserRole,
+        suspendUser,
+        unsuspendUser
     };
 }
 

@@ -346,6 +346,8 @@ model User {
   created_at                                                 DateTime                @default(now()) @db.Timestamptz(6)
   updated_at                                                 DateTime?               @db.Timestamptz(6)
   account_status                                             account_status
+  role                                                       user_role               @default(USER)
+  suspended_until                                            DateTime?               @db.Timestamptz(6)
   ActiveSessions                                             ActiveSessions[]
   Blocks_Blocks_id_blockedToUser                             Blocks[]                @relation("Blocks_id_blockedToUser")
   Blocks_Blocks_id_blockerToUser                             Blocks[]                @relation("Blocks_id_blockerToUser")
@@ -484,7 +486,14 @@ model Videogames {
 
 enum account_status {
   ACTIVE
+  SUSPENDED
   DELETED
+}
+
+enum user_role {
+  USER
+  MODERATOR
+  ADMIN
 }
 
 enum community_role {
