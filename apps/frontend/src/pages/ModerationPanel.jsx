@@ -201,10 +201,11 @@ function filterReportsByTab(tab, reports, priorityReportIds) {
     if (tab === TABS.PRIORITY) {
         return reports.filter((item) => priorityReportIds.includes(item.id));
     }
-    if (tab === TABS.APPEALS) {
+    const allowedStatuses = TAB_STATUS_FILTERS[tab];
+    if (!allowedStatuses) {
         return [];
     }
-    return reports.filter((item) => TAB_STATUS_FILTERS[tab].includes(item.status));
+    return reports.filter((item) => allowedStatuses.includes(item.status));
 }
 
 /**
