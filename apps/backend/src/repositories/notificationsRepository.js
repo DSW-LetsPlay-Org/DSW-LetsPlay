@@ -51,6 +51,25 @@ function mapNotification(row) {
 }
 
 /**
+ * Maps a UserNotifications (moderation/system) Prisma row into the unified API shape.
+ *
+ * @param {object} row - Prisma UserNotifications row.
+ * @returns {object} Public notification payload.
+ */
+function mapUserNotification(row) {
+    return {
+        id_notification: row.id_notification,
+        type: row.type,
+        id_post: null,
+        id_comment: null,
+        id_report: row.id_report ?? null,
+        created_at: row.created_at,
+        read_at: row.read_at,
+        actor: null
+    };
+}
+
+/**
  * Creates the notifications repository for followers, comments, reactions, and mentions
  * (RF-115, RF-116, CU-37, CU-38).
  *
@@ -274,12 +293,14 @@ function createNotificationsRepository(prisma) {
             }
         };
 
-        const [rows, unreadCount] = await Promise.all([
+        const fetchWindow = offset + limit;
+        const hasUserNotifications = Boolean(prisma.userNotifications);
+        const [socialRows, socialUnreadCount, userRows, userUnreadCount] = await Promise.all([
             prisma.socialNotifications.findMany({
                 where: visibilityWhere,
                 orderBy: { created_at: "desc" },
-                take: limit,
-                skip: offset,
+                take: hasUserNotifications ? fetchWindow : limit,
+                skip: hasUserNotifications ? 0 : offset,
                 select: {
                     id_notification: true,
                     type: true,
@@ -302,12 +323,43 @@ function createNotificationsRepository(prisma) {
                     ...visibilityWhere,
                     read_at: null
                 }
-            })
+            }),
+            hasUserNotifications
+                ? prisma.userNotifications.findMany({
+                    where: { id_user: viewerId },
+                    orderBy: { created_at: "desc" },
+                    take: fetchWindow,
+                    select: {
+                        id_notification: true,
+                        id_report: true,
+                        type: true,
+                        created_at: true,
+                        read_at: true
+                    }
+                })
+                : Promise.resolve([]),
+            hasUserNotifications
+                ? prisma.userNotifications.count({
+                    where: {
+                        id_user: viewerId,
+                        read_at: null
+                    }
+                })
+                : Promise.resolve(0)
         ]);
 
+        const merged = hasUserNotifications
+            ? [
+                ...socialRows.map(mapNotification),
+                ...userRows.map(mapUserNotification)
+            ]
+                .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+                .slice(offset, offset + limit)
+            : socialRows.map(mapNotification);
+
         return {
-            notifications: rows.map(mapNotification),
-            unreadCount
+            notifications: merged,
+            unreadCount: socialUnreadCount + userUnreadCount
         };
     }
 
@@ -330,7 +382,34 @@ function createNotificationsRepository(prisma) {
             }
         });
         if (!existing) {
-            return null;
+            if (!prisma.userNotifications) {
+                return null;
+            }
+            const existingUserNotif = await prisma.userNotifications.findFirst({
+                where: {
+                    id_notification: notificationId,
+                    id_user: viewerId
+                },
+                select: {
+                    id_notification: true,
+                    read_at: true
+                }
+            });
+            if (!existingUserNotif) {
+                return null;
+            }
+            const updatedUserNotif = await prisma.userNotifications.update({
+                where: { id_notification: notificationId },
+                data: { read_at: existingUserNotif.read_at ?? new Date() },
+                select: {
+                    id_notification: true,
+                    id_report: true,
+                    type: true,
+                    created_at: true,
+                    read_at: true
+                }
+            });
+            return mapUserNotification(updatedUserNotif);
         }
 
         const updated = await prisma.socialNotifications.update({
@@ -364,16 +443,30 @@ function createNotificationsRepository(prisma) {
      * @returns {Promise<{ updatedCount: number }>}
      */
     async function markAllAsRead(viewerId) {
-        const result = await prisma.socialNotifications.updateMany({
-            where: {
-                id_user: viewerId,
-                read_at: null
-            },
-            data: {
-                read_at: new Date()
-            }
-        });
-        return { updatedCount: result.count };
+        const now = new Date();
+        const [socialResult, userResult] = await Promise.all([
+            prisma.socialNotifications.updateMany({
+                where: {
+                    id_user: viewerId,
+                    read_at: null
+                },
+                data: {
+                    read_at: now
+                }
+            }),
+            prisma.userNotifications
+                ? prisma.userNotifications.updateMany({
+                    where: {
+                        id_user: viewerId,
+                        read_at: null
+                    },
+                    data: {
+                        read_at: now
+                    }
+                })
+                : Promise.resolve({ count: 0 })
+        ]);
+        return { updatedCount: socialResult.count + userResult.count };
     }
 
     return {

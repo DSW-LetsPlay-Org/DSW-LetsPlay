@@ -44,6 +44,9 @@ function getImageErrorKey(file, maxFileBytes = MAX_POST_IMAGE_BYTES) {
  * @returns {string} Translation key.
  */
 function resolveSubmitErrorKey(error) {
+    if ((typeof navigator !== "undefined" && !navigator.onLine) || error?.name === "TypeError") {
+        return "common.networkError";
+    }
     if (error?.errorKey === INAPPROPRIATE_CONTENT_ERROR_KEY) {
         return "moderation.inappropriateContentError";
     }

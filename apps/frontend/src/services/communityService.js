@@ -143,3 +143,56 @@ export function deleteCommunity(communityId) {
         "DELETE",
     );
 }
+
+/**
+ * Submits a join request for a private community (CU-11).
+ *
+ * @param {string} communityId - Community UUID.
+ * @param {string} [message] - Optional applicant message.
+ * @returns {Promise<{ request: Object }>}
+ */
+export function requestJoinPrivateCommunity(communityId, message) {
+    return sendCommunityMutation(
+        `/api/communities/${encodeURIComponent(communityId)}/requests`,
+        "POST",
+        message ? { message } : {},
+    );
+}
+
+/**
+ * Lists pending join requests for a community administrator (CU-12).
+ *
+ * @param {string} communityId - Community UUID.
+ * @param {Object} [options] - Fetch options.
+ * @param {AbortSignal} [options.signal] - Abort signal.
+ * @returns {Promise<Array<Object>>}
+ */
+export async function fetchCommunityJoinRequests(communityId, options = {}) {
+    const response = await apiFetch(
+        `/api/communities/${encodeURIComponent(communityId)}/requests`,
+        { signal: options.signal },
+    );
+    if (!response.ok) {
+        const error = new Error(`Failed to load join requests (${response.status})`);
+        error.status = response.status;
+        throw error;
+    }
+    const data = await response.json();
+    return Array.isArray(data.requests) ? data.requests : [];
+}
+
+/**
+ * Accepts or rejects a private community join request (CU-12).
+ *
+ * @param {string} communityId - Community UUID.
+ * @param {string} requestId - Request UUID.
+ * @param {"accept"|"reject"} action - Decision.
+ * @returns {Promise<{ request: Object }>}
+ */
+export function resolveCommunityJoinRequest(communityId, requestId, action) {
+    return sendCommunityMutation(
+        `/api/communities/${encodeURIComponent(communityId)}/requests/${encodeURIComponent(requestId)}`,
+        "PATCH",
+        { action },
+    );
+}

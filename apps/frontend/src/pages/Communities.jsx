@@ -4,8 +4,11 @@ import {
     deleteCommunity,
     fetchCommunities,
     fetchCommunityById,
+    fetchCommunityJoinRequests,
     fetchCommunityPosts,
     joinCommunity,
+    requestJoinPrivateCommunity,
+    resolveCommunityJoinRequest,
 } from "../services/communityService.js";
 import FeedPostCard from "../components/FeedPostCard/FeedPostCard.jsx";
 import CreatePostModal from "../components/CreatePostModal/CreatePostModal.jsx";
@@ -38,6 +41,8 @@ function Communities({ language, currentUser, onSessionExpired }) {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [editingCommunity, setEditingCommunity] = useState(null);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [joinRequests, setJoinRequests] = useState([]);
+    const [resolvingRequestId, setResolvingRequestId] = useState(null);
     const [reloadTick, setReloadTick] = useState(0);
 
     useEffect(() => {
@@ -82,13 +87,29 @@ function Communities({ language, currentUser, onSessionExpired }) {
             fetchCommunityById(selectedId, { signal: controller.signal }),
             fetchCommunityPosts(selectedId, { signal: controller.signal }),
         ])
-            .then(([detail, postsData]) => {
+            .then(async ([detail, postsData]) => {
                 if (!isActive) {
                     return;
                 }
                 setSelectedCommunity(detail.community);
                 setIsPrivateRestricted(Boolean(detail.isPrivateRestricted || postsData.isPrivateRestricted));
                 setPosts(Array.isArray(postsData.posts) ? postsData.posts : []);
+                if (detail.community?.is_admin && detail.community?.type === "PRIVATE") {
+                    try {
+                        const requests = await fetchCommunityJoinRequests(selectedId, {
+                            signal: controller.signal,
+                        });
+                        if (isActive) {
+                            setJoinRequests(requests);
+                        }
+                    } catch {
+                        if (isActive) {
+                            setJoinRequests([]);
+                        }
+                    }
+                } else {
+                    setJoinRequests([]);
+                }
                 setIsLoadingDetail(false);
             })
             .catch((error) => {
@@ -124,6 +145,58 @@ function Communities({ language, currentUser, onSessionExpired }) {
             }
         } finally {
             setIsJoiningId(null);
+        }
+    };
+
+    const handleRequestJoin = async (communityId) => {
+        setIsJoiningId(communityId);
+        try {
+            await requestJoinPrivateCommunity(communityId);
+            setCommunities((prev) =>
+                prev.map((item) => (
+                    item.id_community === communityId
+                        ? { ...item, has_pending_request: true }
+                        : item
+                ))
+            );
+            if (selectedCommunity?.id_community === communityId) {
+                setSelectedCommunity((prev) => (prev ? { ...prev, has_pending_request: true } : prev));
+            }
+        } catch (error) {
+            if (error.status === UNAUTHORIZED_STATUS) {
+                onSessionExpired?.();
+            }
+        } finally {
+            setIsJoiningId(null);
+        }
+    };
+
+    const handleResolveRequest = async (requestId, action) => {
+        if (!selectedCommunity) {
+            return;
+        }
+        setResolvingRequestId(requestId);
+        try {
+            await resolveCommunityJoinRequest(selectedCommunity.id_community, requestId, action);
+            setJoinRequests((prev) => prev.filter((item) => item.id_request !== requestId));
+            if (action === "accept") {
+                setSelectedCommunity((prev) => (
+                    prev ? { ...prev, member_count: (prev.member_count ?? 0) + 1 } : prev
+                ));
+                setCommunities((prev) =>
+                    prev.map((item) => (
+                        item.id_community === selectedCommunity.id_community
+                            ? { ...item, member_count: (item.member_count ?? 0) + 1 }
+                            : item
+                    ))
+                );
+            }
+        } catch (error) {
+            if (error.status === UNAUTHORIZED_STATUS) {
+                onSessionExpired?.();
+            }
+        } finally {
+            setResolvingRequestId(null);
         }
     };
 
@@ -252,9 +325,56 @@ function Communities({ language, currentUser, onSessionExpired }) {
                                 >
                                     {translate("communities.joinToPost")}
                                 </button>
-                            ) : null}
+                            ) : selectedCommunity.has_pending_request ? (
+                                <span className="community-member-tag">
+                                    {translate("communities.requestPending")}
+                                </span>
+                            ) : (
+                                <button
+                                    type="button"
+                                    className="communities-btn communities-btn--primary"
+                                    disabled={isJoiningId === selectedCommunity.id_community}
+                                    onClick={() => handleRequestJoin(selectedCommunity.id_community)}
+                                >
+                                    {translate("communities.requestJoin")}
+                                </button>
+                            )}
                         </div>
                     </div>
+
+                    {selectedCommunity.is_admin && selectedCommunity.type === "PRIVATE" && joinRequests.length > 0 && (
+                        <div className="community-join-requests" aria-label={translate("communities.pendingRequestsTitle")}>
+                            <strong>{translate("communities.pendingRequestsTitle")}</strong>
+                            <ul className="community-join-requests-list">
+                                {joinRequests.map((reqItem) => (
+                                    <li key={reqItem.id_request} className="community-join-request-item">
+                                        <span>
+                                            @{reqItem.applicant?.username || reqItem.id_user}
+                                            {reqItem.message ? ` — ${reqItem.message}` : ""}
+                                        </span>
+                                        <div className="community-join-request-actions">
+                                            <button
+                                                type="button"
+                                                className="communities-btn communities-btn--primary"
+                                                disabled={resolvingRequestId === reqItem.id_request}
+                                                onClick={() => handleResolveRequest(reqItem.id_request, "accept")}
+                                            >
+                                                {translate("communities.acceptRequest")}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="communities-btn communities-btn--danger"
+                                                disabled={resolvingRequestId === reqItem.id_request}
+                                                onClick={() => handleResolveRequest(reqItem.id_request, "reject")}
+                                            >
+                                                {translate("communities.rejectRequest")}
+                                            </button>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
 
                     {selectedCommunity.rules && (
                         <p className="community-rules">
@@ -397,6 +517,22 @@ function Communities({ language, currentUser, onSessionExpired }) {
                                 >
                                     {translate("communities.join")}
                                 </button>
+                            )}
+                            {!community.is_member && community.type === "PRIVATE" && (
+                                community.has_pending_request ? (
+                                    <span className="community-member-tag">
+                                        {translate("communities.requestPending")}
+                                    </span>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className="communities-btn communities-btn--primary"
+                                        disabled={isJoiningId === community.id_community}
+                                        onClick={() => handleRequestJoin(community.id_community)}
+                                    >
+                                        {translate("communities.requestJoin")}
+                                    </button>
+                                )
                             )}
                             {community.is_member && (
                                 <span className="community-member-tag">
