@@ -16,10 +16,14 @@ const TABS = {
 const DEFAULT_PLATFORM_OPTIONS = ["PC", "PlayStation 5", "Xbox", "Nintendo Switch", "Mobile"];
 const MODALITY_OPTIONS = ["CASUAL", "COMPETITIVE", "COOPERATIVE", "INDIFFERENT"];
 const SCHEDULE_OPTION_KEYS = {
+    "Weekday mornings": "weekdayMornings",
     "Afternoons (16:00-19:00)": "afternoons",
     "Weeknights (20:00-23:00)": "weeknights",
     "Late Night (23:00-02:00)": "lateNight",
     "Weekends (10:00-14:00)": "weekends",
+    "Weekend afternoons": "weekendAfternoons",
+    "Weekend nights": "weekendNights",
+    "Always available": "alwaysAvailable",
 };
 const MIN_SPOTS = 1;
 const MAX_SPOTS = 16;
@@ -121,7 +125,7 @@ function buildMatchBreakdown(player, translate) {
             key: "availability",
             text: translate(key, {
                 count: sharedAvailability.length,
-                items: sharedAvailability.join(", "),
+                items: sharedAvailability.map((slot) => formatScheduleLabel(slot, translate)).join(", "),
             }),
         });
     }
