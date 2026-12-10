@@ -52,9 +52,26 @@ else
     run_sql < "${MIGRATIONS_DIR}/cascadePostDeletion.sql"
 fi
 
+column_exists() {
+    local table_name="$1"
+    local column_name="$2"
+    local result
+    result="$(docker exec "${CONTAINER_NAME}" psql -tAc \
+        "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '${table_name}' AND column_name = '${column_name}');" \
+        -U postgres -d "${DATABASE_NAME}")"
+    [ "${result}" = "t" ]
+}
+
 apply_if_missing_table "UserReview" "addUserReviews.sql"
 apply_if_missing_table "ReportAppeals" "addReportAppealsAndNotifications.sql"
 apply_if_missing_table "SocialNotifications" "addSocialNotifications.sql"
+
+if column_exists "User" "role" && column_exists "User" "suspended_until"; then
+    echo "Skipping addUserRoleAndTempSuspension.sql (columns already exist)"
+else
+    echo "Applying addUserRoleAndTempSuspension.sql..."
+    run_sql < "${MIGRATIONS_DIR}/addUserRoleAndTempSuspension.sql"
+fi
 
 echo "Ensuring letsplay_admin privileges on all tables..."
 run_sql -c 'GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public TO letsplay_admin;'

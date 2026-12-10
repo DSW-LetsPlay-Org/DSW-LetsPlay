@@ -512,6 +512,112 @@ function createReportsRouter(reportRepository, requireModerator, authRepository)
     registerReceivedReportRoutes(router, reportRepository, requireSession);
     registerAppealModerationRoutes(router, reportRepository, requireModerator);
 
+    router.get("/users/manage", requireModerator, async (req, res, next) => {
+        try {
+            const query = typeof req.query.q === "string" ? req.query.q : "";
+            const users = await reportRepository.listModerationUsers({ query });
+            res.status(200).json({ users });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.patch("/users/:userId/role", requireModerator, async (req, res, next) => {
+        try {
+            const { userId } = req.params;
+            if (!UUID_REGEX.test(userId)) {
+                res.status(400).json({ error: "Invalid user id" });
+                return;
+            }
+
+            const nextRole = req.body?.role;
+            if (nextRole !== "USER" && nextRole !== "MODERATOR" && nextRole !== "ADMIN") {
+                res.status(400).json({ error: "Role must be USER, MODERATOR, or ADMIN" });
+                return;
+            }
+
+            const result = await reportRepository.updateUserRole({
+                targetUserId: userId,
+                nextRole,
+                actorId: req.currentUser.id_user,
+                actorRole: req.currentUser.role
+            });
+            if (!result) {
+                res.status(404).json({ error: "User not found" });
+                return;
+            }
+            if ("error" in result) {
+                const status = result.error === "ADMIN_REQUIRED" ? 403 : 400;
+                res.status(status).json({ error: result.error });
+                return;
+            }
+            res.status(200).json(result);
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.post("/users/:userId/suspend", requireModerator, async (req, res, next) => {
+        try {
+            const { userId } = req.params;
+            if (!UUID_REGEX.test(userId)) {
+                res.status(400).json({ error: "Invalid user id" });
+                return;
+            }
+
+            const rawDays = Number(req.body?.durationDays);
+            if (!Number.isInteger(rawDays) || rawDays < 1 || rawDays > 365) {
+                res.status(400).json({ error: "durationDays must be an integer between 1 and 365" });
+                return;
+            }
+
+            const reportId = typeof req.body?.reportId === "string" && UUID_REGEX.test(req.body.reportId)
+                ? req.body.reportId
+                : undefined;
+            const reviewComment = typeof req.body?.reviewComment === "string"
+                ? req.body.reviewComment
+                : undefined;
+
+            const result = await reportRepository.suspendUser({
+                targetUserId: userId,
+                durationDays: rawDays,
+                reportId,
+                reviewerId: req.currentUser.id_user,
+                reviewComment
+            });
+            if (!result) {
+                res.status(404).json({ error: "User not found" });
+                return;
+            }
+            if ("error" in result) {
+                res.status(400).json({ error: result.error });
+                return;
+            }
+            res.status(200).json(result);
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.post("/users/:userId/unsuspend", requireModerator, async (req, res, next) => {
+        try {
+            const { userId } = req.params;
+            if (!UUID_REGEX.test(userId)) {
+                res.status(400).json({ error: "Invalid user id" });
+                return;
+            }
+
+            const result = await reportRepository.unsuspendUser({ targetUserId: userId });
+            if (!result) {
+                res.status(404).json({ error: "Suspended user not found" });
+                return;
+            }
+            res.status(200).json(result);
+        } catch (error) {
+            next(error);
+        }
+    });
+
     return router;
 }
 

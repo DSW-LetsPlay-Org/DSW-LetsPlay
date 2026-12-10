@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test",
-    "prisma:generate": "prisma generate"
+    "prisma:generate": "prisma generate",
+    "grant-role": "node --env-file=.env scripts/grant-role.js"
   },
   "author": "",
   "license": "ISC",

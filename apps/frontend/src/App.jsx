@@ -31,6 +31,7 @@ import { useVideogameFilterOptions } from "./hooks/useVideogameFilterOptions.js"
 import { useUnreadMessages } from "./hooks/useUnreadMessages.js";
 import { useMessageNotificationsPreference } from "./hooks/useMessageNotificationsPreference.js";
 import { clearViewState, loadViewState, saveViewState } from "./services/viewStateService.js";
+import { loadProfile } from "./services/profileService.js";
 import ProfileForm from "./ProfileForm.jsx";
 import WelcomeSurvey from "./WelcomeSurvey.jsx";
 import { loadWelcomeSurvey } from "./services/welcomeSurveyService.js";
@@ -529,6 +530,31 @@ function App() {
     const libraryGameIds = new Set(libraryGames.map((item) => item.id_videogame));
 
     useEffect(() => {
+        if (!currentUser?.id) {
+            return undefined;
+        }
+        let isActive = true;
+        const controller = new AbortController();
+
+        loadProfile({ signal: controller.signal })
+            .then((profile) => {
+                if (!isActive || !Array.isArray(profile?.selectedVideogames)) {
+                    return;
+                }
+                setLibraryGames(profile.selectedVideogames);
+                saveLibraryGames(profile.selectedVideogames);
+            })
+            .catch(() => {
+                // Keep cached libraryGames when offline or profile is not ready.
+            });
+
+        return () => {
+            isActive = false;
+            controller.abort();
+        };
+    }, [currentUser?.id]);
+
+    useEffect(() => {
         document.documentElement.setAttribute("data-theme", theme);
         saveTheme(theme);
     }, [theme]);
@@ -881,6 +907,10 @@ function App() {
                     onOpenUserProfile={handleOpenUserProfile}
                     onOpenSettings={() => handleSelectView(VIEWS.SETTINGS)}
                     onProfileUpdated={(updatedProfile) => {
+                        if (Array.isArray(updatedProfile.selectedVideogames)) {
+                            setLibraryGames(updatedProfile.selectedVideogames);
+                            saveLibraryGames(updatedProfile.selectedVideogames);
+                        }
                         setCurrentUser((prev) => (prev
                             ? {
                                 ...prev,

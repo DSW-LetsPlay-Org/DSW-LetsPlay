@@ -1,3 +1,4 @@
+const path = require("node:path");
 const { createPrismaClient } = require("./db/prisma");
 const { createVideogameRepository } = require("./repositories/videogameRepository");
 const { createCommentRepository } = require("./repositories/commentRepository");
@@ -18,6 +19,7 @@ const { createCommunitiesRepository } = require("./repositories/communitiesRepos
 const { createNotificationsRepository } = require("./repositories/notificationsRepository");
 const { createMessageHub } = require("./realtime/messageHub");
 const { createErrorLogger } = require("./logging/errorLogger");
+const { cleanupOrphanUploads } = require("./storage/orphanUploadCleaner");
 const { createApp, resolveAllowedOrigins } = require("./app");
 
 /**
@@ -83,6 +85,16 @@ function startServer() {
         console.log(`Backend server listening on port ${port}`);
     });
     server.on("upgrade", messageHub.handleUpgrade);
+
+    const uploadsDir = path.resolve(__dirname, "..", "uploads");
+    const ORPHAN_CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
+    const cleanupTimer = setInterval(() => {
+        cleanupOrphanUploads(prisma, uploadsDir).catch((error) => {
+            errorLogger.logProcessFatal("orphanUploadCleanup", error);
+        });
+    }, ORPHAN_CLEANUP_INTERVAL_MS);
+    cleanupTimer.unref();
+
     return server;
 }
 
