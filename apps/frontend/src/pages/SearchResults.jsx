@@ -3,6 +3,7 @@ import { hasActiveFilters } from "../data/searchFilters.js";
 import { useTranslation } from "../hooks/useTranslation.js";
 import { useSearchResults } from "../hooks/useSearchResults.js";
 import { followUser } from "../services/followService.js";
+import { joinCommunity, requestJoinPrivateCommunity } from "../services/communityService.js";
 import { MIN_SEARCH_LENGTH } from "../services/searchService.js";
 import FeedPostCard from "../components/FeedPostCard/FeedPostCard.jsx";
 import SearchFilters from "../components/SearchFilters/SearchFilters.jsx";
@@ -164,15 +165,30 @@ function GameResultCard({ game, onSelectGame, translate }) {
  * @param {Function} props.translate - Translation function.
  * @returns {JSX.Element} The rendered community card.
  */
-function CommunityResultCard({ community, translate }) {
+function CommunityResultCard({
+    community,
+    isJoined,
+    isRequested,
+    isJoining,
+    onSelectCommunity,
+    onJoinCommunity,
+    translate,
+}) {
     const isPrivate = community.type === "PRIVATE";
+    const effectiveMember = Boolean(community.is_member || isJoined);
+    const effectivePending = Boolean(community.has_pending_request || isRequested);
     const joinLabel = isPrivate
         ? translate("search.community.requestJoin")
         : translate("search.community.join");
 
     return (
         <li className="search-community-card">
-            <div className="search-community-header">
+            <button
+                type="button"
+                className="search-community-header"
+                onClick={() => onSelectCommunity?.(community.id_community)}
+                style={{ background: "none", border: 0, padding: 0, textAlign: "left", cursor: "pointer", width: "100%" }}
+            >
                 <UserAvatar
                     name={community.name}
                     photoUrl={community.image_url}
@@ -195,20 +211,24 @@ function CommunityResultCard({ community, translate }) {
                         })}
                     </span>
                 </span>
-            </div>
+            </button>
             <p className="search-community-description">
                 {community.description || translate("search.community.noDescription")}
             </p>
-            {community.is_member ? (
+            {effectiveMember ? (
                 <span className="search-community-member">
                     {translate("search.community.member")}
+                </span>
+            ) : effectivePending ? (
+                <span className="search-community-member">
+                    {translate("communities.requestPending")}
                 </span>
             ) : (
                 <button
                     type="button"
                     className="search-community-join"
-                    disabled
-                    title={translate("common.comingSoon")}
+                    disabled={isJoining}
+                    onClick={() => onJoinCommunity?.(community)}
                 >
                     {joinLabel}
                 </button>
@@ -276,6 +296,7 @@ function SearchResults({
     filterOptionsError = false,
     onOpenProfile,
     onSelectGame,
+    onSelectCommunity,
     onSessionExpired
 }) {
     const translate = useTranslation(language);
@@ -291,6 +312,9 @@ function SearchResults({
         markUserFollowed
     } = useSearchResults({ query, tab, filters, onSessionExpired });
     const [followingUserId, setFollowingUserId] = useState(null);
+    const [joiningCommunityId, setJoiningCommunityId] = useState(null);
+    const [joinedCommunityIds, setJoinedCommunityIds] = useState(() => new Set());
+    const [requestedCommunityIds, setRequestedCommunityIds] = useState(() => new Set());
     const [actionFailed, setActionFailed] = useState(false);
     const totalCount = counts.users + counts.games + counts.communities + counts.posts;
     const trimmedQuery = query.trim();
@@ -318,6 +342,35 @@ function SearchResults({
             setActionFailed(true);
         } finally {
             setFollowingUserId(null);
+        }
+    }
+
+    async function handleJoinCommunity(community) {
+        if (!community?.id_community || joiningCommunityId) {
+            return;
+        }
+        setJoiningCommunityId(community.id_community);
+        setActionFailed(false);
+        try {
+            if (community.type === "PRIVATE") {
+                await requestJoinPrivateCommunity(community.id_community);
+                setRequestedCommunityIds((prev) => new Set(prev).add(community.id_community));
+            } else {
+                await joinCommunity(community.id_community);
+                setJoinedCommunityIds((prev) => new Set(prev).add(community.id_community));
+            }
+        } catch (error) {
+            if (error.status === UNAUTHORIZED_STATUS) {
+                onSessionExpired?.();
+                return;
+            }
+            if (error.status === 409) {
+                setRequestedCommunityIds((prev) => new Set(prev).add(community.id_community));
+            } else {
+                setActionFailed(true);
+            }
+        } finally {
+            setJoiningCommunityId(null);
         }
     }
 
@@ -360,6 +413,11 @@ function SearchResults({
                     <CommunityResultCard
                         key={community.id_community}
                         community={community}
+                        isJoined={joinedCommunityIds.has(community.id_community)}
+                        isRequested={requestedCommunityIds.has(community.id_community)}
+                        isJoining={joiningCommunityId === community.id_community}
+                        onSelectCommunity={onSelectCommunity}
+                        onJoinCommunity={handleJoinCommunity}
                         translate={translate}
                     />
                 ))}

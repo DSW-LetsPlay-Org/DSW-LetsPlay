@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "../hooks/useTranslation.js";
 import { fetchVideogameFilters, fetchVideogames } from "../services/videogameService.js";
+import RequestGameModal from "../components/RequestGameModal/RequestGameModal.jsx";
 import "./ExploreGames.css";
 
 /**
@@ -93,6 +94,8 @@ function ExploreGames({
     const [videogames, setVideogames] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [hasError, setHasError] = useState(false);
+    const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
+    const [requestSubmittedNotice, setRequestSubmittedNotice] = useState(false);
     const [retryCounter, setRetryCounter] = useState(0);
 
     useEffect(() => {
@@ -178,12 +181,20 @@ function ExploreGames({
                 <button
                     type="button"
                     className="explore-request-button"
-                    disabled
-                    title={translate("common.comingSoon")}
+                    onClick={() => {
+                        setRequestSubmittedNotice(false);
+                        setIsRequestModalOpen(true);
+                    }}
                 >
                     {translate("exploreGames.requestGame")}
                 </button>
             </header>
+
+            {requestSubmittedNotice && (
+                <p className="explore-request-notice" role="status">
+                    {translate("exploreGames.requestModal.submittedNotice")}
+                </p>
+            )}
 
             <div
                 className="explore-filters-groups"
@@ -379,6 +390,16 @@ function ExploreGames({
                     })}
                 </div>
             )}
+
+            <RequestGameModal
+                isOpen={isRequestModalOpen}
+                language={language}
+                onClose={() => setIsRequestModalOpen(false)}
+                onSubmitted={() => {
+                    setIsRequestModalOpen(false);
+                    setRequestSubmittedNotice(true);
+                }}
+            />
         </section>
     );
 }

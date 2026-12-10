@@ -279,6 +279,226 @@ function createVideogameRepository(prisma) {
         return mapPublicPost(post);
     }
 
+    /**
+     * Submits a new videogame registration request after checking for duplicates (CU-14).
+     *
+     * @param {{
+     *   requesterId: string,
+     *   name: string,
+     *   description: string,
+     *   genre?: string|null,
+     *   platform?: string|null,
+     *   coverUrl?: string|null,
+     *   additionalInfo?: string|null
+     * }} params - Request payload.
+     * @returns {Promise<{ request: object }|{ error: string }>}
+     */
+    async function createVideogameRequest({
+        requesterId,
+        name,
+        description,
+        genre = null,
+        platform = null,
+        coverUrl = null,
+        additionalInfo = null
+    }) {
+        const trimmedName = name.trim();
+        const [existingGame, existingPending] = await Promise.all([
+            prisma.videogames.findFirst({
+                where: { name: { equals: trimmedName, mode: "insensitive" } },
+                select: { id_videogame: true }
+            }),
+            prisma.videogameRequests.findFirst({
+                where: {
+                    name: { equals: trimmedName, mode: "insensitive" },
+                    status: "PENDING"
+                },
+                select: { id_request: true }
+            })
+        ]);
+
+        if (existingGame || existingPending) {
+            return { error: "DUPLICATE_GAME" };
+        }
+
+        const created = await prisma.videogameRequests.create({
+            data: {
+                id_request: crypto.randomUUID(),
+                id_requester: requesterId,
+                name: trimmedName,
+                description: description.trim(),
+                genre: genre ? genre.trim() : null,
+                platform: platform ? platform.trim() : null,
+                cover_url: coverUrl ? coverUrl.trim() : null,
+                additional_info: additionalInfo ? additionalInfo.trim() : null,
+                status: "PENDING"
+            },
+            select: {
+                id_request: true,
+                name: true,
+                description: true,
+                genre: true,
+                platform: true,
+                cover_url: true,
+                additional_info: true,
+                status: true,
+                created_at: true
+            }
+        });
+        return { request: created };
+    }
+
+    /**
+     * Lists videogame registration requests for moderators/admins (CU-15).
+     *
+     * @param {{ status?: "PENDING"|"ACCEPTED"|"REJECTED" }} [filters] - Optional status filter.
+     * @returns {Promise<Array<object>>}
+     */
+    async function listVideogameRequests({ status = "PENDING" } = {}) {
+        const rows = await prisma.videogameRequests.findMany({
+            where: { status },
+            orderBy: { created_at: "asc" },
+            select: {
+                id_request: true,
+                name: true,
+                description: true,
+                genre: true,
+                platform: true,
+                cover_url: true,
+                additional_info: true,
+                status: true,
+                rejection_reason: true,
+                created_at: true,
+                reviewed_at: true,
+                User_VideogameRequests_id_requesterToUser: {
+                    select: {
+                        id_user: true,
+                        username: true,
+                        display_name: true
+                    }
+                }
+            }
+        });
+
+        return rows.map((row) => ({
+            id_request: row.id_request,
+            name: row.name,
+            description: row.description,
+            genre: row.genre,
+            platform: row.platform,
+            cover_url: row.cover_url,
+            additional_info: row.additional_info,
+            status: row.status,
+            rejection_reason: row.rejection_reason,
+            created_at: row.created_at,
+            reviewed_at: row.reviewed_at,
+            requester: row.User_VideogameRequests_id_requesterToUser
+        }));
+    }
+
+    /**
+     * Accepts or rejects a pending videogame registration request (CU-15).
+     *
+     * @param {{
+     *   requestId: string,
+     *   adminId: string,
+     *   action: "accept"|"reject",
+     *   rejectionReason?: string|null
+     * }} params - Decision payload.
+     * @returns {Promise<{ request: object, videogame?: object }|{ error: string }|null>}
+     */
+    async function reviewVideogameRequest({ requestId, adminId, action, rejectionReason = null }) {
+        const existing = await prisma.videogameRequests.findUnique({
+            where: { id_request: requestId },
+            select: {
+                id_request: true,
+                name: true,
+                description: true,
+                genre: true,
+                platform: true,
+                cover_url: true,
+                additional_info: true,
+                status: true
+            }
+        });
+        if (!existing) {
+            return null;
+        }
+        if (existing.status !== "PENDING") {
+            return { error: "ALREADY_REVIEWED" };
+        }
+
+        if (action === "accept") {
+            const duplicate = await prisma.videogames.findFirst({
+                where: { name: { equals: existing.name, mode: "insensitive" } },
+                select: { id_videogame: true }
+            });
+            if (duplicate) {
+                return { error: "DUPLICATE_GAME" };
+            }
+
+            return prisma.$transaction(async (tx) => {
+                const videogame = await tx.videogames.create({
+                    data: {
+                        id_videogame: crypto.randomUUID(),
+                        name: existing.name,
+                        description: existing.description,
+                        genre: existing.genre,
+                        platform: existing.platform,
+                        cover_url: existing.cover_url,
+                        additional_info: existing.additional_info,
+                        status: "ACTIVE"
+                    },
+                    select: {
+                        id_videogame: true,
+                        name: true,
+                        description: true,
+                        genre: true,
+                        platform: true,
+                        cover_url: true,
+                        status: true
+                    }
+                });
+
+                const request = await tx.videogameRequests.update({
+                    where: { id_request: requestId },
+                    data: {
+                        status: "ACCEPTED",
+                        id_admin: adminId,
+                        reviewed_at: new Date(),
+                        id_approved_videogame: videogame.id_videogame
+                    },
+                    select: {
+                        id_request: true,
+                        status: true,
+                        reviewed_at: true,
+                        id_approved_videogame: true
+                    }
+                });
+
+                return { request, videogame };
+            });
+        }
+
+        const request = await prisma.videogameRequests.update({
+            where: { id_request: requestId },
+            data: {
+                status: "REJECTED",
+                id_admin: adminId,
+                reviewed_at: new Date(),
+                rejection_reason: rejectionReason ? rejectionReason.trim() : null
+            },
+            select: {
+                id_request: true,
+                status: true,
+                reviewed_at: true,
+                rejection_reason: true
+            }
+        });
+
+        return { request };
+    }
+
     return {
         findPublicVideogames,
         findPublicVideogameFilters,
@@ -286,7 +506,10 @@ function createVideogameRepository(prisma) {
         findRelatedCommunitiesByVideogameId,
         findPublicPostsByVideogameId,
         findCommentsByPostId,
-        createPublicPostForVideogame
+        createPublicPostForVideogame,
+        createVideogameRequest,
+        listVideogameRequests,
+        reviewVideogameRequest
     };
 }
 

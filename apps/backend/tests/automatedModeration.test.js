@@ -477,7 +477,7 @@ describe("Automated moderation — POST /api/lfg/posts", () => {
             assert.equal(calls.createReport.length, 1);
 
             const report = calls.createReport[0];
-            assert.equal(report.reporterId, AUTHOR_ID);
+            assert.equal(report.reporterId, SESSION_USER_ID);
             assert.equal(report.contentType, "POST");
             assert.equal(report.reportedContentId, LFG_ID);
             assert.equal(report.reason, "PIRACY");
