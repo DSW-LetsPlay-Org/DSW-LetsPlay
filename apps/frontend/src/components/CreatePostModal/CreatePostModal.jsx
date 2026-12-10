@@ -1,6 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "../../hooks/useTranslation.js";
-import { ALLOWED_POST_IMAGE_TYPES, MAX_POST_IMAGE_BYTES } from "../../services/videogameService.js";
+import {
+    ALLOWED_POST_IMAGE_TYPES,
+    MAX_POST_IMAGE_BYTES,
+    fetchVideogames,
+} from "../../services/videogameService.js";
 import {
     DEFAULT_MEDIA_LIMITS,
     fetchMediaLimits,
@@ -105,6 +109,7 @@ function CreatePostModalContent({ language, user, community = null, onClose, onC
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState(null);
     const [imagesError, setImagesError] = useState(null);
+    const [catalogVideogames, setCatalogVideogames] = useState([]);
     const [mediaLimits, setMediaLimits] = useState(DEFAULT_MEDIA_LIMITS);
     const [postId] = useState(() => crypto.randomUUID());
     const fileInputRef = useRef(null);
@@ -141,6 +146,27 @@ function CreatePostModalContent({ language, user, community = null, onClose, onC
             .catch(() => {});
         return () => controller.abort();
     }, []);
+
+    useEffect(() => {
+        if (community) {
+            return undefined;
+        }
+        let isActive = true;
+        const controller = new AbortController();
+        fetchVideogames({}, { signal: controller.signal })
+            .then((list) => {
+                if (isActive && Array.isArray(list)) {
+                    setCatalogVideogames(list);
+                }
+            })
+            .catch(() => {});
+        return () => {
+            isActive = false;
+            controller.abort();
+        };
+    }, [community]);
+
+    const selectableVideogames = community ? communityVideogames : catalogVideogames;
 
     useEffect(() => {
         function handleKeyDown(event) {
@@ -234,7 +260,7 @@ function CreatePostModalContent({ language, user, community = null, onClose, onC
             setSubmitError(translate("createPost.errors.required"));
             return;
         }
-        if (community && !videogameId) {
+        if (!videogameId) {
             setSubmitError(translate("createPost.communityVideogameRequired"));
             return;
         }
@@ -250,7 +276,7 @@ function CreatePostModalContent({ language, user, community = null, onClose, onC
                 imageUrls,
                 isSpoiler,
                 communityId: community?.id_community ?? null,
-                videogameId: community ? videogameId : null,
+                videogameId,
             }));
             isPublishedRef.current = true;
             await clearPostDraft();
@@ -264,7 +290,7 @@ function CreatePostModalContent({ language, user, community = null, onClose, onC
 
     const isPublishDisabled = isSubmitting
         || (content.trim() === "" && images.length === 0)
-        || (Boolean(community) && !videogameId);
+        || !videogameId;
 
     return (
         <div
@@ -294,46 +320,46 @@ function CreatePostModalContent({ language, user, community = null, onClose, onC
                 </header>
 
                 <form className="create-post-form" onSubmit={handleSubmit}>
-                    {community && (
-                        <div className="create-post-community-box">
+                    <div className="create-post-community-box">
+                        {community && (
                             <div className="create-post-community-badge">
                                 {translate("createPost.communityPostingIn", {
                                     name: community.name,
                                 })}
                             </div>
-                            <div className="create-post-community-game">
-                                <label
-                                    htmlFor={videogameSelectId}
-                                    className="create-post-community-label"
-                                >
-                                    {translate("createPost.communityVideogameLabel")}
-                                </label>
-                                <select
-                                    id={videogameSelectId}
-                                    className="create-post-community-select"
-                                    value={videogameId}
-                                    onChange={(event) => {
-                                        setVideogameId(event.target.value);
-                                        if (submitError) {
-                                            setSubmitError(null);
-                                        }
-                                    }}
-                                    disabled={isSubmitting || communityVideogames.length === 0}
-                                >
-                                    <option value="">
-                                        {communityVideogames.length === 0
-                                            ? translate("createPost.communityNoGames")
-                                            : translate("createPost.communityVideogamePlaceholder")}
+                        )}
+                        <div className="create-post-community-game">
+                            <label
+                                htmlFor={videogameSelectId}
+                                className="create-post-community-label"
+                            >
+                                {translate("createPost.communityVideogameLabel")}
+                            </label>
+                            <select
+                                id={videogameSelectId}
+                                className="create-post-community-select"
+                                value={videogameId}
+                                onChange={(event) => {
+                                    setVideogameId(event.target.value);
+                                    if (submitError) {
+                                        setSubmitError(null);
+                                    }
+                                }}
+                                disabled={isSubmitting || selectableVideogames.length === 0}
+                            >
+                                <option value="">
+                                    {selectableVideogames.length === 0
+                                        ? translate("createPost.communityNoGames")
+                                        : translate("createPost.communityVideogamePlaceholder")}
+                                </option>
+                                {selectableVideogames.map((game) => (
+                                    <option key={game.id_videogame} value={game.id_videogame}>
+                                        {game.name}
                                     </option>
-                                    {communityVideogames.map((game) => (
-                                        <option key={game.id_videogame} value={game.id_videogame}>
-                                            {game.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
+                                ))}
+                            </select>
                         </div>
-                    )}
+                    </div>
 
                     <div className="create-post-author">
                         <UserAvatar
