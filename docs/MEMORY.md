@@ -4,6 +4,7 @@ Memoria de la documentación. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50
 
 ## Estado actual
 - Docs canónicos numerados: 1.1.1, 1.1.2, 1.2.1 a 1.2.5, 1.3.1, 1.3.2, 1.3.3, 1.5.1, 1.5.2 y 1.5.3.
+- `1.3.4.IntegracionFrontendBackendBaseDatos.md` documenta la revisión estática del flujo frontend → backend → PostgreSQL, junto con los estados locales del cliente y las diferencias conocidas entre las vistas/permisos documentados y el acceso actual mediante Prisma.
 - `1.6.2.ManualDeUsuarioYAdministracion.md` documenta el uso de usuario y moderación, límites conocidos y resultados de revisión manual con Chrome DevTools (2026-12-09). En esa sesión `/admin` respondió 403 para la cuenta existente, por lo que las acciones del panel se corroboraron en código, no se probaron en vivo.
 - `1.5.1` es una plantilla. `1.5.3` cubre el manejo de secretos.
 - Sueltos antiguos (`Requisitos funcionales.md`, `Casos de uso.md`, etc.) duplican el contenido de los numerados. No los edites.
