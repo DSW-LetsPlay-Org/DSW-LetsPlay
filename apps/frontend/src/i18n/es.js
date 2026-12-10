@@ -1,6 +1,7 @@
 const es = {
     common: {
         comingSoon: "Próximamente",
+        networkError: "Sin conexión a internet. Verifica tu red e inténtalo de nuevo.",
     },
     header: {
         title: "Let's Play",
@@ -1134,6 +1135,11 @@ const es = {
         open: "Ver comunidad",
         join: "Unirse",
         joined: "Miembro",
+        requestJoin: "Solicitar acceso",
+        requestPending: "Solicitud pendiente",
+        pendingRequestsTitle: "Solicitudes de ingreso pendientes",
+        acceptRequest: "Aceptar",
+        rejectRequest: "Rechazar",
         public: "Pública",
         private: "Privada",
         members: "{count} miembros",
@@ -1188,6 +1194,7 @@ const es = {
             newComment: "{actor} comentó en tu publicación.",
             newReaction: "{actor} reaccionó a tu publicación.",
             mention: "{actor} te mencionó en una publicación o comentario.",
+            removalScheduled: "Un moderador programó la eliminación de una de tus publicaciones.",
         },
     },
 };

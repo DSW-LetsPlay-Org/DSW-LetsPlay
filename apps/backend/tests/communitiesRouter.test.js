@@ -392,4 +392,68 @@ describe("communities creation, rules update, and deletion", () => {
             assert.equal(forbiddenRes.status, 403);
         });
     });
+
+    it("supports private community join request submission, listing, and resolution (CU-11, CU-12)", async () => {
+        const REQUEST_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+        const repo = createMockCommunitiesRepository();
+        repo.requestJoinPrivateCommunity = async () => ({
+            request: {
+                id_request: REQUEST_ID,
+                id_community: COMMUNITY_ID,
+                id_user: VIEWER_ID,
+                status: "PENDING"
+            }
+        });
+        repo.listJoinRequests = async () => ({
+            requests: [
+                {
+                    id_request: REQUEST_ID,
+                    id_community: COMMUNITY_ID,
+                    id_user: VIEWER_ID,
+                    status: "PENDING"
+                }
+            ]
+        });
+        repo.resolveJoinRequest = async (_cId, rId, _aId, action) => ({
+            request: {
+                id_request: rId,
+                status: action === "accept" ? "ACCEPTED" : "REJECTED"
+            }
+        });
+
+        await withServer({ communitiesRepository: repo }, async (baseUrl) => {
+            const reqRes = await fetch(`${baseUrl}/api/communities/${COMMUNITY_ID}/requests`, {
+                method: "POST",
+                headers: {
+                    Cookie: SESSION_COOKIE,
+                    Origin: DEFAULT_ORIGIN,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ message: "Looking for squadmates" })
+            });
+            assert.equal(reqRes.status, 201);
+            const reqBody = await reqRes.json();
+            assert.equal(reqBody.request.status, "PENDING");
+
+            const listRes = await fetch(`${baseUrl}/api/communities/${COMMUNITY_ID}/requests`, {
+                headers: { Cookie: SESSION_COOKIE }
+            });
+            assert.equal(listRes.status, 200);
+            const listBody = await listRes.json();
+            assert.equal(listBody.requests.length, 1);
+
+            const acceptRes = await fetch(`${baseUrl}/api/communities/${COMMUNITY_ID}/requests/${REQUEST_ID}`, {
+                method: "PATCH",
+                headers: {
+                    Cookie: SESSION_COOKIE,
+                    Origin: DEFAULT_ORIGIN,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ action: "accept" })
+            });
+            assert.equal(acceptRes.status, 200);
+            const acceptBody = await acceptRes.json();
+            assert.equal(acceptBody.request.status, "ACCEPTED");
+        });
+    });
 });
