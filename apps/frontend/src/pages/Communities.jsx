@@ -26,7 +26,14 @@ const UNAUTHORIZED_STATUS = 401;
  * @param {() => void} [props.onSessionExpired] - Called on 401 responses.
  * @returns {JSX.Element} The rendered Communities page.
  */
-function Communities({ language, currentUser, onSessionExpired }) {
+function Communities({
+    language,
+    currentUser,
+    isCreateModalOpen: controlledCreateOpen,
+    onOpenCreateModal,
+    onCloseCreateModal,
+    onSessionExpired,
+}) {
     const translate = useTranslation(language);
     const [communities, setCommunities] = useState([]);
     const [selectedId, setSelectedId] = useState(null);
@@ -38,7 +45,10 @@ function Communities({ language, currentUser, onSessionExpired }) {
     const [hasError, setHasError] = useState(false);
     const [isJoiningId, setIsJoiningId] = useState(null);
     const [isComposerOpen, setIsComposerOpen] = useState(false);
-    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [internalCreateOpen, setInternalCreateOpen] = useState(false);
+    const isCreateModalOpen = controlledCreateOpen !== undefined ? controlledCreateOpen : internalCreateOpen;
+    const openCreateModal = onOpenCreateModal || (() => setInternalCreateOpen(true));
+    const closeCreateModal = onCloseCreateModal || (() => setInternalCreateOpen(false));
     const [editingCommunity, setEditingCommunity] = useState(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [joinRequests, setJoinRequests] = useState([]);
@@ -214,7 +224,7 @@ function Communities({ language, currentUser, onSessionExpired }) {
     };
 
     const handleCommunityCreated = (createdCommunity) => {
-        setIsCreateModalOpen(false);
+        closeCreateModal();
         setCommunities((prev) => [createdCommunity, ...prev]);
         setSelectedCommunity(createdCommunity);
         setSelectedId(createdCommunity.id_community);
@@ -446,7 +456,7 @@ function Communities({ language, currentUser, onSessionExpired }) {
                     <button
                         type="button"
                         className="communities-btn communities-btn--primary"
-                        onClick={() => setIsCreateModalOpen(true)}
+                        onClick={openCreateModal}
                     >
                         {translate("communities.createButton")}
                     </button>
@@ -547,7 +557,7 @@ function Communities({ language, currentUser, onSessionExpired }) {
             <CommunityFormModal
                 isOpen={isCreateModalOpen}
                 language={language}
-                onClose={() => setIsCreateModalOpen(false)}
+                onClose={closeCreateModal}
                 onSaved={handleCommunityCreated}
             />
         </section>
