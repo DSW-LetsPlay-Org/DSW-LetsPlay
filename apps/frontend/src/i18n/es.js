@@ -706,6 +706,7 @@ const es = {
             oneSpotLeft: "1 cupo",
             acceptsBeginners: "Admite principiantes",
             joinSquad: "Unirme / Contactar",
+            ownPost: "Tu convocatoria",
             contactSoon: "El contacto directo desde convocatorias estará disponible próximamente.",
             moreOptions: "Más opciones",
             reportPost: "Reportar convocatoria",

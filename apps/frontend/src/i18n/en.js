@@ -706,6 +706,7 @@ const en = {
             oneSpotLeft: "1 spot",
             acceptsBeginners: "Beginners welcome",
             joinSquad: "Join / Contact",
+            ownPost: "Your LFG post",
             contactSoon: "Direct contact from LFG posts will be available soon.",
             moreOptions: "More options",
             reportPost: "Report LFG post",
