@@ -87,7 +87,7 @@ const EXPLORE_NAV_ITEMS = [
     { key: "lfg", view: VIEWS.LFG },
     { key: "games", view: VIEWS.EXPLORE },
     { key: "communities", view: VIEWS.COMMUNITIES },
-    { key: "createCommunity", view: null },
+    { key: "createCommunity", view: VIEWS.COMMUNITIES, action: "create" },
     { key: "messages", view: VIEWS.MESSAGES },
     { key: "profile", view: VIEWS.PROFILE },
     { key: "settings", view: VIEWS.SETTINGS },
@@ -261,6 +261,7 @@ function App() {
     const [isMobileNavigationOpen, setIsMobileNavigationOpen] = useState(false);
     const mobileNavigationButtonRef = useRef(null);
     const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
+    const [isCreateCommunityOpen, setIsCreateCommunityOpen] = useState(false);
     const [postsReloadTick, setPostsReloadTick] = useState(0);
     const [searchDraft, setSearchDraft] = useState("");
     const [searchQuery, setSearchQuery] = useState("");
@@ -872,6 +873,9 @@ function App() {
                 <Communities
                     language={language}
                     currentUser={currentUser}
+                    isCreateModalOpen={isCreateCommunityOpen}
+                    onOpenCreateModal={() => setIsCreateCommunityOpen(true)}
+                    onCloseCreateModal={() => setIsCreateCommunityOpen(false)}
                     onSessionExpired={handleSessionExpired}
                 />
             );
@@ -1165,7 +1169,7 @@ function App() {
                         </p>
                         {EXPLORE_NAV_ITEMS.map((item) => {
                             const isEnabled = item.view !== null;
-                            const isActive = isEnabled && activeView === item.view;
+                            const isActive = isEnabled && !item.action && activeView === item.view;
                             const isUnread = item.view === VIEWS.MESSAGES
                                 && hasUnreadMessages
                                 && areMessageNotificationsEnabled;
@@ -1177,7 +1181,12 @@ function App() {
                                     title={!isEnabled ? translate("common.comingSoon") : undefined}
                                     aria-current={isActive ? "page" : undefined}
                                     className={`app-sidebar-item${isActive ? " app-sidebar-item--active" : ""}${!isEnabled ? " app-sidebar-item--disabled" : ""}`}
-                                    onClick={isEnabled ? () => handleSelectView(item.view) : undefined}
+                                    onClick={isEnabled ? () => {
+                                        if (item.action === "create") {
+                                            setIsCreateCommunityOpen(true);
+                                        }
+                                        handleSelectView(item.view);
+                                    } : undefined}
                                 >
                                     <span
                                         className={`app-sidebar-dot${isActive ? " app-sidebar-dot--active" : ""}`}
