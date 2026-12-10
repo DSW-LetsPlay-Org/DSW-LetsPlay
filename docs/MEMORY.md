@@ -4,7 +4,7 @@ Memoria de la documentación. Reglas en `AGENTS.md` de esta carpeta. Máximo ~50
 
 ## Estado actual
 - Docs canónicos numerados: 1.1.1, 1.1.2, 1.2.1 a 1.2.5, 1.3.1, 1.3.2, 1.3.3, 1.5.1, 1.5.2 y 1.5.3.
-- `1.3.1.Arquitectura.md` contiene diagramas Mermaid de componentes y despliegue, alineados con Express/Prisma y la configuración Compose + Vercel. Distingue lo configurado de una publicación en vivo; los BMP originales quedan como archivos de origen.
+- `1.3.1.Arquitectura.md` contiene diagramas Mermaid de componentes y despliegue, alineados con Express/Prisma y la configuración Compose + Vercel. El despliegue muestra PC y smartphone con navegador/SPA en ejecución, Vercel y los entornos Docker. Distingue lo configurado de una publicación en vivo; los BMP originales quedan como archivos de origen.
 - `1.3.4.IntegracionFrontendBackendBaseDatos.md` documenta la revisión estática del flujo frontend → backend → PostgreSQL, junto con los estados locales del cliente y las diferencias conocidas entre las vistas/permisos documentados y el acceso actual mediante Prisma.
 - `1.6.2.ManualDeUsuarioYAdministracion.md` documenta el uso de usuario y moderación, límites conocidos y resultados de revisión manual con Chrome DevTools (2026-12-09). En esa sesión `/admin` respondió 403 para la cuenta existente, por lo que las acciones del panel se corroboraron en código, no se probaron en vivo.
 - `1.5.1` es una plantilla. `1.5.3` cubre el manejo de secretos.
