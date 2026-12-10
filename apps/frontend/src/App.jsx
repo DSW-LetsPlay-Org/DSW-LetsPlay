@@ -32,6 +32,7 @@ import { useUnreadMessages } from "./hooks/useUnreadMessages.js";
 import { useMessageNotificationsPreference } from "./hooks/useMessageNotificationsPreference.js";
 import { clearViewState, loadViewState, saveViewState } from "./services/viewStateService.js";
 import { loadProfile } from "./services/profileService.js";
+import { fetchCommunities } from "./services/communityService.js";
 import ProfileForm from "./ProfileForm.jsx";
 import WelcomeSurvey from "./WelcomeSurvey.jsx";
 import { loadWelcomeSurvey } from "./services/welcomeSurveyService.js";
@@ -69,6 +70,7 @@ const DEFAULT_VIEW_STATE = Object.freeze({
     activeView: VIEWS.FEED,
     selectedGameId: null,
     selectedUserId: null,
+    selectedCommunityId: null,
     messagePeerId: null,
     profileReturnView: VIEWS.LFG,
     lfgPreselectedGameId: "",
@@ -92,8 +94,6 @@ const EXPLORE_NAV_ITEMS = [
     { key: "profile", view: VIEWS.PROFILE },
     { key: "settings", view: VIEWS.SETTINGS },
 ];
-
-const PLACEHOLDER_COMMUNITIES = ["CoopGames", "IndieGames", "SetupGamer"];
 
 /**
  * Checks whether the browser pathname targets the isolated administration shell.
@@ -184,6 +184,7 @@ function normalizeViewState(savedState) {
         activeView,
         selectedGameId: readNavigationId(savedState.selectedGameId),
         selectedUserId,
+        selectedCommunityId: readNavigationId(savedState.selectedCommunityId),
         messagePeerId: readNavigationId(savedState.messagePeerId),
         profileReturnView: PROFILE_RETURN_VIEWS.has(savedState.profileReturnView)
             ? savedState.profileReturnView
@@ -254,6 +255,9 @@ function App() {
         initialViewState.profileReturnView
     );
     const [selectedGameId, setSelectedGameId] = useState(initialViewState.selectedGameId);
+    const [selectedCommunityId, setSelectedCommunityId] = useState(
+        initialViewState.selectedCommunityId
+    );
     const [messagePeerId, setMessagePeerId] = useState(initialViewState.messagePeerId);
     const [lfgPreselectedGameId, setLfgPreselectedGameId] = useState(
         initialViewState.lfgPreselectedGameId
@@ -262,6 +266,8 @@ function App() {
     const mobileNavigationButtonRef = useRef(null);
     const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
     const [isCreateCommunityOpen, setIsCreateCommunityOpen] = useState(false);
+    const [joinedCommunities, setJoinedCommunities] = useState([]);
+    const [communitiesReloadTick, setCommunitiesReloadTick] = useState(0);
     const [postsReloadTick, setPostsReloadTick] = useState(0);
     const [searchDraft, setSearchDraft] = useState("");
     const [searchQuery, setSearchQuery] = useState("");
@@ -356,6 +362,7 @@ function App() {
             activeView: activeView === VIEWS.SEARCH ? VIEWS.FEED : activeView,
             selectedGameId,
             selectedUserId,
+            selectedCommunityId,
             messagePeerId,
             profileReturnView,
             lfgPreselectedGameId,
@@ -365,6 +372,7 @@ function App() {
         activeView,
         selectedGameId,
         selectedUserId,
+        selectedCommunityId,
         messagePeerId,
         profileReturnView,
         lfgPreselectedGameId,
@@ -421,6 +429,9 @@ function App() {
         handleCloseMobileNavigation();
         if (view === VIEWS.LFG) {
             setLfgPreselectedGameId("");
+        }
+        if (view === VIEWS.MESSAGES) {
+            setMessagePeerId(null);
         }
         setActiveView(view);
         setSelectedGameId(null);
@@ -539,11 +550,16 @@ function App() {
 
         loadProfile({ signal: controller.signal })
             .then((profile) => {
-                if (!isActive || !Array.isArray(profile?.selectedVideogames)) {
+                const games = Array.isArray(profile?.videogames)
+                    ? profile.videogames.filter(
+                        (item) => item && typeof item.id_videogame === "string" && typeof item.name === "string"
+                    )
+                    : [];
+                if (!isActive) {
                     return;
                 }
-                setLibraryGames(profile.selectedVideogames);
-                saveLibraryGames(profile.selectedVideogames);
+                setLibraryGames(games);
+                saveLibraryGames(games);
             })
             .catch(() => {
                 // Keep cached libraryGames when offline or profile is not ready.
@@ -554,6 +570,28 @@ function App() {
             controller.abort();
         };
     }, [currentUser?.id]);
+
+    useEffect(() => {
+        if (!currentUser?.id) {
+            return undefined;
+        }
+        let isActive = true;
+        const controller = new AbortController();
+
+        fetchCommunities({ signal: controller.signal })
+            .then((list) => {
+                if (!isActive) {
+                    return;
+                }
+                setJoinedCommunities(list.filter((item) => item.is_member));
+            })
+            .catch(() => {});
+
+        return () => {
+            isActive = false;
+            controller.abort();
+        };
+    }, [currentUser?.id, communitiesReloadTick]);
 
     useEffect(() => {
         document.documentElement.setAttribute("data-theme", theme);
@@ -873,6 +911,9 @@ function App() {
                 <Communities
                     language={language}
                     currentUser={currentUser}
+                    selectedCommunityId={selectedCommunityId}
+                    onSelectCommunityId={setSelectedCommunityId}
+                    onCommunitiesChanged={() => setCommunitiesReloadTick((prev) => prev + 1)}
                     isCreateModalOpen={isCreateCommunityOpen}
                     onOpenCreateModal={() => setIsCreateCommunityOpen(true)}
                     onCloseCreateModal={() => setIsCreateCommunityOpen(false)}
@@ -911,9 +952,14 @@ function App() {
                     onOpenUserProfile={handleOpenUserProfile}
                     onOpenSettings={() => handleSelectView(VIEWS.SETTINGS)}
                     onProfileUpdated={(updatedProfile) => {
-                        if (Array.isArray(updatedProfile.selectedVideogames)) {
-                            setLibraryGames(updatedProfile.selectedVideogames);
-                            saveLibraryGames(updatedProfile.selectedVideogames);
+                        const games = Array.isArray(updatedProfile.videogames)
+                            ? updatedProfile.videogames.filter(
+                                (item) => item && typeof item.id_videogame === "string" && typeof item.name === "string"
+                            )
+                            : null;
+                        if (games) {
+                            setLibraryGames(games);
+                            saveLibraryGames(games);
                         }
                         setCurrentUser((prev) => (prev
                             ? {
@@ -969,6 +1015,10 @@ function App() {
                     filterOptionsError={videogameFilterOptions.hasError}
                     onOpenProfile={handleOpenUserProfile}
                     onSelectGame={handleSelectGame}
+                    onSelectCommunity={(communityId) => {
+                        setSelectedCommunityId(communityId);
+                        setActiveView(VIEWS.COMMUNITIES);
+                    }}
                     onSessionExpired={handleSessionExpired}
                 />
             );
@@ -977,6 +1027,7 @@ function App() {
             return (
                 <LfgSearch
                     language={language}
+                    currentUserId={currentUser.id}
                     initialGameId={lfgPreselectedGameId}
                     onOpenUserProfile={handleOpenUserProfile}
                     onOpenMessages={handleOpenMessages}
@@ -1107,6 +1158,10 @@ function App() {
                         onSearch={handleOpenSearchResults}
                         onSelectUser={handleOpenUserProfile}
                         onSelectGame={handleSelectGame}
+                        onSelectCommunity={(communityId) => {
+                            setSelectedCommunityId(communityId);
+                            setActiveView(VIEWS.COMMUNITIES);
+                        }}
                         onOpenResults={handleOpenSearchResults}
                         filterOptions={videogameFilterOptions}
                         isLoadingFilterOptions={videogameFilterOptions.isLoading}
@@ -1214,18 +1269,30 @@ function App() {
                         <p className="app-sidebar-heading">
                             {translate("sidebar.communitiesSection")}
                         </p>
-                        {PLACEHOLDER_COMMUNITIES.map((communityName) => (
-                            <button
-                                key={communityName}
-                                type="button"
-                                disabled
-                                title={translate("common.comingSoon")}
-                                className="app-sidebar-item app-sidebar-item--disabled"
-                            >
-                                <span className="app-sidebar-dot app-sidebar-dot--community" aria-hidden="true" />
-                                <span className="app-sidebar-label">{communityName}</span>
-                            </button>
-                        ))}
+                        {joinedCommunities.length === 0 ? (
+                            <p className="app-sidebar-empty">
+                                {translate("sidebar.communitiesEmpty")}
+                            </p>
+                        ) : (
+                            joinedCommunities.map((community) => {
+                                const isCommunityActive = activeView === VIEWS.COMMUNITIES
+                                    && selectedCommunityId === community.id_community;
+                                return (
+                                    <button
+                                        key={community.id_community}
+                                        type="button"
+                                        className={`app-sidebar-item${isCommunityActive ? " app-sidebar-item--active" : ""}`}
+                                        onClick={() => {
+                                            setSelectedCommunityId(community.id_community);
+                                            handleSelectView(VIEWS.COMMUNITIES);
+                                        }}
+                                    >
+                                        <span className="app-sidebar-dot app-sidebar-dot--community" aria-hidden="true" />
+                                        <span className="app-sidebar-label">{community.name}</span>
+                                    </button>
+                                );
+                            })
+                        )}
                     </div>
 
                     <div className="app-sidebar-divider" aria-hidden="true" />

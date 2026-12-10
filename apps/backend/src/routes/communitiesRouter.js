@@ -365,6 +365,28 @@ function createCommunitiesRouter(authRepository, communitiesRepository) {
         }
     });
 
+    router.delete("/:communityId/requests", async (req, res, next) => {
+        try {
+            const { communityId } = req.params;
+            if (!UUID_REGEX.test(communityId)) {
+                res.status(400).json({ error: "Invalid community id" });
+                return;
+            }
+
+            const result = await communitiesRepository.cancelJoinRequest(
+                communityId,
+                req.currentUser.id_user
+            );
+            if (!result) {
+                res.status(404).json({ error: "Pending join request not found" });
+                return;
+            }
+            res.status(200).json(result);
+        } catch (error) {
+            next(error);
+        }
+    });
+
     router.get("/:communityId/requests", async (req, res, next) => {
         try {
             const { communityId } = req.params;

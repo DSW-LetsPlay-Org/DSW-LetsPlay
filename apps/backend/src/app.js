@@ -1,5 +1,7 @@
 const path = require("node:path");
 const express = require("express");
+const swaggerUi = require("swagger-ui-express");
+const { createOpenApiSpec } = require("./docs/openapi");
 const { createVideogamesRouter } = require("./routes/videogamesRouter");
 const { createCommentsRouter } = require("./routes/commentsRouter");
 const { createReportsRouter } = require("./routes/reportsRouter");
@@ -31,6 +33,15 @@ const { normalizeSameSite } = require("./auth/sessionCookie");
 const DEFAULT_ALLOWED_ORIGIN = "http://localhost:5173";
 const ALLOWED_CORS_METHODS = "GET, POST, PUT, PATCH, DELETE, OPTIONS";
 const ALLOWED_CORS_HEADERS = "Content-Type";
+const OPENAPI_SPEC_PATH = "/api/openapi.json";
+const SWAGGER_DOCS_PATH = "/api/docs";
+const SWAGGER_UI_OPTIONS = {
+    customSiteTitle: "Let's Play API Docs",
+    customCss: "",
+    swaggerOptions: {
+        url: OPENAPI_SPEC_PATH
+    }
+};
 
 /**
  * Resolves the list of frontend origins allowed to access the API and WebSocket hub.
@@ -233,6 +244,26 @@ function createApp(dependencies) {
     app.get("/api/health", (_req, res) => {
         res.status(200).json({ ok: true });
     });
+
+    const openApiSpec = createOpenApiSpec();
+    app.get(OPENAPI_SPEC_PATH, (_req, res) => {
+        res.status(200).json(openApiSpec);
+    });
+    app.get(SWAGGER_DOCS_PATH, (req, res, next) => {
+        const requestPath = req.originalUrl.split("?")[0];
+        if (requestPath === SWAGGER_DOCS_PATH) {
+            const queryIndex = req.originalUrl.indexOf("?");
+            const querySuffix = queryIndex >= 0 ? req.originalUrl.slice(queryIndex) : "";
+            res.redirect(301, `${SWAGGER_DOCS_PATH}/${querySuffix}`);
+            return;
+        }
+        next();
+    });
+    app.use(
+        SWAGGER_DOCS_PATH,
+        swaggerUi.serve,
+        swaggerUi.setup(null, SWAGGER_UI_OPTIONS)
+    );
 
     app.use(
         "/api/videogames",
