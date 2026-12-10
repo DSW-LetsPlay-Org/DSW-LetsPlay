@@ -291,3 +291,76 @@ export async function fetchPostComments(postId, options = {}) {
     const payload = await response.json();
     return Array.isArray(payload.comments) ? payload.comments : [];
 }
+
+/**
+ * Submits a new videogame registration request (CU-14).
+ *
+ * @param {{
+ *   name: string,
+ *   description: string,
+ *   genre?: string,
+ *   platform?: string,
+ *   coverUrl?: string,
+ *   additionalInfo?: string
+ * }} payload - Game request fields.
+ * @returns {Promise<{ request: Object }>}
+ */
+export async function submitVideogameRequest(payload) {
+    const response = await apiFetch("/api/videogames/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        const error = new Error(data?.error || `Failed to submit game request (${response.status})`);
+        error.status = response.status;
+        throw error;
+    }
+    return data;
+}
+
+/**
+ * Lists pending videogame registration requests for moderators/admins (CU-15).
+ *
+ * @param {Object} [options] - Fetch options.
+ * @returns {Promise<Array<Object>>}
+ */
+export async function fetchVideogameRequests(options = {}) {
+    const response = await apiFetch("/api/videogames/requests?status=PENDING", {
+        signal: options.signal,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        const error = new Error(data?.error || `Failed to load game requests (${response.status})`);
+        error.status = response.status;
+        throw error;
+    }
+    return Array.isArray(data.requests) ? data.requests : [];
+}
+
+/**
+ * Accepts or rejects a pending videogame registration request (CU-15).
+ *
+ * @param {string} requestId - Request UUID.
+ * @param {"accept"|"reject"} action - Moderation decision.
+ * @param {string} [rejectionReason] - Optional rejection reason.
+ * @returns {Promise<{ request: Object, videogame?: Object }>}
+ */
+export async function reviewVideogameRequest(requestId, action, rejectionReason = "") {
+    const response = await apiFetch(`/api/videogames/requests/${encodeURIComponent(requestId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            action,
+            ...(rejectionReason ? { rejectionReason } : {}),
+        }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        const error = new Error(data?.error || `Failed to review game request (${response.status})`);
+        error.status = response.status;
+        throw error;
+    }
+    return data;
+}

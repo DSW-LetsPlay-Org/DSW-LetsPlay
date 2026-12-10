@@ -160,6 +160,19 @@ export function requestJoinPrivateCommunity(communityId, message) {
 }
 
 /**
+ * Cancels the signed-in user's pending join request for a private community.
+ *
+ * @param {string} communityId - Community UUID.
+ * @returns {Promise<{ cancelled: boolean }>}
+ */
+export function cancelJoinPrivateCommunity(communityId) {
+    return sendCommunityMutation(
+        `/api/communities/${encodeURIComponent(communityId)}/requests`,
+        "DELETE",
+    );
+}
+
+/**
  * Lists pending join requests for a community administrator (CU-12).
  *
  * @param {string} communityId - Community UUID.

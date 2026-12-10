@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "../hooks/useTranslation.js";
 import {
+    cancelJoinPrivateCommunity,
     deleteCommunity,
     fetchCommunities,
     fetchCommunityById,
@@ -31,6 +32,7 @@ function Communities({
     currentUser,
     selectedCommunityId: controlledSelectedId,
     onSelectCommunityId,
+    onCommunitiesChanged,
     isCreateModalOpen: controlledCreateOpen,
     onOpenCreateModal,
     onCloseCreateModal,
@@ -153,6 +155,7 @@ function Communities({
             if (selectedCommunity?.id_community === communityId) {
                 setSelectedCommunity(community);
             }
+            onCommunitiesChanged?.();
         } catch (error) {
             if (error.status === UNAUTHORIZED_STATUS) {
                 onSessionExpired?.();
@@ -175,6 +178,29 @@ function Communities({
             );
             if (selectedCommunity?.id_community === communityId) {
                 setSelectedCommunity((prev) => (prev ? { ...prev, has_pending_request: true } : prev));
+            }
+        } catch (error) {
+            if (error.status === UNAUTHORIZED_STATUS) {
+                onSessionExpired?.();
+            }
+        } finally {
+            setIsJoiningId(null);
+        }
+    };
+
+    const handleCancelRequest = async (communityId) => {
+        setIsJoiningId(communityId);
+        try {
+            await cancelJoinPrivateCommunity(communityId);
+            setCommunities((prev) =>
+                prev.map((item) => (
+                    item.id_community === communityId
+                        ? { ...item, has_pending_request: false }
+                        : item
+                ))
+            );
+            if (selectedCommunity?.id_community === communityId) {
+                setSelectedCommunity((prev) => (prev ? { ...prev, has_pending_request: false } : prev));
             }
         } catch (error) {
             if (error.status === UNAUTHORIZED_STATUS) {
@@ -234,6 +260,7 @@ function Communities({
         setSelectedId(createdCommunity.id_community);
         setPosts([]);
         setIsPrivateRestricted(false);
+        onCommunitiesChanged?.();
     };
 
     const handleCommunityUpdated = (updatedCommunity) => {
@@ -246,6 +273,7 @@ function Communities({
         if (selectedCommunity?.id_community === updatedCommunity.id_community) {
             setSelectedCommunity(updatedCommunity);
         }
+        onCommunitiesChanged?.();
     };
 
     const handleDeleteCommunity = async (communityId) => {
@@ -259,6 +287,7 @@ function Communities({
             setSelectedId(null);
             setSelectedCommunity(null);
             setPosts([]);
+            onCommunitiesChanged?.();
         } catch (error) {
             if (error.status === UNAUTHORIZED_STATUS) {
                 onSessionExpired?.();
@@ -340,9 +369,19 @@ function Communities({
                                     {translate("communities.joinToPost")}
                                 </button>
                             ) : selectedCommunity.has_pending_request ? (
-                                <span className="community-member-tag">
-                                    {translate("communities.requestPending")}
-                                </span>
+                                <>
+                                    <span className="community-member-tag">
+                                        {translate("communities.requestPending")}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="communities-btn communities-btn--secondary"
+                                        disabled={isJoiningId === selectedCommunity.id_community}
+                                        onClick={() => handleCancelRequest(selectedCommunity.id_community)}
+                                    >
+                                        {translate("communities.cancelRequest")}
+                                    </button>
+                                </>
                             ) : (
                                 <button
                                     type="button"
@@ -534,9 +573,19 @@ function Communities({
                             )}
                             {!community.is_member && community.type === "PRIVATE" && (
                                 community.has_pending_request ? (
-                                    <span className="community-member-tag">
-                                        {translate("communities.requestPending")}
-                                    </span>
+                                    <>
+                                        <span className="community-member-tag">
+                                            {translate("communities.requestPending")}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            className="communities-btn communities-btn--secondary"
+                                            disabled={isJoiningId === community.id_community}
+                                            onClick={() => handleCancelRequest(community.id_community)}
+                                        >
+                                            {translate("communities.cancelRequest")}
+                                        </button>
+                                    </>
                                 ) : (
                                     <button
                                         type="button"
