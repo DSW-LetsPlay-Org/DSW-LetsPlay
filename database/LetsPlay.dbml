@@ -20,7 +20,14 @@ enum community_role {
 
 enum account_status {
   ACTIVE
+  SUSPENDED
   DELETED
+}
+
+enum user_role {
+  USER
+  MODERATOR
+  ADMIN
 }
 
 enum post_status {
@@ -116,6 +123,8 @@ Table User {
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz
   account_status account_status [not null]
+  role user_role [not null, default: 'USER']
+  suspended_until timestamptz
 
   checks {
     `username ~ '^[A-Za-z0-9_]+$'` [name: 'chk_user_username_format']

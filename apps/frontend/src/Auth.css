@@ -25,9 +25,9 @@
 }
 
 :root[data-theme="light"] {
-  --auth-color-primary: #bb8484;
-  --auth-color-primary-hover: #aa7373;
-  --auth-color-primary-active: #9b6565;
+  --auth-color-primary: #8f4f4f;
+  --auth-color-primary-hover: #7a4242;
+  --auth-color-primary-active: #693838;
   --auth-color-on-primary: #ffffff;
   --auth-color-card-bg: #ffffff;
   --auth-color-card-border: #ebdfdf;

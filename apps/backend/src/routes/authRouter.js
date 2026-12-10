@@ -43,7 +43,8 @@ function toSessionUser(row) {
         birthDate: row.birth_date,
         gender: row.gender,
         displayName: row.display_name || "",
-        avatarUrl: row.profile_photo_url || ""
+        avatarUrl: row.profile_photo_url || "",
+        role: row.role || "USER"
     };
 }
 

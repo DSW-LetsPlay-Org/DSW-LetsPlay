@@ -18,14 +18,20 @@ function parseModeratorUsernames(rawValue) {
     return new Set(usernames);
 }
 
+const MODERATOR_ROLES = new Set(["MODERATOR", "ADMIN"]);
+
 /**
  * Decides whether an authenticated account can moderate reports and content
- * based on the MODERATOR_USERNAMES environment variable.
+ * using its persisted database role, with MODERATOR_USERNAMES as a fallback.
  *
- * @param {{ username?: string }|null|undefined} user - Authenticated user object.
+ * @param {{ username?: string, role?: string }|null|undefined} user - Authenticated user object.
  * @returns {boolean} True when the account may moderate.
  */
 function canModerate(user) {
+    if (typeof user?.role === "string" && MODERATOR_ROLES.has(user.role.toUpperCase())) {
+        return true;
+    }
+
     if (typeof user?.username !== "string") {
         return false;
     }

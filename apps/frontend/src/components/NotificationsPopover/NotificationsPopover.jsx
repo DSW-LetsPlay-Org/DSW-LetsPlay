@@ -7,6 +7,7 @@ const TYPE_MESSAGE_KEY = {
     NEW_COMMENT: "notifications.types.newComment",
     NEW_REACTION: "notifications.types.newReaction",
     MENTION: "notifications.types.mention",
+    REMOVAL_SCHEDULED: "notifications.types.removalScheduled",
 };
 
 function formatNotificationDate(value, language) {

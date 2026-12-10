@@ -33,8 +33,8 @@
 
 .app[data-theme="light"] {
   color-scheme: light;
-  --lp-primary: #bb8484;
-  --lp-primary-hover: #a87070;
+  --lp-primary: #8f4f4f;
+  --lp-primary-hover: #7a4242;
   --lp-on-primary: #ffffff;
   --lp-primary-tint: #f7eeee;
   --lp-surface: #ffffff;

@@ -1,6 +1,7 @@
 const en = {
     common: {
         comingSoon: "Coming soon",
+        networkError: "No internet connection. Check your network and try again.",
     },
     header: {
         title: "Let's Play",
@@ -667,10 +668,14 @@ const en = {
             weekend: "Weekends",
         },
         scheduleOptions: {
+            weekdayMornings: "Weekday mornings",
             afternoons: "Afternoons (16:00–19:00)",
             weeknights: "Weeknights (20:00–23:00)",
             lateNight: "Late Night (23:00–02:00)",
             weekends: "Weekends (10:00–14:00)",
+            weekendAfternoons: "Weekend afternoons",
+            weekendNights: "Weekend nights",
+            alwaysAvailable: "Always available",
         },
         modalities: {
             CASUAL: "Casual",
@@ -767,6 +772,7 @@ const en = {
             history: "Action history",
             priority: "Priority",
             appeals: "Appeals",
+            users: "Team & sanctions",
         },
         inbox: {
             pendingTitle: "Pending reports ({count})",
@@ -853,6 +859,23 @@ const en = {
             contentRestored: "Content restored and report closed successfully.",
             removalScheduled: "Removal scheduled. The user has 24 hours to appeal before the content is removed.",
             actionError: "Could not complete the action. Please try again.",
+        },
+        users: {
+            title: "Moderators & temporary sanctions management",
+            searchPlaceholder: "Search user by @username or name...",
+            loading: "Loading users...",
+            loadError: "Could not load users.",
+            empty: "No users found.",
+            grantModerator: "Make moderator",
+            revokeModerator: "Remove moderator",
+            roleUpdated: "Role updated successfully.",
+            durationLabel: "Suspension duration",
+            daysOption: "{days} days",
+            suspend: "Suspend",
+            unsuspend: "Unsuspend",
+            suspendedSuccess: "Account suspended for {days} days.",
+            unsuspendedSuccess: "Suspension lifted successfully.",
+            suspendedUntil: "Suspended until {date}",
         },
         appeals: {
             title: "Pending appeals ({count})",
@@ -1134,6 +1157,11 @@ const en = {
         open: "Open community",
         join: "Join",
         joined: "Member",
+        requestJoin: "Request access",
+        requestPending: "Request pending",
+        pendingRequestsTitle: "Pending join requests",
+        acceptRequest: "Accept",
+        rejectRequest: "Reject",
         public: "Public",
         private: "Private",
         members: "{count} members",
@@ -1188,6 +1216,7 @@ const en = {
             newComment: "{actor} commented on your post.",
             newReaction: "{actor} reacted to your post.",
             mention: "{actor} mentioned you in a post or comment.",
+            removalScheduled: "A moderator scheduled one of your posts for removal.",
         },
     },
 };

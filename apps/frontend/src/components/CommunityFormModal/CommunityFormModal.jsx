@@ -113,6 +113,11 @@ function CommunityFormContent({ language, initialCommunity = null, onClose, onSa
                 : await createCommunity(payload);
             onSaved(data.community);
         } catch (error) {
+            if ((typeof navigator !== "undefined" && !navigator.onLine) || error?.name === "TypeError") {
+                setErrorMessage(translate("common.networkError"));
+                setIsSaving(false);
+                return;
+            }
             const errorKeyMap = {
                 inappropriateContent: "moderation.inappropriateContentError",
                 communityNameRequired: "communities.form.errors.nameRequired",

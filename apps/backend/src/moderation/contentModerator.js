@@ -224,12 +224,14 @@ function buildTextVariants(rawText) {
     const decoded = joinSeparatedLetters(decodeLeetspeak(plain)).replace(UNDERSCORE_REGEX, " ");
     const collapsedDouble = collapseWhitespace(decoded.replace(REPEATED_LETTERS_REGEX, "$1$1"));
     const collapsedSingle = collapseWhitespace(decoded.replace(REPEATED_LETTERS_REGEX, "$1"));
+    const collapsedMixed = collapsedDouble.replace(/([aeiou])\1+/g, "$1");
 
     return {
         raw: rawText,
         plain,
         collapsedDouble,
-        collapsedSingle
+        collapsedSingle,
+        collapsedMixed
     };
 }
 
@@ -267,7 +269,7 @@ function ruleMatchesVariants(rule, variants) {
         return true;
     }
 
-    const candidates = [variants.plain, variants.collapsedDouble, variants.collapsedSingle];
+    const candidates = [variants.plain, variants.collapsedDouble, variants.collapsedSingle, variants.collapsedMixed];
     return matchesAnyPattern(rule.patterns, candidates);
 }
 
